@@ -1,4 +1,11 @@
-import { Contract, JsonRpcProvider, Wallet, type BaseContract, type ContractTransactionResponse } from "ethers";
+import {
+  Contract,
+  getAddress,
+  JsonRpcProvider,
+  Wallet,
+  type BaseContract,
+  type ContractTransactionResponse,
+} from "ethers";
 import DeliveryTrackingAbi from "./DeliveryTracking.abi.json";
 
 export interface OnChainDeliveryEventStruct {
@@ -48,15 +55,48 @@ export function getBlockchainOperatorContract(): DeliveryTrackingContract {
 
 /** Contract read-only (khong can private key), du dung de tra cuu/xac minh. */
 export function getBlockchainReadOnlyContract(): DeliveryTrackingContract {
-  const rpcUrl = process.env.POLYGON_AMOY_RPC_URL;
   const contractAddress = process.env.NEXT_PUBLIC_DELIVERY_CONTRACT_ADDRESS;
 
-  if (!rpcUrl || !contractAddress) {
+  if (!contractAddress) {
     throw new Error(
-      "Missing POLYGON_AMOY_RPC_URL or NEXT_PUBLIC_DELIVERY_CONTRACT_ADDRESS env vars",
+      "Missing NEXT_PUBLIC_DELIVERY_CONTRACT_ADDRESS env var",
     );
   }
 
-  const provider = new JsonRpcProvider(rpcUrl);
-  return new Contract(contractAddress, DeliveryTrackingAbi, provider) as unknown as DeliveryTrackingContract;
+  return new Contract(
+    contractAddress,
+    DeliveryTrackingAbi,
+    getBlockchainReadOnlyProvider(),
+  ) as unknown as DeliveryTrackingContract;
+}
+
+/** Polygon Amoy provider for read-only receipt and contract queries. */
+export function getBlockchainReadOnlyProvider(): JsonRpcProvider {
+  const rpcUrl = process.env.POLYGON_AMOY_RPC_URL;
+  if (!rpcUrl) {
+    throw new Error("Missing POLYGON_AMOY_RPC_URL env var");
+  }
+  return new JsonRpcProvider(rpcUrl);
+}
+
+/** Read-only checks required immediately before any Blockchain write path. */
+export async function preflightBlockchainWrite(): Promise<{ contractAddress: string }> {
+  const configuredAddress = process.env.NEXT_PUBLIC_DELIVERY_CONTRACT_ADDRESS;
+  if (!configuredAddress) {
+    throw new Error("Missing NEXT_PUBLIC_DELIVERY_CONTRACT_ADDRESS env var");
+  }
+
+  const contractAddress = getAddress(configuredAddress);
+  const provider = getBlockchainReadOnlyProvider();
+  const network = await provider.getNetwork();
+  if (network.chainId !== 80002n) {
+    throw new Error("Blockchain RPC is not connected to Polygon Amoy");
+  }
+
+  const deployedCode = await provider.getCode(contractAddress);
+  if (!deployedCode || deployedCode === "0x") {
+    throw new Error("DeliveryTracking contract has no deployed bytecode");
+  }
+
+  return { contractAddress };
 }
