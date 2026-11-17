@@ -72,8 +72,7 @@ function isOperationalRole(code: string): code is OperationalRoleCode {
 function isWarehouseValidForRole(roleCode: string, warehouse: Warehouse | undefined): boolean {
   if (!warehouse || warehouse.status !== WarehouseStatusCode.ACTIVE) return false;
   if (roleCode === RoleCode.DISPATCHER) {
-    return warehouse.warehouse_level === WarehouseLevelCode.COMMUNE
-      || warehouse.warehouse_level === WarehouseLevelCode.PROVINCE;
+    return warehouse.warehouse_level === WarehouseLevelCode.PROVINCE;
   }
   if (roleCode === RoleCode.DELIVERY_STAFF) {
     return warehouse.warehouse_level === WarehouseLevelCode.COMMUNE;
@@ -86,7 +85,12 @@ function roleLabel(code: string): string {
 }
 
 function warehouseLabel(warehouse: Warehouse): string {
-  return `${warehouse.code} · ${warehouse.name} · ${warehouse.province}`;
+  const level = warehouse.warehouse_level === WarehouseLevelCode.REGIONAL
+    ? "trung tâm vùng"
+    : warehouse.warehouse_level === WarehouseLevelCode.PROVINCE
+      ? "kho trung tâm cấp tỉnh"
+      : "kho phường/xã";
+  return `${warehouse.code} · ${warehouse.name} · ${level} · ${warehouse.province}`;
 }
 
 export function AdminUserDetailPage({ userId }: { userId: string }): React.JSX.Element {

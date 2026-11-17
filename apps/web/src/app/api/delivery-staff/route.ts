@@ -20,14 +20,10 @@ export async function GET(request: NextRequest) {
   if (auth.roleCode === RoleCode.DISPATCHER && !warehouseScope.warehouseId) return ok([]);
 
   const supabase = getSupabaseServiceClient();
-  const { data: roles, error: rolesError } = await supabase.from("roles").select("id").eq("code", RoleCode.DELIVERY_STAFF).maybeSingle();
-  if (rolesError) return fail(rolesError.message, 500);
-  if (!roles) return ok([]);
-
   const { data, error } = await supabase
     .from("users")
-    .select("id, full_name, phone, province, warehouse_id, warehouses(code, name, province)")
-    .eq("role_id", roles.id)
+    .select("id, full_name, phone, province, warehouse_id, roles!inner(code), warehouses(code, name, province)")
+    .eq("roles.code", RoleCode.DELIVERY_STAFF)
     .eq("status", "active")
     .order("full_name");
   if (error) return fail(error.message, 500);

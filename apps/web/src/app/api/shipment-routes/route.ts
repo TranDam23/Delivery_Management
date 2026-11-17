@@ -126,23 +126,15 @@ async function getRouteItems(orderId?: string, dispatcherScope?: OperationalWare
 
   const [{ data: ordersRaw, error: ordersError }, { data: legsRaw, error: legsError }] = await Promise.all([
     orderQuery,
-    supabase.from("shipment_legs").select("*").order("sequence_no"),
+    supabase.from("shipment_legs")
+      .select("id, order_id, sequence_no, leg_type, from_warehouse_id, to_warehouse_id, assigned_staff_id, assigned_by, assigned_at, responsibility_province, status, attempt_no, is_return, started_at, completed_at, note, created_at, updated_at")
+      .order("sequence_no"),
   ]);
   if (ordersError) return { items: [], error: ordersError.message };
   if (legsError) return { items: [], error: legsError.message };
 
   const orders = (ordersRaw ?? []) as unknown as PlanningOrder[];
   const legs = (legsRaw ?? []) as PlanningLeg[];
-  const itemRowsResult = includeItems && orders.length > 0
-    ? await supabase.from("order_items").select("id, order_id, item_name, quantity, weight").in("order_id", orders.map((order) => order.id))
-    : { data: [], error: null };
-  if (itemRowsResult.error) return { items: [], error: itemRowsResult.error.message };
-  const itemsByOrder = new Map<string, NonNullable<PlanningOrder["order_items"]>>();
-  for (const row of itemRowsResult.data ?? []) {
-    const current = itemsByOrder.get(row.order_id) ?? [];
-    current.push({ id: row.id, item_name: row.item_name, quantity: row.quantity, weight: row.weight });
-    itemsByOrder.set(row.order_id, current);
-  }
   const warehouseIds = Array.from(
     new Set(
       legs.flatMap((leg) => [leg.from_warehouse_id, leg.to_warehouse_id]).filter(Boolean) as string[],
@@ -152,10 +144,15 @@ async function getRouteItems(orderId?: string, dispatcherScope?: OperationalWare
   const legIds = legs.map((leg) => leg.id);
 
   const [
+    itemRowsResult,
     { data: warehouses, error: warehousesError },
     { data: staff, error: staffError },
     { data: deliveries, error: deliveriesError },
+    activeChildrenResult,
   ] = await Promise.all([
+    includeItems && orders.length > 0
+      ? supabase.from("order_items").select("id, order_id, item_name, quantity, weight").in("order_id", orders.map((order) => order.id))
+      : Promise.resolve({ data: [], error: null }),
     warehouseIds.length > 0
       ? supabase
           .from("warehouses")
@@ -168,19 +165,29 @@ async function getRouteItems(orderId?: string, dispatcherScope?: OperationalWare
     legIds.length > 0
       ? supabase.from("deliveries").select("id, shipment_leg_id").in("shipment_leg_id", legIds)
       : Promise.resolve({ data: [], error: null }),
+    dispatcherScope?.warehouseId
+      ? fetchActiveCommuneWarehouses<WarehouseRow>(
+          "id, code, name, ward, province, district, status, warehouse_level, parent_warehouse_id, region_code",
+        )
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  if (itemRowsResult.error) return { items: [], error: itemRowsResult.error.message };
   if (warehousesError) return { items: [], error: warehousesError.message };
   if (staffError) return { items: [], error: staffError.message };
   if (deliveriesError) return { items: [], error: deliveriesError.message };
+  if (activeChildrenResult.error) return { items: [], error: activeChildrenResult.error };
+
+  const itemsByOrder = new Map<string, NonNullable<PlanningOrder["order_items"]>>();
+  for (const row of itemRowsResult.data ?? []) {
+    const current = itemsByOrder.get(row.order_id) ?? [];
+    current.push({ id: row.id, item_name: row.item_name, quantity: row.quantity, weight: row.weight });
+    itemsByOrder.set(row.order_id, current);
+  }
 
   let allWarehouses = (warehouses as WarehouseRow[] | null ?? []);
   if (dispatcherScope?.warehouseId) {
-    const { data: activeChildren, error: childrenError } = await fetchActiveCommuneWarehouses<WarehouseRow>(
-      "id, code, name, ward, province, district, status, warehouse_level, parent_warehouse_id, region_code",
-    );
-    if (childrenError) return { items: [], error: childrenError };
     const warehouseMap = new Map(allWarehouses.map((warehouse) => [warehouse.id, warehouse]));
-    activeChildren.forEach((warehouse) => warehouseMap.set(warehouse.id, warehouse));
+    activeChildrenResult.data.forEach((warehouse) => warehouseMap.set(warehouse.id, warehouse));
     allWarehouses = Array.from(warehouseMap.values());
   }
 

@@ -37,15 +37,23 @@ export async function loadShipperCapacities(staffIds: string[]): Promise<Map<str
   const supabase = getSupabaseServiceClient();
 
   let defaultLimit = DEFAULT_DAILY_LIMIT;
-  const { data: setting } = await supabase.from("system_settings").select("value").eq("key", SHIPPER_LIMIT_SETTING).maybeSingle();
+  const [
+    { data: setting },
+    { data: profileRows, error: profileError },
+    { data: legRows },
+  ] = await Promise.all([
+    supabase.from("system_settings").select("value").eq("key", SHIPPER_LIMIT_SETTING).maybeSingle(),
+    supabase.from("users").select("id, shipper_type, daily_assignment_limit").in("id", staffIds),
+    supabase.from("shipment_legs")
+      .select("assigned_staff_id")
+      .in("assigned_staff_id", staffIds)
+      .neq("status", ShipmentLegStatusCode.CANCELLED)
+      .gte("assigned_at", vietnamDayStartIso()),
+  ]);
   const parsedDefault = Number(setting?.value);
   if (Number.isInteger(parsedDefault) && parsedDefault > 0) defaultLimit = parsedDefault;
 
   const profiles = new Map<string, { type: ShipperType; limit: number | null }>();
-  const { data: profileRows, error: profileError } = await supabase
-    .from("users")
-    .select("id, shipper_type, daily_assignment_limit")
-    .in("id", staffIds);
   if (!profileError) {
     for (const row of profileRows ?? []) {
       profiles.set(row.id, { type: normalizeType(row.shipper_type), limit: row.daily_assignment_limit ?? null });
@@ -53,12 +61,6 @@ export async function loadShipperCapacities(staffIds: string[]): Promise<Map<str
   }
 
   const counts = new Map<string, number>();
-  const { data: legRows } = await supabase
-    .from("shipment_legs")
-    .select("assigned_staff_id")
-    .in("assigned_staff_id", staffIds)
-    .neq("status", ShipmentLegStatusCode.CANCELLED)
-    .gte("assigned_at", vietnamDayStartIso());
   for (const row of legRows ?? []) {
     if (row.assigned_staff_id) counts.set(row.assigned_staff_id, (counts.get(row.assigned_staff_id) ?? 0) + 1);
   }

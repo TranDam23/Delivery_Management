@@ -1836,6 +1836,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      sum_collected_cod_amount: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       record_delivery_event_atomic: {
         Args: {
           p_actor_id: string

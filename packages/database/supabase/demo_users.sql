@@ -16,7 +16,7 @@
 with demo_users (full_name, email, role_code, password_plain, phone, province, warehouse_code) as (
   values
     ('Admin Demo', 'admin.demo@delivertrust.com', 'ADMIN', '123456', '0900000001', NULL, NULL),
-    ('Dispatcher Demo', 'dispatcher.demo@delivertrust.com', 'DISPATCHER', '123456', '0900000002', 'Thành phố Hà Nội', 'VN-01-00166'),
+    ('Dispatcher Demo', 'dispatcher.demo@delivertrust.com', 'DISPATCHER', '123456', '0900000002', 'Thành phố Hà Nội', 'VN-PARENT-fb231348'),
     ('Delivery Demo', 'delivery.demo@delivertrust.com', 'DELIVERY_STAFF', '123456', '0900000003', 'Thành phố Hà Nội', 'VN-01-00166'),
     ('Warehouse Staff Demo', 'warehouse.staff.demo@delivertrust.com', 'WAREHOUSE_STAFF', '123456', '0900000006', 'Thành phố Hà Nội', 'VN-01-00166'),
     ('Customer Demo 1', 'sender.demo@delivertrust.com', 'CUSTOMER', '123456', '0900000004', NULL, NULL),

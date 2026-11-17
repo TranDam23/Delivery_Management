@@ -366,11 +366,14 @@ function AdminHome(props: RoleDashboardProps): React.JSX.Element {
     setError(null);
     try {
       const [statsResult, ordersResult, alertsResult] = await Promise.all([
-        apiFetch<AdminStats>("/api/stats?period=day"),
+        apiFetch<AdminStats>("/api/stats?period=day&summary=true"),
         apiFetch<AdminOrdersResponse>("/api/orders?page=1&pageSize=4"),
-        apiFetch<{ items: AdminAlert[] }>("/api/alerts?page=1&status=open"),
+        apiFetch<{ items: AdminAlert[]; total: number }>("/api/alerts?page=1&status=open"),
       ]);
-      setStats(statsResult);
+      setStats({
+        ...statsResult,
+        system: { ...statsResult.system, openAlerts: alertsResult.total },
+      });
       setOrders(ordersResult.items);
       setAlerts(alertsResult.items.slice(0, 4));
     } catch (caught) {
