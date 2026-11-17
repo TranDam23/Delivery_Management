@@ -8,7 +8,10 @@ const ACCESS_BATCH_SIZE = 1000;
 
 type OrderAccessRow = {
   id: string;
+  sender_user_id: string | null;
   receiver_user_id: string | null;
+  pickup_warehouse_id: string | null;
+  delivery_warehouse_id: string | null;
 };
 
 type AccessResult<T> = {
@@ -174,31 +177,93 @@ export async function checkOrderViewAccess(
   auth: AuthTokenPayload,
   orderId: string,
 ): Promise<OrderViewAccess> {
-  const scope = await getVisibleOrderIds(supabase, auth);
-  if (scope.error) {
-    return { allowed: false, error: scope.error, status: scope.status ?? 500 };
-  }
-  if (scope.ids && !scope.ids.includes(orderId)) {
-    return { allowed: false, error: "Forbidden", status: 403 };
-  }
-
-  const { data: accessRaw, error: accessError } = await supabase
-    .from("orders")
-    .select("id, receiver_user_id")
+  const orderQuery = () => supabase.from("orders")
+    .select("id, sender_user_id, receiver_user_id, pickup_warehouse_id, delivery_warehouse_id")
     .eq("id", orderId)
     .maybeSingle();
-  if (accessError) return { allowed: false, error: accessError.message, status: 500 };
-  const access = accessRaw as OrderAccessRow | null;
-  if (!access) return { allowed: false, error: "Order not found", status: 404 };
-
-  let canConfirmReceipt = auth.roleCode === RoleCode.ADMIN;
-  if (auth.roleCode === RoleCode.CUSTOMER) {
-    canConfirmReceipt = access.receiver_user_id === auth.userId;
-  }
-
-  return {
+  const denied = (): OrderViewAccess => ({ allowed: false, error: "Forbidden", status: 403 });
+  const allowed = (canConfirmReceipt = false, isCustomerParticipant = false): OrderViewAccess => ({
     allowed: true,
     canConfirmReceipt,
-    isCustomerParticipant: auth.roleCode === RoleCode.CUSTOMER,
-  };
+    isCustomerParticipant,
+  });
+
+  if (auth.roleCode === RoleCode.ADMIN) {
+    const { data, error } = await supabase.from("orders").select("id").eq("id", orderId).maybeSingle();
+    if (error) return { allowed: false, error: error.message, status: 500 };
+    return data ? allowed(true) : { allowed: false, error: "Order not found", status: 404 };
+  }
+
+  if (auth.roleCode === RoleCode.CUSTOMER) {
+    const { data, error } = await orderQuery();
+    if (error) return { allowed: false, error: error.message, status: 500 };
+    const order = data as OrderAccessRow | null;
+    if (!order || (order.sender_user_id !== auth.userId && order.receiver_user_id !== auth.userId)) return denied();
+    return allowed(order.receiver_user_id === auth.userId, true);
+  }
+
+  if (auth.roleCode === RoleCode.DISPATCHER || auth.roleCode === RoleCode.WAREHOUSE_STAFF) {
+    const [scope, orderResult] = await Promise.all([
+      getUserOperationalScope(auth),
+      orderQuery(),
+    ]);
+    if (scope.error) return { allowed: false, error: scope.error, status: 500 };
+    if (!scope.warehouseId) {
+      return { allowed: false, error: "Tài khoản chưa được gán kho phụ trách", status: 409 };
+    }
+    if (orderResult.error) return { allowed: false, error: orderResult.error.message, status: 500 };
+    const order = orderResult.data as OrderAccessRow | null;
+    if (!order) return denied();
+
+    let warehouseIds = [scope.warehouseId];
+    if (auth.roleCode === RoleCode.DISPATCHER && scope.warehouseLevel === WarehouseLevelCode.PROVINCE) {
+      const provinceWarehouses = await fetchAllRows<{ id: string }>(async (from, to) => await supabase
+        .from("warehouses")
+        .select("id")
+        .eq("province", scope.province ?? "")
+        .eq("status", WarehouseStatusCode.ACTIVE)
+        .order("id", { ascending: true })
+        .range(from, to));
+      if (provinceWarehouses.error) return { allowed: false, error: provinceWarehouses.error, status: 500 };
+      warehouseIds = provinceWarehouses.rows.map((warehouse) => warehouse.id);
+    }
+
+    if (warehouseIds.length === 0) return denied();
+    if ([order.pickup_warehouse_id, order.delivery_warehouse_id].some((id) => id && warehouseIds.includes(id))) {
+      return allowed();
+    }
+
+    const legChecks = await Promise.all(
+      Array.from({ length: Math.ceil(warehouseIds.length / 100) }, (_, index) => {
+        const batch = warehouseIds.slice(index * 100, (index + 1) * 100);
+        const warehouseFilter = batch.join(",");
+        return supabase.from("shipment_legs")
+          .select("id")
+          .eq("order_id", orderId)
+          .or(`from_warehouse_id.in.(${warehouseFilter}),to_warehouse_id.in.(${warehouseFilter})`)
+          .limit(1)
+          .maybeSingle();
+      }),
+    );
+    const legError = legChecks.find((result) => result.error)?.error;
+    if (legError) return { allowed: false, error: legError.message, status: 500 };
+    return legChecks.some((result) => result.data) ? allowed() : denied();
+  }
+
+  if (auth.roleCode === RoleCode.DELIVERY_STAFF) {
+    const [orderResult, deliveryResult, legResult] = await Promise.all([
+      orderQuery(),
+      supabase.from("deliveries").select("id")
+        .eq("order_id", orderId).eq("delivery_staff_id", auth.userId).is("shipment_leg_id", null).limit(1).maybeSingle(),
+      supabase.from("shipment_legs").select("id")
+        .eq("order_id", orderId).eq("assigned_staff_id", auth.userId).limit(1).maybeSingle(),
+    ]);
+    if (orderResult.error || deliveryResult.error || legResult.error) {
+      return { allowed: false, error: orderResult.error?.message ?? deliveryResult.error?.message ?? legResult.error?.message ?? "Không thể kiểm tra quyền truy cập", status: 500 };
+    }
+    if (!orderResult.data || (!deliveryResult.data && !legResult.data)) return denied();
+    return allowed();
+  }
+
+  return denied();
 }

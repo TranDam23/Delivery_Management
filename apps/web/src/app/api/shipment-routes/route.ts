@@ -124,11 +124,14 @@ async function getRouteItems(orderId?: string, dispatcherScope?: OperationalWare
   let orderQuery = supabase.from("orders").select(orderSelect()).order("created_at", { ascending: false });
   if (orderId) orderQuery = orderQuery.eq("id", orderId);
 
+  let legsQuery = supabase.from("shipment_legs")
+    .select("id, order_id, sequence_no, leg_type, from_warehouse_id, to_warehouse_id, assigned_staff_id, assigned_by, assigned_at, responsibility_province, status, attempt_no, is_return, started_at, completed_at, note, created_at, updated_at")
+    .order("sequence_no");
+  if (orderId) legsQuery = legsQuery.eq("order_id", orderId);
+
   const [{ data: ordersRaw, error: ordersError }, { data: legsRaw, error: legsError }] = await Promise.all([
     orderQuery,
-    supabase.from("shipment_legs")
-      .select("id, order_id, sequence_no, leg_type, from_warehouse_id, to_warehouse_id, assigned_staff_id, assigned_by, assigned_at, responsibility_province, status, attempt_no, is_return, started_at, completed_at, note, created_at, updated_at")
-      .order("sequence_no"),
+    legsQuery,
   ]);
   if (ordersError) return { items: [], error: ordersError.message };
   if (legsError) return { items: [], error: legsError.message };
