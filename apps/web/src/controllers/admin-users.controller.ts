@@ -4,7 +4,6 @@ import { DatabaseService } from "@/database/database.service";
 import { fail, ok } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";
 import { AdminUsersService } from "@/services/admin-users.service";
-import { RoleRepository } from "@/repositories/role.repository";
 import { UserRepository } from "@/repositories/user.repository";
 import { WarehouseRepository } from "@/repositories/warehouse.repository";
 
@@ -50,7 +49,6 @@ export async function adminUsersController(request: NextRequest) {
     const database = new DatabaseService();
     const result = await new AdminUsersService(
       new UserRepository(database),
-      new RoleRepository(database),
       new WarehouseRepository(database),
     ).listUsers({ page, limit, search, role, status });
 

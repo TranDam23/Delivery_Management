@@ -4,7 +4,7 @@ import { geoPointFields, refineCoordinatePair, RoleCode, WarehouseLevelCode, War
 import { warehouseAreaError } from "@/lib/area-catalog";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
-import { getUserOperationalScope, warehouseBelongsToScope } from "@/lib/dispatcher-scope";
+import { getUserOperationalScope } from "@/lib/dispatcher-scope";
 import { warehouseGeoColumns } from "@/lib/geo";
 import { normalizeArea } from "@/lib/shipment-routing";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
@@ -81,6 +81,7 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const activeOnly = searchParams.get("active") === "true";
+  if (auth.roleCode === RoleCode.DISPATCHER && !warehouseScope.province) return ok([]);
   const supabase = getSupabaseServiceClient();
   const pageSize = 1000;
   const warehouses = [];
@@ -96,6 +97,8 @@ export async function GET(request: NextRequest) {
       .order("name")
       .range(from, from + pageSize - 1);
     if (activeOnly) query = query.eq("status", WarehouseStatusCode.ACTIVE);
+    if (auth.roleCode === RoleCode.DISPATCHER) query = query.eq("province", warehouseScope.province!);
+    if (auth.roleCode === RoleCode.WAREHOUSE_STAFF) query = query.eq("id", warehouseScope.warehouseId!);
 
     const { data, error } = await query;
     if (error) return fail(error.message, 500);
@@ -104,11 +107,7 @@ export async function GET(request: NextRequest) {
     if (!data || data.length < pageSize) break;
   }
 
-  return ok(
-    warehouseScope.warehouseId
-      ? warehouses.filter((warehouse) => warehouseBelongsToScope(warehouseScope, warehouse))
-      : warehouses,
-  );
+  return ok(warehouses);
 }
 
 /** POST /api/warehouses — tạo kho hoặc trung tâm trung chuyển. */

@@ -23,9 +23,8 @@ export async function resolveWarehouseAssignment(roleCode: string, warehouseId: 
     return { province: null, error: "Kho không tồn tại hoặc đang tạm dừng", status: 400 };
   }
   if (roleCode === RoleCode.DISPATCHER
-    && warehouse.warehouse_level !== WarehouseLevelCode.COMMUNE
     && warehouse.warehouse_level !== WarehouseLevelCode.PROVINCE) {
-    return { province: null, error: "Điều phối viên phải được gán vào kho con hoặc kho cha cấp tỉnh", status: 400 };
+    return { province: null, error: "Điều phối viên phải được gán vào kho trung tâm cấp tỉnh", status: 400 };
   }
   if (roleCode === RoleCode.DELIVERY_STAFF && warehouse.warehouse_level !== WarehouseLevelCode.COMMUNE) {
     return { province: null, error: "Nhân viên giao nhận phải được gán vào kho con cấp xã/phường", status: 400 };

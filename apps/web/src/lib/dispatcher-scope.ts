@@ -51,9 +51,9 @@ export async function getUserWarehouseId(auth: AuthTokenPayload): Promise<UserWa
 /**
  * Đọc phạm vi vận hành từ database.
  *
- * Điều phối viên có thể được gán vào kho con (chỉ điều phối một điểm) hoặc
- * kho cha cấp tỉnh (điều phối toàn bộ kho con trong tỉnh). Nhân viên kho và
- * nhân viên giao nhận vẫn bị giới hạn ở đúng kho được Admin gán.
+ * Điều phối viên được gán kho trung tâm cấp tỉnh để điều phối toàn bộ kho và
+ * đơn hàng trong tỉnh. Nhân viên kho và nhân viên giao nhận vẫn bị giới hạn
+ * theo kho được Admin gán.
  */
 export async function getUserOperationalScope(auth: AuthTokenPayload): Promise<OperationalWarehouseScope> {
   if (auth.roleCode !== RoleCode.DISPATCHER
@@ -88,6 +88,15 @@ export async function getUserOperationalScope(auth: AuthTokenPayload): Promise<O
   const warehouseLevel = typeof relation?.warehouse_level === "string"
     ? relation.warehouse_level
     : null;
+
+  if (auth.roleCode === RoleCode.DISPATCHER && warehouseId && warehouseLevel !== WarehouseLevelCode.PROVINCE) {
+    return {
+      warehouseId: null,
+      province: null,
+      warehouseLevel: null,
+      error: "Điều phối viên phải được gán vào kho trung tâm cấp tỉnh",
+    };
+  }
 
   return {
     warehouseId: warehouseId || null,

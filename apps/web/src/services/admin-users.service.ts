@@ -5,7 +5,6 @@ import {
   type ListUsersParams,
   type ListUsersResult,
 } from "@/repositories/user.repository";
-import { RoleRepository } from "@/repositories/role.repository";
 import { WarehouseRepository } from "@/repositories/warehouse.repository";
 
 export interface AdminUser {
@@ -35,7 +34,6 @@ export interface AdminUser {
 export class AdminUsersService {
   constructor(
     private readonly users: UserRepository,
-    private readonly roles: RoleRepository,
     private readonly warehouses: WarehouseRepository,
   ) {}
 
@@ -49,39 +47,33 @@ export class AdminUsersService {
       totalPages: number;
     };
   }> {
-    const result: ListUsersResult = await this.users.listUsers(params);
-    const warehouses = await this.warehouses.listActive();
-    const roleCache = new Map<string, RoleCode>();
+    const [result, warehouses]: [ListUsersResult, Awaited<ReturnType<WarehouseRepository["listActive"]>>] = await Promise.all([
+      this.users.listUsers(params),
+      this.warehouses.listActive(),
+    ]);
 
-    const users = await Promise.all(
-      result.users.map(async (user) => {
-        let roleCode: RoleCode | null = roleCache.get(user.role_id) ?? null;
-        if (!roleCode) {
-          const role = await this.roles.findById(user.role_id);
-          roleCode = role ? normalizeRoleCode(role.code) : null;
-          if (!roleCode) throw new Error("Account role is invalid");
-          roleCache.set(user.role_id, roleCode);
-        }
+    const users = result.users.map((user) => {
+      const roleCode: RoleCode | null = normalizeRoleCode(user.roles?.code ?? "");
+      if (!roleCode) throw new Error("Account role is invalid");
 
-        return {
-          id: user.id,
-          role: roleCode,
-          fullName: user.full_name,
-          full_name: user.full_name,
-          email: user.email,
-          phone: user.phone,
-          avatar: user.avatar,
-          province: user.province,
-          warehouse_id: user.warehouse_id,
-          roles: user.roles,
-          warehouses: user.warehouses,
-          status: user.status,
-          createdAt: user.created_at,
-          updatedAt: user.updated_at,
-          lastLoginAt: user.last_login_at,
-        };
-      }),
-    );
+      return {
+        id: user.id,
+        role: roleCode,
+        fullName: user.full_name,
+        full_name: user.full_name,
+        email: user.email,
+        phone: user.phone,
+        avatar: user.avatar,
+        province: user.province,
+        warehouse_id: user.warehouse_id,
+        roles: user.roles,
+        warehouses: user.warehouses,
+        status: user.status,
+        createdAt: user.created_at,
+        updatedAt: user.updated_at,
+        lastLoginAt: user.last_login_at,
+      };
+    });
 
     return {
       users,

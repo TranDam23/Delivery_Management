@@ -39,28 +39,28 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = getSupabaseServiceClient();
-  const { data: warehouse, error: warehouseError } = await supabase
-    .from("warehouses")
-    .select("id, code, name, address_line, ward, district, province, capacity, status, warehouse_level, parent_warehouse_id, region_code, created_at, updated_at")
-    .eq("id", warehouseScope.warehouseId)
-    .maybeSingle();
-  if (warehouseError) return fail(warehouseError.message, 500);
-  if (!warehouse) return fail("Kho phụ trách không tồn tại", 404);
-
-  const [fromResult, toResult] = await Promise.all([
-    supabase
-      .from("shipment_legs")
+  const [
+    { data: warehouse, error: warehouseError },
+    fromResult,
+    toResult,
+  ] = await Promise.all([
+    supabase.from("warehouses")
+      .select("id, code, name, address_line, ward, district, province, capacity, status, warehouse_level, parent_warehouse_id, region_code, created_at, updated_at")
+      .eq("id", warehouseScope.warehouseId)
+      .maybeSingle(),
+    supabase.from("shipment_legs")
       .select(LEG_SELECT)
-      .eq("from_warehouse_id", warehouse.id)
+      .eq("from_warehouse_id", warehouseScope.warehouseId)
       .neq("status", ShipmentLegStatusCode.CANCELLED)
       .order("sequence_no", { ascending: true }),
-    supabase
-      .from("shipment_legs")
+    supabase.from("shipment_legs")
       .select(LEG_SELECT)
-      .eq("to_warehouse_id", warehouse.id)
+      .eq("to_warehouse_id", warehouseScope.warehouseId)
       .neq("status", ShipmentLegStatusCode.CANCELLED)
       .order("sequence_no", { ascending: true }),
   ]);
+  if (warehouseError) return fail(warehouseError.message, 500);
+  if (!warehouse) return fail("Kho phụ trách không tồn tại", 404);
   if (fromResult.error) return fail(fromResult.error.message, 500);
   if (toResult.error) return fail(toResult.error.message, 500);
 

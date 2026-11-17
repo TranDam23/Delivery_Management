@@ -155,6 +155,45 @@ export async function GET(request: NextRequest) {
   if (from.getTime() > to.getTime()) return fail("Khoảng thời gian không hợp lệ", 400);
   if (to.getTime() - from.getTime() > 800 * 24 * 60 * 60 * 1000) return fail("Khoảng thống kê tối đa 800 ngày", 400);
 
+  if (auth.roleCode === RoleCode.ADMIN && params.get("summary") === "true") {
+    const db = getSupabaseServiceClient();
+    const [statusesResult, usersResult] = await Promise.all([
+      db.from("order_statuses").select("id, code, is_final"),
+      db.from("users").select("id", { count: "exact", head: true }).eq("status", "active"),
+    ]);
+    if (statusesResult.error || usersResult.error) {
+      return fail(statusesResult.error?.message ?? usersResult.error?.message ?? "Không thể tải thống kê tổng quan", 500);
+    }
+
+    const statuses = statusesResult.data ?? [];
+    const inProgressStatusIds = statuses.filter((status) => !status.is_final).map((status) => status.id);
+    const deliveredStatusId = statuses.find((status) => status.code === OrderStatusCode.DELIVERED)?.id;
+    const [inProgressResult, deliveredResult] = await Promise.all([
+      inProgressStatusIds.length > 0
+        ? db.from("orders").select("id", { count: "exact", head: true }).in("status_id", inProgressStatusIds)
+        : Promise.resolve({ count: 0, error: null }),
+      deliveredStatusId
+        ? db.from("orders").select("id", { count: "exact", head: true })
+            .eq("status_id", deliveredStatusId)
+            .gte("created_at", from.toISOString())
+            .lte("created_at", to.toISOString())
+        : Promise.resolve({ count: 0, error: null }),
+    ]);
+    if (inProgressResult.error || deliveredResult.error) {
+      return fail(inProgressResult.error?.message ?? deliveredResult.error?.message ?? "Không thể tải thống kê tổng quan", 500);
+    }
+
+    return ok({
+      period,
+      from: from.toISOString(),
+      to: to.toISOString(),
+      truncated: false,
+      inProgressOrders: inProgressResult.count ?? 0,
+      deliveredOrders: deliveredResult.count ?? 0,
+      system: { activeUsers: usersResult.count ?? 0 },
+    });
+  }
+
   const scope = await scopedOrderIds(auth);
   if (scope.error) return fail(scope.error, scope.status ?? (scope.error === "Forbidden" ? 403 : 500));
 
@@ -265,33 +304,19 @@ export async function GET(request: NextRequest) {
   };
 
   if (auth.roleCode === RoleCode.ADMIN) {
-    const [users, alerts] = await Promise.all([
+    const [users, alerts, cod] = await Promise.all([
       db.from("users").select("id", { count: "exact", head: true }).eq("status", "active"),
       db.from("alerts").select("id", { count: "exact", head: true }).eq("status", "open"),
+      db.rpc("sum_collected_cod_amount"),
     ]);
-    if (users.error || alerts.error) {
-      console.error("Lấy thống kê hệ thống thất bại", users.error?.code, alerts.error?.code);
+    if (users.error || alerts.error || cod.error) {
+      console.error("Lấy thống kê hệ thống thất bại", users.error?.code, alerts.error?.code, cod.error?.code);
       return fail("Không thể tải thống kê hệ thống", 500);
-    }
-    let codAwaitingReconciliation = 0;
-    for (let fromRow = 0; ; fromRow += ORDER_BATCH_SIZE) {
-      const { data, error } = await db.from("cod_transactions")
-        .select("id, amount")
-        .eq("status", "collected")
-        .order("id", { ascending: true })
-        .range(fromRow, fromRow + ORDER_BATCH_SIZE - 1);
-      if (error) {
-        console.error("Lấy thống kê COD thất bại", error.code);
-        return fail("Không thể tải thống kê hệ thống", 500);
-      }
-      const batch = data ?? [];
-      codAwaitingReconciliation += batch.reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
-      if (batch.length < ORDER_BATCH_SIZE) break;
     }
     body.system = {
       activeUsers: users.count ?? 0,
       openAlerts: alerts.count ?? 0,
-      codAwaitingReconciliation,
+      codAwaitingReconciliation: Number(cod.data ?? 0),
     };
   } else if (auth.roleCode === RoleCode.DISPATCHER) {
     let openAlerts = 0;

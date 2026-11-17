@@ -2,6 +2,7 @@
 
 import { ChevronDown, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { WarehouseLevelCode } from "@delivery/shared";
 import { TextField } from "@/components/ui/field";
 
 export interface WarehousePickerItem {
@@ -166,6 +167,12 @@ function WarehouseOption({
   onChange: (warehouseId: string) => void;
   disabled: boolean;
 }): React.JSX.Element {
+  const levelLabel = warehouse.warehouse_level === WarehouseLevelCode.REGIONAL
+    ? "Trung tâm vùng"
+    : warehouse.warehouse_level === WarehouseLevelCode.PROVINCE
+      ? "Kho trung tâm tỉnh"
+      : "Kho phường/xã";
+
   return (
     <button
       type="button"
@@ -174,7 +181,7 @@ function WarehouseOption({
       onClick={() => onChange(warehouse.id)}
     >
       <span className="block min-w-0 break-words text-[12px] font-semibold text-dt-text">{warehouse.name}</span>
-      <span className="mt-0.5 block min-w-0 break-words text-[11px] text-dt-muted">{warehouse.code} · {warehouse.province}</span>
+      <span className="mt-0.5 block min-w-0 break-words text-[11px] text-dt-muted">{warehouse.code} · {levelLabel} · {warehouse.province}</span>
     </button>
   );
 }

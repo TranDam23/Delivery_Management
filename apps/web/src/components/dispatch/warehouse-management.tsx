@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { OrderStatusCode, PackageCondition, RoleCode, ShipmentLegStatusCode, ShipmentLegType, VIETNAM_PROVINCES, WarehouseEventType, WarehouseLevelCode, WarehouseStatusCode, type AuthenticatedUser, type ShipmentLegStatusCode as ShipmentLegStatus, type ShipmentLegType as ShipmentType, type Warehouse } from "@delivery/shared";
+import { useAuthSession } from "@/components/auth/auth-session-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
@@ -91,10 +92,6 @@ interface WarehouseSummary {
 interface RouteItem {
   order: PlanningOrder;
   legs: RouteLeg[];
-}
-
-interface ProfileResponse {
-  user: AuthenticatedUser;
 }
 
 interface WarehouseForm {
@@ -281,11 +278,12 @@ function RouteDetailsModal({ routeItem, staff, currentUser, saving, onClose, onA
 }
 
 export function WarehouseManagementPage(): React.JSX.Element {
+  const { session } = useAuthSession();
+  const currentUser = session.user;
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [unplannedOrders, setUnplannedOrders] = useState<RouteItem[]>([]);
   const [plannedRoutes, setPlannedRoutes] = useState<RouteItem[]>([]);
   const [staff, setStaff] = useState<StaffOption[]>([]);
-  const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
   const [warehouseForm, setWarehouseForm] = useState<WarehouseForm>(EMPTY_WAREHOUSE);
   const [provinceSearch, setProvinceSearch] = useState("");
   const [wardSearch, setWardSearch] = useState("");
@@ -306,18 +304,15 @@ export function WarehouseManagementPage(): React.JSX.Element {
     setLoading(true);
     setError(null);
     try {
-      const [warehouseRows, unplanned, planned, staffRows, profileResult] = await Promise.all([
+      const [warehouseRows, routeRows, staffRows] = await Promise.all([
         apiFetch<Warehouse[]>("/api/warehouses"),
-        apiFetch<RouteItem[]>("/api/shipment-routes?status=unplanned"),
-        apiFetch<RouteItem[]>("/api/shipment-routes?status=planned"),
+        apiFetch<RouteItem[]>("/api/shipment-routes"),
         apiFetch<StaffOption[]>("/api/delivery-staff"),
-        apiFetch<ProfileResponse>("/api/auth/me"),
       ]);
       setWarehouses(warehouseRows);
-      setUnplannedOrders(unplanned);
-      setPlannedRoutes(planned);
+      setUnplannedOrders(routeRows.filter((item) => item.legs.length === 0));
+      setPlannedRoutes(routeRows.filter((item) => item.legs.length > 0));
       setStaff(staffRows);
-      setCurrentUser(profileResult.user);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không tải được dữ liệu kho và tuyến");
     } finally {
@@ -756,7 +751,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
             </div> : null}
           </>}
         </Card>
-        <p className="order-4 mt-4 flex items-start gap-2 text-[11px] leading-5 text-dt-muted"><CheckCircle2 className="mt-0.5 shrink-0 text-dt-green" size={14} />{currentUser?.roleCode === RoleCode.ADMIN ? "Admin có thể ghi nhận mốc nhập/xuất kho để kiểm soát toàn hệ thống. Điều phối viên phân công shipper ở chặng lấy hàng/chặng cuối; nhân viên kho xử lý các chặng trung chuyển." : "Điều phối viên chỉ phân công shipper ở chặng lấy hàng hoặc giao cuối tại kho được gán. Các chặng trung chuyển do nhân viên kho xác nhận nhập/xuất."}</p>
+        <p className="order-4 mt-4 flex items-start gap-2 text-[11px] leading-5 text-dt-muted"><CheckCircle2 className="mt-0.5 shrink-0 text-dt-green" size={14} />{currentUser?.roleCode === RoleCode.ADMIN ? "Admin có thể ghi nhận mốc nhập/xuất kho để kiểm soát toàn hệ thống. Điều phối viên phân công shipper ở chặng lấy hàng/chặng cuối; nhân viên kho xử lý các chặng trung chuyển." : "Điều phối viên chỉ phân công shipper ở chặng lấy hàng hoặc giao cuối thuộc tỉnh phụ trách. Các chặng trung chuyển do nhân viên kho xác nhận nhập/xuất."}</p>
 
         {openRoute ? <RouteDetailsModal routeItem={openRoute} staff={staff} currentUser={currentUser} saving={saving} onClose={() => setOpenRouteOrderId(null)} onAssign={(legId, staffId) => void assignLeg(legId, staffId)} renderLegAction={renderLegAction} /> : null}
 
