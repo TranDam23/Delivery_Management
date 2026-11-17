@@ -1,6 +1,7 @@
 import { dataSlice, getAddress, isError, keccak256, toUtf8Bytes, zeroPadValue } from "ethers";
 import type { BlockchainEventType } from "@delivery/shared";
 import { getBlockchainOperatorContract } from "./provider";
+import { verifyDeliveryEventReceipt } from "./verify-receipt";
 
 export interface RecordDeliveryEventParams {
   /** UUID cua ban ghi blockchain_events.id trong Database. */
@@ -28,6 +29,7 @@ export function onChainEventIdFromDatabaseUuid(dbEventId: string): string {
 export interface RecordDeliveryEventResult {
   eventDataHash: string;
   transactionHash: string;
+  submittedTransactionHash: string;
   blockNumber: number;
   chainTimestamp: string | null;
 }
@@ -50,9 +52,19 @@ export class BlockchainTransactionHashPersistenceError extends Error {
 }
 
 export class BlockchainTransactionRevertedError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
+  readonly transactionHash: string;
+  readonly submittedTransactionHash: string;
+
+  constructor(
+    message: string,
+    transactionHash: string,
+    options?: ErrorOptions,
+    submittedTransactionHash = transactionHash,
+  ) {
     super(message, options);
     this.name = "BlockchainTransactionRevertedError";
+    this.transactionHash = transactionHash;
+    this.submittedTransactionHash = submittedTransactionHash;
   }
 }
 
@@ -97,6 +109,19 @@ export function actorAddressForUser(userId: string): string {
 export async function recordDeliveryEventOnChain(
   params: RecordDeliveryEventParams,
 ): Promise<RecordDeliveryEventResult> {
+  if (process.env.BLOCKCHAIN_WRITE_ENABLED !== "true") {
+    throw new BlockchainTransactionOutcomeUnknownError(
+      "Blockchain writes are disabled",
+    );
+  }
+
+  const contractAddress = process.env.NEXT_PUBLIC_DELIVERY_CONTRACT_ADDRESS;
+  if (!contractAddress) {
+    throw new BlockchainTransactionOutcomeUnknownError(
+      "Missing NEXT_PUBLIC_DELIVERY_CONTRACT_ADDRESS env var",
+    );
+  }
+
   const contract = getBlockchainOperatorContract();
   const onChainEventId = onChainEventIdFromDatabaseUuid(params.dbEventId);
 
@@ -132,13 +157,36 @@ export async function recordDeliveryEventOnChain(
         error.reason !== "repriced"
         || error.cancelled
         || !replacementReceipt
-        || replacementReceipt.status !== 1
         || typeof replacementReceipt.hash !== "string"
         || typeof replacementReceipt.blockNumber !== "number"
         || typeof replacementReceipt.getBlock !== "function"
       ) {
         throw new BlockchainTransactionOutcomeUnknownError(
           "Blockchain transaction replacement outcome is unknown",
+          { cause: error },
+        );
+      }
+
+      const replacementVerification = verifyDeliveryEventReceipt(replacementReceipt, {
+        dbEventId: params.dbEventId,
+        transactionHash: replacementReceipt.hash,
+        trackingCode: params.trackingCode,
+        eventType: params.eventType,
+        performedByAddress: params.performedByAddress,
+        eventDataHash: params.eventDataHash,
+        contractAddress,
+      });
+      if (replacementVerification.status === "reverted") {
+        throw new BlockchainTransactionRevertedError(
+          "Blockchain replacement transaction reverted",
+          replacementReceipt.hash,
+          { cause: error },
+          tx.hash,
+        );
+      }
+      if (replacementVerification.status !== "verified") {
+        throw new BlockchainTransactionOutcomeUnknownError(
+          "Blockchain replacement receipt could not be verified",
           { cause: error },
         );
       }
@@ -185,6 +233,7 @@ export async function recordDeliveryEventOnChain(
       return {
         eventDataHash: params.eventDataHash,
         transactionHash: replacementReceipt.hash,
+        submittedTransactionHash: tx.hash,
         blockNumber: replacementReceipt.blockNumber,
         chainTimestamp,
       };
@@ -198,8 +247,14 @@ export async function recordDeliveryEventOnChain(
       && failedReceipt !== null
       && "status" in failedReceipt
       && failedReceipt.status === 0
+      && "hash" in failedReceipt
+      && typeof failedReceipt.hash === "string"
     ) {
-      throw new BlockchainTransactionRevertedError("Blockchain transaction reverted", { cause: error });
+      throw new BlockchainTransactionRevertedError(
+        "Blockchain transaction reverted",
+        failedReceipt.hash,
+        { cause: error },
+      );
     }
     throw new BlockchainTransactionOutcomeUnknownError(
       "Blockchain transaction was submitted but its final outcome is unknown",
@@ -211,14 +266,34 @@ export async function recordDeliveryEventOnChain(
       "Blockchain transaction was submitted but no receipt was returned",
     );
   }
-  if (receipt.status === 0) {
-    throw new BlockchainTransactionRevertedError("Blockchain transaction reverted");
+
+  const verification = verifyDeliveryEventReceipt(receipt, {
+    dbEventId: params.dbEventId,
+    transactionHash: tx.hash,
+    trackingCode: params.trackingCode,
+    eventType: params.eventType,
+    performedByAddress: params.performedByAddress,
+    eventDataHash: params.eventDataHash,
+    contractAddress,
+  });
+  if (verification.status === "reverted") {
+    throw new BlockchainTransactionRevertedError(
+      "Blockchain transaction reverted",
+      receipt.hash,
+    );
   }
+  if (verification.status !== "verified") {
+    throw new BlockchainTransactionOutcomeUnknownError(
+      "Blockchain receipt could not be verified",
+    );
+  }
+
   const block = await receipt.getBlock().catch(() => null);
 
   return {
     eventDataHash: params.eventDataHash,
     transactionHash: receipt.hash,
+    submittedTransactionHash: tx.hash,
     blockNumber: receipt.blockNumber,
     chainTimestamp: block ? new Date(block.timestamp * 1000).toISOString() : null,
   };
