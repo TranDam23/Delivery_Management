@@ -94,6 +94,7 @@ export function OrderListPage({ direction }: OrderListPageProps): React.JSX.Elem
   const [error, setError] = useState<string | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
   const requestIdRef = useRef(0);
+  const initialLoadRef = useRef(false);
 
   const loadOrders = useCallback(async (): Promise<void> => {
     const requestId = ++requestIdRef.current;
@@ -134,6 +135,11 @@ export function OrderListPage({ direction }: OrderListPageProps): React.JSX.Elem
   }, [direction, fromDate, pageNumber, search, statusFilter, toDate]);
 
   useEffect(() => {
+    if (!initialLoadRef.current) {
+      initialLoadRef.current = true;
+      void loadOrders();
+      return;
+    }
     const timer = setTimeout(() => void loadOrders(), 250);
     return () => clearTimeout(timer);
   }, [loadOrders]);

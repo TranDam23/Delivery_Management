@@ -45,12 +45,9 @@ interface RouteItem {
   legs: RouteLeg[];
 }
 
-interface OrderDetailResponse {
-  order: { cod_amount: number };
-}
-
 interface AdminOrderOperationsProps {
   orderId: string;
+  codAmount: number;
   onChanged: () => void;
 }
 
@@ -102,7 +99,7 @@ function statusActions(leg: RouteLeg, orderStatus: string): StatusAction[] {
     : [];
 }
 
-export function AdminOrderOperations({ orderId, onChanged }: AdminOrderOperationsProps): React.JSX.Element {
+export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onChanged }: AdminOrderOperationsProps): React.JSX.Element {
   const [route, setRoute] = useState<RouteItem | null>(null);
   const [codAmount, setCodAmount] = useState<number | null>(null);
   const [staff, setStaff] = useState<StaffOption[]>([]);
@@ -122,23 +119,22 @@ export function AdminOrderOperations({ orderId, onChanged }: AdminOrderOperation
     setLoading(true);
     setError(null);
     try {
-      const [routes, staffRows, orderDetails] = await Promise.all([
+      const [routes, staffRows] = await Promise.all([
         apiFetch<RouteItem[]>(`/api/shipment-routes?order_id=${encodeURIComponent(orderId)}&status=planned`),
         apiFetch<StaffOption[]>("/api/delivery-staff"),
-        apiFetch<OrderDetailResponse>(`/api/orders/${encodeURIComponent(orderId)}`),
       ]);
-      if (!Number.isFinite(orderDetails.order.cod_amount)) {
+      if (!Number.isFinite(orderCodAmount)) {
         throw new Error("Không đọc được số tiền COD của đơn hàng.");
       }
       setRoute(routes[0] ?? null);
-      setCodAmount(orderDetails.order.cod_amount);
+      setCodAmount(orderCodAmount);
       setStaff(staffRows);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không tải được dữ liệu điều phối");
     } finally {
       setLoading(false);
     }
-  }, [orderId]);
+  }, [orderId, orderCodAmount]);
 
   useEffect(() => {
     void load();

@@ -26,6 +26,7 @@ export function StaffOrdersPage({ basePath, heading, subtitle }: { basePath: str
   const [error, setError] = useState<string | null>(null);
   const pageSize = 20;
   const requestIdRef = useRef(0);
+  const initialLoadRef = useRef(false);
 
   const load = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -54,6 +55,11 @@ export function StaffOrdersPage({ basePath, heading, subtitle }: { basePath: str
     }
   }, [page, status, search, fromDate, toDate]);
   useEffect(() => {
+    if (!initialLoadRef.current) {
+      initialLoadRef.current = true;
+      void load();
+      return;
+    }
     const timer = setTimeout(() => void load(), 250);
     return () => clearTimeout(timer);
   }, [load]);

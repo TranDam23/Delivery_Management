@@ -1840,6 +1840,24 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      search_orders_page_scoped: {
+        Args: {
+          p_created_before: string | null
+          p_created_from: string | null
+          p_customer_direction: string | null
+          p_customer_user_id: string | null
+          p_delivery_staff_id: string | null
+          p_page: number
+          p_page_size: number
+          p_search: string | null
+          p_status_code: string | null
+          p_warehouse_ids: string[] | null
+        }
+        Returns: {
+          order_id: string | null
+          total_count: number
+        }[]
+      }
       record_delivery_event_atomic: {
         Args: {
           p_actor_id: string

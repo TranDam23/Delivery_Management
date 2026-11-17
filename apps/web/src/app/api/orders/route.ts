@@ -7,6 +7,8 @@ import {
   ContactType,
   OrderStatusCode,
   RoleCode,
+  WarehouseLevelCode,
+  WarehouseStatusCode,
   canBeReceiver,
   canBeSender,
 } from "@delivery/shared";
@@ -23,7 +25,6 @@ import { calculateShippingFee, isServiceAvailable } from "@/lib/shipping-fee";
 import { zoneForProvinces } from "@/lib/shipping-zone";
 import { loadPricingConfig } from "@/lib/shipping-pricing";
 import { DIMENSIONS_REQUIRED_MESSAGE, dimensionsRequired, WEIGHT_REQUIRED_MESSAGE } from "@/lib/item-types";
-import { getVisibleOrderIds } from "@/lib/order-access";
 import { getUserOperationalScope, warehouseBelongsToScope } from "@/lib/dispatcher-scope";
 
 const createOrderSchema = z.object({
@@ -144,11 +145,10 @@ export async function GET(request: NextRequest) {
   let query = supabase
     .from("orders")
     .select(
-      `id, tracking_code, qr_code, sender_id, receiver_id, service_type, cod_amount, total_fee,
-       note, created_at, pickup_warehouse_id, delivery_warehouse_id,
+      `id, tracking_code, total_fee, created_at,
        order_statuses!inner(code, name, is_final),
-       pickup_warehouse:warehouses!orders_pickup_warehouse_id_fkey(id, code, name, ward, district, province, warehouse_level),
-       delivery_warehouse:warehouses!orders_delivery_warehouse_id_fkey(id, code, name, ward, district, province, warehouse_level),
+       pickup_warehouse:warehouses!orders_pickup_warehouse_id_fkey(id, name, province),
+       delivery_warehouse:warehouses!orders_delivery_warehouse_id_fkey(id, name, province),
        sender:contacts!orders_sender_id_fkey(id, name, phone),
        receiver:contacts!orders_receiver_id_fkey(id, name, phone),
        pickup_address:addresses!orders_pickup_address_id_fkey(id, recipient_name, phone, address_line, ward, district, province),
@@ -157,18 +157,52 @@ export async function GET(request: NextRequest) {
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
 
-  const visible = await getVisibleOrderIds(supabase, auth, orderDirection);
-  if (visible.error) {
-    if (visible.status && visible.status < 500) return fail(visible.error, visible.status);
-    console.error("Resolving order list access failed", { roleCode: auth.roleCode, error: visible.error });
-    return fail("Không thể kiểm tra phạm vi đơn hàng.", 500);
-  }
-  if (visible.ids) {
-    if (visible.ids.length === 0) return ok({ items: [], total: 0, page, pageSize });
+  let customerUserId: string | null = null;
+  let customerDirection: "sent" | "received" | null = null;
+  let warehouseIds: string[] | null = null;
+  let deliveryStaffId: string | null = null;
+
+  if (auth.roleCode === RoleCode.CUSTOMER) {
+    customerUserId = auth.userId;
+    customerDirection = orderDirection ?? null;
+  } else if (auth.roleCode === RoleCode.DISPATCHER || auth.roleCode === RoleCode.WAREHOUSE_STAFF) {
+    const scope = await getUserOperationalScope(auth);
+    if (scope.error) {
+      console.error("Resolving order list warehouse scope failed", { roleCode: auth.roleCode, error: scope.error });
+      return fail("Không thể kiểm tra phạm vi đơn hàng.", 500);
+    }
+    if (!scope.warehouseId) return fail("Tài khoản chưa được gán kho phụ trách", 409);
+    warehouseIds = [scope.warehouseId];
+
+    if (auth.roleCode === RoleCode.DISPATCHER && scope.warehouseLevel === WarehouseLevelCode.PROVINCE) {
+      warehouseIds = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from("warehouses")
+          .select("id")
+          .eq("province", scope.province ?? "")
+          .eq("status", WarehouseStatusCode.ACTIVE)
+          .order("id", { ascending: true })
+          .range(from, from + 999);
+        if (error) {
+          console.error("Loading dispatcher warehouse scope failed", { userId: auth.userId, error: error.message });
+          return fail("Không thể kiểm tra phạm vi đơn hàng.", 500);
+        }
+        warehouseIds.push(...(data ?? []).map((warehouse) => warehouse.id));
+        if (!data || data.length < 1000) break;
+      }
+    }
+    if (warehouseIds.length === 0) return ok({ items: [], total: 0, page, pageSize });
+  } else if (auth.roleCode === RoleCode.DELIVERY_STAFF) {
+    deliveryStaffId = auth.userId;
+  } else if (auth.roleCode !== RoleCode.ADMIN) {
+    return fail("Forbidden", 403);
   }
 
-  const { data: matchingRows, error: matchingError } = await supabase.rpc("search_orders_page_filtered", {
-    p_visible_order_ids: visible.ids,
+  const { data: matchingRows, error: matchingError } = await supabase.rpc("search_orders_page_scoped", {
+    p_customer_user_id: customerUserId,
+    p_customer_direction: customerDirection,
+    p_warehouse_ids: warehouseIds,
+    p_delivery_staff_id: deliveryStaffId,
     p_status_code: statusCode || null,
     p_search: searchTerm,
     p_created_from: createdFrom,
