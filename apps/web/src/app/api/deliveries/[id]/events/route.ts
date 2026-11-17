@@ -4,7 +4,7 @@ import { z } from "zod";
 import { BlockchainEventType, RoleCode } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthFromRequest } from "@/lib/auth";
-import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
+import { materializeDeliveryEventOutbox } from "@/lib/blockchain/queue-event";
 import { isOwnCloudinaryImage } from "@/lib/cloudinary";
 import { ok, fail } from "@/lib/api-response";
 
@@ -201,39 +201,17 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
   if (result.was_created) {
     try {
-      const queueResult = await queueBlockchainEvent({
-        orderId: String(result.event.order_id),
-        trackingCode: result.tracking_code,
-        eventType: result.chain_event_type as (typeof BlockchainEventType)[keyof typeof BlockchainEventType],
-        performedBy: auth.userId,
-        payload: {
+      const materialized = await materializeDeliveryEventOutbox(result.event.id);
+      if (!materialized) {
+        console.error("Delivery Blockchain outbox was not materialized", {
           deliveryEventId: result.event.id,
-          deliveryId,
-          shipmentLegId: result.shipment_leg_id,
-          legType: result.leg_type,
-          isReturn: result.is_return,
-          legAttemptNo: result.leg_attempt_no,
-          deliveryAttemptNo: typeof result.attempt?.attempt_no === "number" ? result.attempt.attempt_no : null,
-          fromStatus: result.from_status,
-          toStatus: result.to_status,
-          note,
-          imageUrl: input.image_url ?? null,
-          locationLat: input.location_lat ?? null,
-          locationLng: input.location_lng ?? null,
-          codCollectedAmount: result.cod_collected_amount,
-          eventTime: result.event.event_time,
-        },
-      });
-      if (queueResult.status === "enqueue_failed") {
-        console.error("Delivery event committed, but Blockchain enqueue failed", {
-          deliveryEventId: result.event.id,
-          error: queueResult.error,
+          reason: "Outbox row was not pending with an empty hash",
         });
       }
-    } catch (queueError) {
-      console.error("Delivery event committed, but Blockchain enqueue threw", {
+    } catch (materializeError) {
+      console.error("Delivery Blockchain outbox hash materialization failed", {
         deliveryEventId: result.event.id,
-        queueError,
+        materializeError,
       });
     }
   }

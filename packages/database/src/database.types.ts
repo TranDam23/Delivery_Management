@@ -188,7 +188,8 @@ export type Database = {
           block_number: number | null
           chain_timestamp: string | null
           created_at: string
-          event_data_hash: string
+          delivery_event_id: string | null
+          event_data_hash: string | null
           event_payload: Json | null
           event_type: string
           id: string
@@ -202,7 +203,8 @@ export type Database = {
           block_number?: number | null
           chain_timestamp?: string | null
           created_at?: string
-          event_data_hash: string
+          delivery_event_id?: string | null
+          event_data_hash?: string | null
           event_payload?: Json | null
           event_type: string
           id?: string
@@ -216,7 +218,8 @@ export type Database = {
           block_number?: number | null
           chain_timestamp?: string | null
           created_at?: string
-          event_data_hash?: string
+          delivery_event_id?: string | null
+          event_data_hash?: string | null
           event_payload?: Json | null
           event_type?: string
           id?: string
@@ -232,6 +235,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blockchain_events_delivery_event_id_fkey"
+            columns: ["delivery_event_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_events"
             referencedColumns: ["id"]
           },
           {
@@ -1836,6 +1846,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      materialize_delivery_event_outbox_hash: {
+        Args: {
+          p_computed_hash: string
+          p_delivery_event_id: string
+          p_expected_payload: Json
+        }
+        Returns: boolean
+      }
       record_delivery_event_atomic: {
         Args: {
           p_actor_id: string
