@@ -82,8 +82,8 @@ function warehouseLabel(warehouse: AssignedWarehouse | null): string {
   const level = warehouse.warehouse_level === WarehouseLevelCode.REGIONAL
     ? "trung tâm vùng"
     : warehouse.warehouse_level === WarehouseLevelCode.PROVINCE
-      ? "kho cha"
-      : "kho con";
+      ? "kho trung tâm cấp tỉnh"
+      : "kho phường/xã";
   return `${warehouse.code} · ${warehouse.name} · ${level}`;
 }
 
@@ -168,11 +168,13 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
   const lastResult = Math.min(page * pagination.limit, pagination.total);
 
   function warehousesForRole(roleCode: string): AssignedWarehouse[] {
-    return warehouses.filter((warehouse) => roleCode === RoleCode.DISPATCHER
-      ? warehouse.warehouse_level === WarehouseLevelCode.COMMUNE || warehouse.warehouse_level === WarehouseLevelCode.PROVINCE
-      : roleCode === RoleCode.DELIVERY_STAFF
-        ? warehouse.warehouse_level === WarehouseLevelCode.COMMUNE
-        : true);
+    if (roleCode === RoleCode.DISPATCHER) {
+      return warehouses.filter((warehouse) => warehouse.warehouse_level === WarehouseLevelCode.PROVINCE);
+    }
+    if (roleCode === RoleCode.DELIVERY_STAFF) {
+      return warehouses.filter((warehouse) => warehouse.warehouse_level === WarehouseLevelCode.COMMUNE);
+    }
+    return warehouses;
   }
 
   async function patchUser(user: AdminUser, body: Record<string, unknown>, success: string): Promise<void> {
@@ -233,7 +235,7 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
     <div className="mx-auto max-w-[1440px] px-5 py-6 md:px-8 md:py-8">
       <PageHeader
         heading={isDeliveryStaffPage ? "Nhân viên giao hàng" : "Phân công tài khoản vận hành"}
-        subtitle={isDeliveryStaffPage ? "Quản lý danh sách nhân viên giao hàng và kho phụ trách." : "Gán điều phối viên, nhân viên giao nhận và nhân viên kho vào đúng kho phụ trách."}
+        subtitle={isDeliveryStaffPage ? "Quản lý danh sách nhân viên giao hàng và kho phụ trách." : "Gán điều phối viên vào kho trung tâm cấp tỉnh; nhân viên vận hành vào kho phù hợp với vai trò."}
         action={<Button variant="secondary" onClick={() => void loadData(page, debouncedSearch, roleFilter, statusFilter)} disabled={loading}><RefreshCw size={14} className={loading ? "animate-spin" : undefined} /> Làm mới</Button>}
       />
 
@@ -268,7 +270,7 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardLabel>Tài khoản và phạm vi vận hành</CardLabel>
-            <p className="mt-1 text-sm font-semibold">Điều phối viên theo dõi theo tỉnh hoặc kho con được gán</p>
+            <p className="mt-1 text-sm font-semibold">Điều phối viên phụ trách toàn tỉnh qua kho trung tâm cấp tỉnh</p>
           </div>
           <WarehouseIcon className="text-dt-yellow" size={20} />
         </div>
