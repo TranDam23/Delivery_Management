@@ -34,27 +34,30 @@ export async function buildOrderProgress(
   orderId: string,
   options: { statusCode: string | null; revealStaffNames: boolean },
 ): Promise<{ progress: OrderProgress | null; error: string | null }> {
-  const { data, error } = await supabase
-    .from("shipment_legs")
-    .select(`id, sequence_no, leg_type, status, is_return, attempt_no, from_warehouse_id,
-      from_warehouse:warehouses!shipment_legs_from_warehouse_id_fkey(name, province),
-      to_warehouse:warehouses!shipment_legs_to_warehouse_id_fkey(name, province),
-      staff:users!shipment_legs_assigned_staff_id_fkey(full_name)`)
-    .eq("order_id", orderId)
-    .neq("status", ShipmentLegStatusCode.CANCELLED)
-    .order("is_return", { ascending: true })
-    .order("sequence_no", { ascending: true });
+  const [
+    { data, error },
+    { data: inbound, error: inboundError },
+  ] = await Promise.all([
+    supabase.from("shipment_legs")
+      .select(`id, sequence_no, leg_type, status, is_return, attempt_no, from_warehouse_id,
+        from_warehouse:warehouses!shipment_legs_from_warehouse_id_fkey(name, province),
+        to_warehouse:warehouses!shipment_legs_to_warehouse_id_fkey(name, province),
+        staff:users!shipment_legs_assigned_staff_id_fkey(full_name)`)
+      .eq("order_id", orderId)
+      .neq("status", ShipmentLegStatusCode.CANCELLED)
+      .order("is_return", { ascending: true })
+      .order("sequence_no", { ascending: true }),
+    supabase.from("warehouse_events")
+      .select("shipment_leg_id, attempt_no")
+      .eq("order_id", orderId)
+      .eq("event_type", WarehouseEventType.INBOUND),
+  ]);
   if (error) return { progress: null, error: error.message };
 
   const rows = (data ?? []) as unknown as LegRow[];
   if (rows.length === 0) return { progress: null, error: null };
 
   // Kiện giao thất bại đã được kho phát nhận lại chưa: dựa vào sự kiện nhập kho của chặng giao cuối.
-  const { data: inbound, error: inboundError } = await supabase
-    .from("warehouse_events")
-    .select("shipment_leg_id, attempt_no")
-    .eq("order_id", orderId)
-    .eq("event_type", WarehouseEventType.INBOUND);
   if (inboundError) return { progress: null, error: inboundError.message };
   const inboundKeys = new Set((inbound ?? []).map((event) => `${event.shipment_leg_id}:${event.attempt_no}`));
 

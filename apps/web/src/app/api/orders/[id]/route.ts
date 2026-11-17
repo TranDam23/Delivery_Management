@@ -22,15 +22,20 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   const orderId = parsedOrderId.data.toLowerCase();
   const supabase = getSupabaseServiceClient();
 
-  const access = await checkOrderViewAccess(supabase, auth, orderId);
-  if (!access.allowed) {
-    if (access.status >= 500) {
-      console.error("Checking order detail access failed", { orderId, error: access.error });
-      return fail("Không thể kiểm tra quyền truy cập đơn hàng.", 500);
+  let canConfirmReceipt = auth.roleCode === RoleCode.ADMIN;
+  let isCustomerParticipant = false;
+  if (auth.roleCode !== RoleCode.ADMIN) {
+    const access = await checkOrderViewAccess(supabase, auth, orderId);
+    if (!access.allowed) {
+      if (access.status >= 500) {
+        console.error("Checking order detail access failed", { orderId, error: access.error });
+        return fail("Không thể kiểm tra quyền truy cập đơn hàng.", 500);
+      }
+      return fail(access.error, access.status);
     }
-    return fail(access.error, access.status);
+    canConfirmReceipt = access.canConfirmReceipt;
+    isCustomerParticipant = access.isCustomerParticipant;
   }
-  const { canConfirmReceipt } = access;
 
   const { data: order, error } = await supabase
     .from("orders")
@@ -55,46 +60,55 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   }
   if (!order) return fail("Order not found", 404);
 
-  const { data: codTransaction, error: codError } = Number(order.cod_amount) > 0
-    ? await supabase.from("cod_transactions").select("status, amount, collected_at, reconciled_at, remitted_at, handed_over_at")
-      .eq("order_id", orderId).maybeSingle()
-    : { data: null, error: null };
+  const [
+    { data: codTransaction, error: codError },
+    { data: events, error: eventsError },
+    { data: warehouseEvents, error: warehouseEventsError },
+    { data: lastMileLeg, error: lastMileLegError },
+    progressResult,
+  ] = await Promise.all([
+    Number(order.cod_amount) > 0
+      ? supabase.from("cod_transactions").select("status, amount, collected_at, reconciled_at, remitted_at, handed_over_at")
+          .eq("order_id", orderId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    supabase.from("delivery_events")
+      .select("id, event_time, location_lat, location_lng, note, image_url, order_statuses!delivery_events_status_id_fkey(code, name)")
+      .eq("order_id", orderId)
+      .order("event_time", { ascending: true })
+      .order("id", { ascending: true }),
+    supabase.from("warehouse_events")
+      .select("id, event_time, event_type, package_condition, actual_weight_kg, warehouse:warehouses!warehouse_events_warehouse_id_fkey(name, province)")
+      .eq("order_id", orderId)
+      .order("event_time", { ascending: true })
+      .order("id", { ascending: true }),
+    supabase.from("shipment_legs")
+      .select("id")
+      .eq("order_id", orderId)
+      .eq("leg_type", ShipmentLegType.LAST_MILE)
+      .eq("is_return", false)
+      .order("sequence_no", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    buildOrderProgress(supabase, orderId, {
+      statusCode: relationValue(order.order_statuses)?.code ?? null,
+      revealStaffNames: auth.roleCode === RoleCode.ADMIN || auth.roleCode === RoleCode.DISPATCHER,
+    }),
+  ]);
+
   if (codError) {
     console.error("Loading order COD transaction failed", { orderId, error: codError });
     return fail("Không thể tải thông tin COD.", 500);
   }
-
-  const { data: events, error: eventsError } = await supabase
-    .from("delivery_events")
-    .select("id, event_time, location_lat, location_lng, note, image_url, order_statuses!delivery_events_status_id_fkey(code, name)")
-    .eq("order_id", orderId)
-    .order("event_time", { ascending: true })
-    .order("id", { ascending: true });
   if (eventsError) {
     console.error("Loading delivery history failed", { orderId, error: eventsError });
     return fail("Không thể tải lịch sử giao nhận.", 500);
   }
 
-  const { data: warehouseEvents, error: warehouseEventsError } = await supabase
-    .from("warehouse_events")
-    .select("id, event_time, event_type, package_condition, actual_weight_kg, warehouse:warehouses!warehouse_events_warehouse_id_fkey(name, province)")
-    .eq("order_id", orderId)
-    .order("event_time", { ascending: true })
-    .order("id", { ascending: true });
   if (warehouseEventsError) {
     console.error("Loading warehouse history failed", { orderId, error: warehouseEventsError });
     return fail("Không thể tải lịch sử tại kho.", 500);
   }
 
-  const { data: lastMileLeg, error: lastMileLegError } = await supabase
-    .from("shipment_legs")
-    .select("id")
-    .eq("order_id", orderId)
-    .eq("leg_type", ShipmentLegType.LAST_MILE)
-    .eq("is_return", false)
-    .order("sequence_no", { ascending: false })
-    .limit(1)
-    .maybeSingle();
   if (lastMileLegError) {
     console.error("Loading last-mile leg failed", { orderId, error: lastMileLegError });
     return fail("Không thể tải chặng giao cuối.", 500);
@@ -114,12 +128,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     receiverConfirmation = { confirmedAt: delivery?.received_at ?? null };
   }
 
-  // Tiến độ kho/chặng: người gửi và người nhận chỉ thấy vai trò, Admin/điều phối viên thấy tên nhân viên.
-  const progressResult = await buildOrderProgress(supabase, orderId, {
-    statusCode: relationValue(order.order_statuses)?.code ?? null,
-    revealStaffNames: auth.roleCode === RoleCode.ADMIN || auth.roleCode === RoleCode.DISPATCHER,
-  });
   if (progressResult.error) console.error("Loading order progress failed", { orderId, error: progressResult.error });
 
-  return ok({ order, events: events ?? [], warehouseEvents: warehouseEvents ?? [], receiverConfirmation, canConfirmReceipt, codTransaction, viewerRole: auth.roleCode, isCustomerParticipant: access.isCustomerParticipant, progress: progressResult.progress });
+  return ok({ order, events: events ?? [], warehouseEvents: warehouseEvents ?? [], receiverConfirmation, canConfirmReceipt, codTransaction, viewerRole: auth.roleCode, isCustomerParticipant, progress: progressResult.progress });
 }
