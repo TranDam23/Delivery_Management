@@ -205,9 +205,8 @@ export async function POST(request: NextRequest) {
       return fail("Blockchain event thiếu dữ liệu hợp lệ để dispatch.", 409);
     }
 
-    let performedByAddress: string;
     try {
-      performedByAddress = actorAddressForUser(event.performed_by);
+      actorAddressForUser(event.performed_by);
       onChainEventIdFromDatabaseUuid(event.id);
     } catch (validationError) {
       console.error("Requested Blockchain event mapping validation failed", {

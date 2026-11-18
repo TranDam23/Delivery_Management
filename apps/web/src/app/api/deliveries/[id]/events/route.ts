@@ -29,7 +29,7 @@ const scanEventSchema = z.object({
 });
 
 type AtomicResult = {
-  event: Record<string, unknown>;
+  event: Record<string, unknown> & { id: string; order_id: string; event_time: string };
   attempt: Record<string, unknown> | null;
   order_status: string;
   cod_transaction: Record<string, unknown> | null;

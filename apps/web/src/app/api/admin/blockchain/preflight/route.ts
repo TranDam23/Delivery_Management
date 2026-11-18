@@ -103,8 +103,8 @@ export async function GET(request: NextRequest) {
     const operatorAddress = new Wallet(privateKey).address;
     const permissionProbe = new Contract(contractAddress, OPERATOR_PROBE_ABI, provider);
     const [isOperator, owner] = await Promise.all([
-      permissionProbe.isOperator(operatorAddress) as Promise<boolean>,
-      permissionProbe.owner() as Promise<string>,
+      permissionProbe.getFunction("isOperator").staticCall(operatorAddress) as Promise<boolean>,
+      permissionProbe.getFunction("owner").staticCall() as Promise<string>,
     ]);
     checks.operator.isOperator = isOperator;
     checks.operator.isOwner = owner.toLowerCase() === operatorAddress.toLowerCase();

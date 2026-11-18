@@ -220,7 +220,7 @@ export async function dispatchBlockchainEvent(
   return true;
 }
 
-function isJsonObject(value: Json | null): value is Record<string, unknown> {
+function isJsonObject(value: Json | null): value is { [key: string]: Json | undefined } {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
