@@ -259,10 +259,8 @@ export async function materializeDeliveryEventOutbox(deliveryEventId: string): P
 }
 
 /**
- * Ghi mốc vào blockchain_events với tx_status = pending rồi gửi giao dịch sau
- * khi API đã trả response. Confirm trên Amoy mất vài giây nên không được chặn
- * luồng nghiệp vụ; lỗi chain chỉ đánh dấu failed để xử lý lại, không làm hỏng
- * thao tác giao nhận đã lưu.
+ * Ghi mốc vào blockchain_events với tx_status = pending.
+ * Giao dịch chỉ được gửi bởi admin Dispatcher sau khi kiểm tra timeline.
  */
 export async function queueBlockchainEvent(
   params: QueueBlockchainEventParams,
@@ -295,30 +293,5 @@ export async function queueBlockchainEvent(
     return { status: "enqueue_failed", error: error?.message ?? "No event row was returned" };
   }
 
-  if (isManualDispatchOnlyEnabled()) {
-    return { status: "queued", eventId: row.id };
-  }
-
-  const scheduled = await dispatchBlockchainEvent({
-    eventId: row.id,
-    trackingCode: params.trackingCode,
-    eventType: params.eventType,
-    performedBy: params.performedBy,
-    eventDataHash: hash,
-  });
-  if (!scheduled) {
-    const { error: updateError } = await supabase
-      .from("blockchain_events")
-      .update({ tx_status: BlockchainTransactionStatus.FAILED })
-      .eq("id", row.id)
-      .eq("tx_status", BlockchainTransactionStatus.PENDING);
-    if (updateError) {
-      console.error("Could not mark unscheduled Blockchain event failed", { eventId: row.id, updateError });
-    }
-    return {
-      status: "enqueue_failed",
-      error: "Could not register the post-response blockchain dispatcher",
-    };
-  }
   return { status: "queued", eventId: row.id };
 }
