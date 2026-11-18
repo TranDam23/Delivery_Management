@@ -157,6 +157,8 @@ function getEventTimeMicros(eventTime: string): number | null {
     fractionText = "",
     timezoneText,
   ] = match;
+  if (timezoneText === undefined) return null;
+
   const year = Number(yearText);
   const month = Number(monthText);
   const day = Number(dayText);
@@ -164,10 +166,10 @@ function getEventTimeMicros(eventTime: string): number | null {
   const minute = Number(minuteText);
   const second = Number(secondText);
   const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  if (month < 1 || month > 12) return null;
   const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
   if (
-    month < 1
-    || month > 12
+    daysInMonth === undefined
     || day < 1
     || day > daysInMonth
     || hour > 23
