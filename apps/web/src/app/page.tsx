@@ -21,7 +21,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: "Xác minh bằng Blockchain",
-    description: "Các mốc quan trọng được ghi nhận để hành trình có thể đối chiếu và kiểm chứng.",
+    description: "Một số mốc giao nhận được ghi nhận để hỗ trợ đối chiếu với dữ liệu Blockchain.",
   },
   {
     icon: Lock,
@@ -62,7 +62,7 @@ export default function HomePage(): React.JSX.Element {
               </a>
             </div>
             <div className="mt-9 flex flex-wrap gap-x-6 gap-y-3 text-[10px] text-dt-muted">
-              <span className="flex items-center gap-2"><CheckCircle2 size={14} className="text-dt-green" />Theo dõi theo thời gian thực</span>
+              <span className="flex items-center gap-2"><CheckCircle2 size={14} className="text-dt-green" />Theo dõi các mốc giao nhận</span>
               <span className="flex items-center gap-2"><CheckCircle2 size={14} className="text-dt-green" />Xác minh hành trình</span>
             </div>
           </div>
@@ -79,7 +79,7 @@ export default function HomePage(): React.JSX.Element {
                 <span className="flex h-9 w-9 items-center justify-center rounded-md bg-dt-yellow/10 text-dt-yellow"><Search size={18} /></span>
               </div>
               <PublicTrackingForm />
-              <p className="mt-3 text-[10px] leading-5 text-dt-muted">Không cần đăng nhập để xem trạng thái và các mốc giao nhận công khai. Thông tin cá nhân và thao tác xác nhận chỉ dành cho người đã xác thực.</p>
+              <p className="mt-3 text-[10px] leading-5 text-dt-muted">Không cần đăng nhập để xem trạng thái và các mốc giao nhận công khai. Bạn cũng có thể quét mã QR trên phiếu vận đơn để mở trang tra cứu.</p>
               <Link href="/login" className="mt-4 flex items-center justify-center gap-2 rounded-md border border-dt-border py-2.5 text-[10px] text-dt-muted transition hover:border-dt-yellow/50 hover:text-dt-text">Đăng nhập để quản lý đơn hàng <ArrowRight size={13} /></Link>
               <Link href="/tra-lai-ma" className="mt-3 block text-center text-[11px] text-dt-yellow underline">Quên mã vận đơn? Xác thực email để tra lại</Link>
             </section>
@@ -97,8 +97,8 @@ export default function HomePage(): React.JSX.Element {
       </section>
 
       <section id="minh-bach" className="mx-auto grid max-w-[1240px] scroll-mt-36 gap-8 px-5 py-14 md:px-8 md:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
-        <div><div className="flex h-11 w-11 items-center justify-center rounded-md bg-dt-yellow text-dt-bg"><FileCheck2 size={21} /></div><h2 className="mt-5 text-2xl font-semibold tracking-tight md:text-3xl">Tin cậy được xây dựng từ dữ liệu có thể kiểm chứng.</h2><p className="mt-4 text-sm leading-6 text-dt-muted">DeliverTrust ghi nhận các mốc quan trọng của hành trình để người dùng không phải chỉ “tin vào một trạng thái”, mà có thể đối chiếu nguồn gốc cập nhật.</p><Link href="/login" className="mt-6 inline-flex items-center gap-2 text-xs font-medium text-dt-yellow hover:text-amber-200">Đăng nhập để tiếp tục <ArrowRight size={14} /></Link></div>
-        <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-dt border border-dt-border bg-dt-panel p-5 sm:col-span-2"><div className="flex items-center gap-3"><ShieldCheck className="text-dt-green" size={20} /><p className="text-sm font-semibold">Bằng chứng hành trình</p></div><p className="mt-3 text-xs leading-5 text-dt-muted">Mã vận đơn, thời gian, trạng thái và người thực hiện được liên kết xuyên suốt vòng đời giao nhận.</p></div><div className="rounded-dt border border-dt-border bg-dt-panel p-5"><Truck className="text-dt-yellow" size={19} /><p className="mt-4 text-sm font-semibold">Điều phối hiệu quả</p><p className="mt-2 text-xs leading-5 text-dt-muted">Đúng đơn, đúng người, đúng thời điểm.</p></div><div className="rounded-dt border border-dt-border bg-dt-panel p-5"><Lock className="text-sky-300" size={19} /><p className="mt-4 text-sm font-semibold">Riêng tư theo quyền</p><p className="mt-2 text-xs leading-5 text-dt-muted">Mỗi tài khoản chỉ nhìn thấy đúng dữ liệu cần thiết.</p></div></div>
+        <div><div className="flex h-11 w-11 items-center justify-center rounded-md bg-dt-yellow text-dt-bg"><FileCheck2 size={21} /></div><h2 className="mt-5 text-2xl font-semibold tracking-tight md:text-3xl">Đối chiếu được các mốc giao nhận.</h2><p className="mt-4 text-sm leading-6 text-dt-muted">Một số sự kiện có thể được đối chiếu với bản ghi Blockchain để phát hiện dữ liệu không khớp. Đây là lớp kiểm tra bổ sung, không thay thế xác nhận giao nhận thực tế.</p><Link href="/tra-cuu" className="mt-6 inline-flex items-center gap-2 text-xs font-medium text-dt-yellow hover:text-amber-200">Tra cứu vận đơn <ArrowRight size={14} /></Link></div>
+        <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-dt border border-dt-border bg-dt-panel p-5 sm:col-span-2"><div className="flex items-center gap-3"><ShieldCheck className="text-dt-green" size={20} /><p className="text-sm font-semibold">Lịch sử có thể đối chiếu</p></div><p className="mt-3 text-xs leading-5 text-dt-muted">Mã vận đơn và các mốc sự kiện được ghi nhận để hỗ trợ việc đối chiếu hành trình.</p></div><div className="rounded-dt border border-dt-border bg-dt-panel p-5"><Truck className="text-dt-yellow" size={19} /><p className="mt-4 text-sm font-semibold">Theo dõi hành trình</p><p className="mt-2 text-xs leading-5 text-dt-muted">Xem các trạng thái giao nhận được ghi nhận cho vận đơn.</p></div><div className="rounded-dt border border-dt-border bg-dt-panel p-5"><Lock className="text-sky-300" size={19} /><p className="mt-4 text-sm font-semibold">Riêng tư theo quyền</p><p className="mt-2 text-xs leading-5 text-dt-muted">Trang tra cứu công khai không hiển thị thông tin liên hệ hoặc địa chỉ chi tiết.</p></div></div>
       </section>
 
       <footer className="border-t border-dt-border">

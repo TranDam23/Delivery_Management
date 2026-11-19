@@ -12,6 +12,7 @@ import {
 import { fail, ok } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";
 import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
+import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
 import { getUserWarehouseId } from "@/lib/dispatcher-scope";
 import { isPreviousLegReady } from "@/lib/shipment-leg-rules";
 import { createReturnShipmentRoute } from "@/lib/shipment-route-planner";
@@ -241,7 +242,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
   const blockchainEventType = blockchainEventFor(leg, input.event_type);
   if (blockchainEventType) {
-    await queueBlockchainEvent({
+    const outboxResult = await queueBlockchainEvent({
       orderId: leg.order_id,
       trackingCode: leg.orders.tracking_code,
       eventType: blockchainEventType,
@@ -261,6 +262,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         eventTime,
       },
     });
+    if (outboxResult.status === "queued") {
+      triggerImmediateBlockchainDispatch(outboxResult.eventId);
+    }
   }
 
   let returnRoute: unknown = null;

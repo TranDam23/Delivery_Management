@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { BlockchainTransactionStatus, type BlockchainEventType } from "@delivery/shared";
 import type { Json } from "@delivery/database";
@@ -10,8 +11,11 @@ import {
   hashEventPayload,
   onChainEventIdFromDatabaseUuid,
   recordDeliveryEventOnChain,
+  submitDeliveryEventOnChain,
+  type RecordDeliveryEventResult,
 } from "./record-event";
-import { preflightBlockchainWrite } from "./provider";
+import { verifyStoredBlockchainEventIntegrity } from "./event-integrity";
+import { getBlockchainOperatorIdentity, preflightBlockchainWrite } from "./provider";
 
 export interface QueueBlockchainEventParams {
   orderId: string;
@@ -54,11 +58,269 @@ export interface DispatchBlockchainEventParams {
   eventDataHash: string;
 }
 
-export type DispatchBlockchainEventOutcome = "confirmed" | "failed" | "skipped" | "unknown";
+export type DispatchBlockchainEventOutcome =
+  | "confirmed"
+  | "failed"
+  | "skipped"
+  | "unknown"
+  | "submitted";
+
+const DISPATCH_LOCK_LEASE_SECONDS = 120;
 
 interface DispatchBlockchainEventOptions {
   waitForCompletion?: boolean;
   authorization?: typeof MANUAL_DISPATCH_CONTEXT;
+  submissionOnly?: boolean;
+}
+
+type BlockchainDispatchLockClient = ReturnType<typeof getSupabaseServiceClient>;
+
+interface BlockchainDispatchLock {
+  client: BlockchainDispatchLockClient;
+  chainId: number;
+  operatorAddress: string;
+  ownerToken: string;
+  eventId: string;
+}
+
+type DispatchPhase = "acquired" | "claimed" | "broadcasting" | "hash_persisted" | null;
+type FinalBlockchainTransactionStatus = Extract<
+  BlockchainTransactionStatus,
+  typeof BlockchainTransactionStatus.CONFIRMED | typeof BlockchainTransactionStatus.FAILED
+>;
+
+async function releasePreBroadcastLock(
+  client: BlockchainDispatchLockClient,
+  lock: BlockchainDispatchLock,
+  tryClaimedPhase: boolean,
+  reason: string,
+): Promise<boolean> {
+  const releaseAttempts = tryClaimedPhase
+    ? [
+        { eventId: lock.eventId, phase: "claimed" },
+        { eventId: null, phase: "acquired" },
+      ]
+    : [{ eventId: null, phase: "acquired" }];
+
+  for (const attempt of releaseAttempts) {
+    try {
+      const { data, error } = await client.rpc("release_blockchain_dispatch_lock", {
+        p_chain_id: lock.chainId,
+        p_operator_address: lock.operatorAddress,
+        p_owner_token: lock.ownerToken,
+        p_event_id: attempt.eventId,
+        p_transaction_hash: null,
+        p_reason: reason,
+      });
+      if (error) {
+        console.error("Releasing pre-broadcast Blockchain Dispatcher lock failed", {
+          eventId: lock.eventId,
+          phase: attempt.phase,
+          error,
+        });
+      } else if (data === true) {
+        return true;
+      }
+    } catch (error) {
+      console.error("Releasing pre-broadcast Blockchain Dispatcher lock threw", {
+        eventId: lock.eventId,
+        phase: attempt.phase,
+        error,
+      });
+    }
+  }
+
+  console.error("No safe pre-broadcast release condition matched the Blockchain Dispatcher lock", {
+    eventId: lock.eventId,
+  });
+  return false;
+}
+
+async function finalizeVerifiedEvent(
+  lock: BlockchainDispatchLock,
+  expectedTransactionHash: string,
+  finalTransactionHash: string,
+  finalStatus: FinalBlockchainTransactionStatus,
+  blockNumber: number,
+  chainTimestamp: string | null,
+): Promise<boolean> {
+  if (!Number.isSafeInteger(blockNumber) || blockNumber < 0) {
+    console.error("Refusing to finalize Blockchain event with an invalid receipt block number", {
+      eventId: lock.eventId,
+      blockNumber,
+    });
+    return false;
+  }
+
+  try {
+    const { data, error } = await lock.client.rpc("finalize_blockchain_dispatch_event", {
+      p_chain_id: lock.chainId,
+      p_operator_address: lock.operatorAddress,
+      p_event_id: lock.eventId,
+      p_expected_transaction_hash: expectedTransactionHash,
+      p_final_transaction_hash: finalTransactionHash,
+      p_final_status: finalStatus,
+      p_block_number: blockNumber,
+      p_chain_timestamp: chainTimestamp,
+      p_owner_token: lock.ownerToken,
+    });
+    if (error) {
+      console.error("Finalizing receipt-verified Blockchain event failed", {
+        eventId: lock.eventId,
+        expectedTransactionHash,
+        finalTransactionHash,
+        finalStatus,
+        error,
+      });
+      return false;
+    }
+    if (data !== true) {
+      console.error("Receipt finalization RPC did not confirm the Outbox and lock transition", {
+        eventId: lock.eventId,
+        expectedTransactionHash,
+        finalTransactionHash,
+        finalStatus,
+      });
+    }
+    return data === true;
+  } catch (error) {
+    console.error("Finalizing receipt-verified Blockchain event threw", {
+      eventId: lock.eventId,
+      expectedTransactionHash,
+      finalTransactionHash,
+      finalStatus,
+      error,
+    });
+    return false;
+  }
+}
+
+async function markDispatchLockForManualReview(
+  lock: BlockchainDispatchLock,
+  phases: readonly ("broadcasting" | "hash_persisted")[],
+  reason: string,
+): Promise<boolean> {
+  for (const phase of phases) {
+    try {
+      const { data, error } = await lock.client.rpc("transition_blockchain_dispatch_lock", {
+        p_chain_id: lock.chainId,
+        p_operator_address: lock.operatorAddress,
+        p_owner_token: lock.ownerToken,
+        p_event_id: lock.eventId,
+        p_expected_phase: phase,
+        p_next_phase: "manual_review",
+        p_transaction_hash: null,
+        p_reason: reason,
+      });
+      if (error) {
+        console.error("Moving Blockchain Dispatcher lock to manual review failed", {
+          eventId: lock.eventId,
+          phase,
+          error,
+        });
+      } else if (data === true) {
+        return true;
+      }
+    } catch (error) {
+      console.error("Moving Blockchain Dispatcher lock to manual review threw", {
+        eventId: lock.eventId,
+        phase,
+        error,
+      });
+    }
+  }
+
+  console.error("No safe manual-review transition matched the Blockchain Dispatcher lock", {
+    eventId: lock.eventId,
+    phases,
+  });
+  return false;
+}
+
+function startDispatchLockLeaseRenewal(lock: BlockchainDispatchLock): () => void {
+  let stopped = false;
+  let renewalInFlight = false;
+  const timer = setInterval(() => {
+    if (stopped || renewalInFlight) return;
+    renewalInFlight = true;
+    void (async () => {
+      try {
+        const { data, error } = await lock.client.rpc("acquire_blockchain_dispatch_lock", {
+          p_chain_id: lock.chainId,
+          p_operator_address: lock.operatorAddress,
+          p_owner_token: lock.ownerToken,
+          p_lease_seconds: DISPATCH_LOCK_LEASE_SECONDS,
+        });
+        if (
+          !error
+          && isJsonObject(data)
+          && data.acquired === true
+          && data.state === "active"
+          && data.phase === "acquired"
+          && data.event_id === null
+          && data.transaction_hash === null
+        ) {
+          stopped = true;
+          clearInterval(timer);
+          try {
+            const { data: released, error: releaseError } = await lock.client.rpc(
+              "release_blockchain_dispatch_lock",
+              {
+                p_chain_id: lock.chainId,
+                p_operator_address: lock.operatorAddress,
+                p_owner_token: lock.ownerToken,
+                p_event_id: null,
+                p_transaction_hash: null,
+                p_reason: "Receipt was finalized while the worker was waiting",
+              },
+            );
+            if (releaseError || released !== true) {
+              console.error("Releasing stale post-finalization lease failed", {
+                eventId: lock.eventId,
+                releaseError: releaseError ?? "Release RPC did not confirm",
+              });
+            }
+          } catch (releaseError) {
+            console.error("Releasing stale post-finalization lease failed", {
+              eventId: lock.eventId,
+              releaseError,
+            });
+          }
+          return;
+        }
+        if (
+          !stopped
+          && (
+            error
+            || !isJsonObject(data)
+            || data.acquired !== true
+            || data.state !== "active"
+            || data.event_id !== lock.eventId
+            || (data.phase !== "broadcasting" && data.phase !== "hash_persisted")
+          )
+        ) {
+          console.error("Blockchain Dispatcher lease renewal was not confirmed", {
+            eventId: lock.eventId,
+            error,
+          });
+        }
+      } catch (error) {
+        if (!stopped) {
+          console.error("Blockchain Dispatcher lease renewal threw", {
+            eventId: lock.eventId,
+            error,
+          });
+        }
+      } finally {
+        renewalInFlight = false;
+      }
+    })();
+  }, 40_000);
+
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
 }
 
 /**
@@ -74,111 +336,329 @@ export async function dispatchBlockchainEvent(
     return false;
   }
 
+  await verifyStoredBlockchainEventIntegrity(params.eventId, params.eventDataHash);
+
   const job = async (): Promise<DispatchBlockchainEventOutcome> => {
+    let lock: BlockchainDispatchLock | null = null;
+    let phase: DispatchPhase = null;
+    const getCurrentPhase = (): DispatchPhase => phase;
+    let claimMayHaveCommitted = false;
+    let broadcastMayHaveCommitted = false;
+
     try {
       await preflightBlockchainWrite();
       const client = getSupabaseServiceClient();
       const performedByAddress = actorAddressForUser(params.performedBy);
       onChainEventIdFromDatabaseUuid(params.eventId);
-      const { data: claimedRow, error: claimError } = await client
-        .from("blockchain_events")
-        .update({ tx_status: BlockchainTransactionStatus.SUBMITTING })
-        .eq("id", params.eventId)
-        .eq("tx_status", BlockchainTransactionStatus.PENDING)
-        .is("transaction_hash", null)
-        .select("id")
-        .maybeSingle();
-      if (claimError) {
-        console.error("Claiming Blockchain event before submission failed", {
+
+      const identity = getBlockchainOperatorIdentity();
+      const ownerToken = randomUUID();
+      lock = {
+        client,
+        chainId: identity.chainId,
+        operatorAddress: identity.operatorAddress,
+        ownerToken,
+        eventId: params.eventId,
+      };
+
+      const { data: acquiredLock, error: acquireError } = await client.rpc(
+        "acquire_blockchain_dispatch_lock",
+        {
+          p_chain_id: identity.chainId,
+          p_operator_address: identity.operatorAddress,
+          p_owner_token: ownerToken,
+          p_lease_seconds: DISPATCH_LOCK_LEASE_SECONDS,
+        },
+      );
+      if (acquireError) {
+        console.error("Acquiring Blockchain Dispatcher lock failed", {
           eventId: params.eventId,
-          claimError,
+          acquireError,
         });
-        return "failed";
+        const released = await releasePreBroadcastLock(
+          client,
+          lock,
+          false,
+          "Acquire response was unsuccessful before any broadcast attempt",
+        );
+        lock = null;
+        phase = null;
+        return released ? "failed" : "unknown";
       }
-      if (!claimedRow) {
-        console.error("Blockchain event was not claimable before submission", { eventId: params.eventId });
+
+      if (!isJsonObject(acquiredLock) || acquiredLock.acquired !== true) {
+        lock = null;
+        phase = null;
         return "skipped";
       }
 
-      const result = await recordDeliveryEventOnChain({
+      if (
+        acquiredLock.state !== "active" ||
+        acquiredLock.phase !== "acquired" ||
+        acquiredLock.event_id !== null ||
+        acquiredLock.transaction_hash !== null
+      ) {
+        console.error("Acquired Blockchain Dispatcher lock returned an invalid state", {
+          eventId: params.eventId,
+          acquiredLock,
+        });
+        const released = await releasePreBroadcastLock(
+          client,
+          lock,
+          false,
+          "Invalid acquire response before any broadcast attempt",
+        );
+        lock = null;
+        phase = null;
+        return released ? "failed" : "unknown";
+      }
+      phase = "acquired";
+
+      claimMayHaveCommitted = true;
+      const { data: claimed, error: claimError } = await client.rpc(
+        "transition_blockchain_dispatch_lock",
+        {
+          p_chain_id: identity.chainId,
+          p_operator_address: identity.operatorAddress,
+          p_owner_token: ownerToken,
+          p_event_id: params.eventId,
+          p_expected_phase: "acquired",
+          p_next_phase: "claimed",
+          p_transaction_hash: null,
+          p_reason: null,
+        },
+      );
+      if (claimError) {
+        console.error("Atomically claiming Blockchain Outbox event failed", {
+          eventId: params.eventId,
+          claimError,
+        });
+        const released = await releasePreBroadcastLock(
+          client,
+          lock,
+          true,
+          "Atomic claim response was uncertain; no broadcast was attempted",
+        );
+        if (!released) {
+          console.error("Atomic claim outcome and lock cleanup could not be confirmed", {
+            eventId: params.eventId,
+          });
+        }
+        lock = null;
+        phase = null;
+        return "unknown";
+      }
+
+      if (claimed !== true) {
+        claimMayHaveCommitted = false;
+        const released = await releasePreBroadcastLock(
+          client,
+          lock,
+          false,
+          "Atomic Outbox claim did not succeed before broadcast",
+        );
+        lock = null;
+        phase = null;
+        return released ? "skipped" : "unknown";
+      }
+      phase = "claimed";
+      claimMayHaveCommitted = false;
+
+      broadcastMayHaveCommitted = true;
+      const { data: broadcasting, error: broadcastingError } = await client.rpc(
+        "transition_blockchain_dispatch_lock",
+        {
+          p_chain_id: identity.chainId,
+          p_operator_address: identity.operatorAddress,
+          p_owner_token: ownerToken,
+          p_event_id: params.eventId,
+          p_expected_phase: "claimed",
+          p_next_phase: "broadcasting",
+          p_transaction_hash: null,
+          p_reason: null,
+        },
+      );
+      if (broadcastingError) {
+        console.error("Entering Blockchain broadcast phase failed", {
+          eventId: params.eventId,
+          broadcastingError,
+        });
+        const released = await releasePreBroadcastLock(
+          client,
+          lock,
+          true,
+          "Broadcast gate response was uncertain; this worker did not call Polygon",
+        );
+        if (!released) {
+          await markDispatchLockForManualReview(
+            lock,
+            ["broadcasting"],
+            "Broadcast gate response was uncertain and Polygon was not called by this worker",
+          );
+        }
+        lock = null;
+        phase = null;
+        return "unknown";
+      }
+      if (broadcasting !== true) {
+        const released = await releasePreBroadcastLock(
+          client,
+          lock,
+          true,
+          "Broadcast gate was not acquired; no Polygon call was made",
+        );
+        lock = null;
+        phase = null;
+        return released ? "failed" : "unknown";
+      }
+      phase = "broadcasting";
+      broadcastMayHaveCommitted = false;
+
+      const stopLeaseRenewal = startDispatchLockLeaseRenewal(lock);
+      const submissionParams = {
         dbEventId: params.eventId,
         trackingCode: params.trackingCode,
         eventType: params.eventType,
         performedByAddress,
         eventDataHash: params.eventDataHash,
-        onSubmitted: async (txHash) => {
-          const { data: updatedRow, error } = await client
-            .from("blockchain_events")
-            .update({ transaction_hash: txHash })
-            .eq("id", params.eventId)
-            .eq("tx_status", BlockchainTransactionStatus.SUBMITTING)
-            .is("transaction_hash", null)
-            .select("id")
-            .maybeSingle();
+        onSubmitted: async (transactionHash: string) => {
+          const { data, error } = await client.rpc("transition_blockchain_dispatch_lock", {
+            p_chain_id: identity.chainId,
+            p_operator_address: identity.operatorAddress,
+            p_owner_token: ownerToken,
+            p_event_id: params.eventId,
+            p_expected_phase: "broadcasting",
+            p_next_phase: "hash_persisted",
+            p_transaction_hash: transactionHash,
+            p_reason: null,
+          });
           if (error) throw error;
-          if (!updatedRow) {
-            throw new Error("No blockchain event row matched submitted transaction");
+          if (data !== true) {
+            throw new Error("Atomic transaction hash persistence was not confirmed");
           }
+          phase = "hash_persisted";
         },
-      });
-      const { data: confirmedRow, error: confirmedError } = await client
-        .from("blockchain_events")
-        .update({
-          tx_status: BlockchainTransactionStatus.CONFIRMED,
-          transaction_hash: result.transactionHash,
-          block_number: result.blockNumber,
-          chain_timestamp: result.chainTimestamp,
-        })
-        .eq("id", params.eventId)
-        .eq("tx_status", BlockchainTransactionStatus.SUBMITTING)
-        .eq("transaction_hash", result.submittedTransactionHash)
-        .select("id")
-        .maybeSingle();
-      if (confirmedError || !confirmedRow) {
-        console.error("Updating Blockchain event to confirmed failed", {
-          eventId: params.eventId,
-          status: BlockchainTransactionStatus.CONFIRMED,
-          reason: confirmedError ?? "No submitting row matched the update",
-        });
-        return "unknown";
+      };
+
+      if (options?.submissionOnly) {
+        try {
+          await submitDeliveryEventOnChain(submissionParams);
+        } finally {
+          stopLeaseRenewal();
+        }
+        if (getCurrentPhase() !== "hash_persisted") {
+          throw new Error("Submission returned without atomically persisting its transaction hash");
+        }
+        lock = null;
+        phase = null;
+        return "submitted";
       }
-      return "confirmed";
-    } catch (chainError) {
-      console.error("recordDeliveryEventOnChain failed", { eventId: params.eventId, chainError });
-      if (chainError instanceof BlockchainTransactionHashPersistenceError) {
-        console.error("Transaction hash persistence failed after submission; leaving blockchain event submitting", {
-          dbEventId: params.eventId,
-          transactionHash: chainError.transactionHash,
-          chainError,
-        });
-        return "unknown";
+
+      let result: RecordDeliveryEventResult;
+      try {
+        result = await recordDeliveryEventOnChain(submissionParams);
+      } finally {
+        stopLeaseRenewal();
       }
-      if (chainError instanceof BlockchainTransactionOutcomeUnknownError) {
-        console.error("Leaving blockchain event submitting until its outcome can be reconciled", { eventId: params.eventId });
-        return "unknown";
-      }
-      if (!(chainError instanceof BlockchainTransactionRevertedError)) {
-        console.error("Leaving blockchain event submitting because dispatch failed before a definite outcome", { eventId: params.eventId });
+
+      const finalized = await finalizeVerifiedEvent(
+        lock,
+        result.submittedTransactionHash,
+        result.transactionHash,
+        BlockchainTransactionStatus.CONFIRMED,
+        result.blockNumber,
+        result.chainTimestamp,
+      );
+      if (!finalized) {
+        await markDispatchLockForManualReview(
+          lock,
+          ["hash_persisted"],
+          "Receipt was verified but atomic Outbox finalization could not be confirmed",
+        );
+        lock = null;
+        phase = null;
         return "unknown";
       }
 
-      const client = getSupabaseServiceClient();
-      const { data: failedRow, error: failedError } = await client
-        .from("blockchain_events")
-        .update({ tx_status: BlockchainTransactionStatus.FAILED })
-        .eq("id", params.eventId)
-        .eq("tx_status", BlockchainTransactionStatus.SUBMITTING)
-        .eq("transaction_hash", chainError.submittedTransactionHash)
-        .select("id")
-        .maybeSingle();
-      if (failedError || !failedRow) {
-        console.error("Updating Blockchain event to failed did not update a row", {
-          eventId: params.eventId,
-          status: BlockchainTransactionStatus.FAILED,
-          reason: failedError ?? "No submitting row matched the update",
-        });
+      lock = null;
+      phase = null;
+      return "confirmed";
+    } catch (dispatchError) {
+      const currentPhase = getCurrentPhase();
+      console.error("Blockchain Dispatcher flow failed", {
+        eventId: params.eventId,
+        dispatchError,
+      });
+      if (
+        dispatchError instanceof BlockchainTransactionRevertedError
+        && lock
+        && dispatchError.blockNumber !== null
+      ) {
+        const finalized = await finalizeVerifiedEvent(
+          lock,
+          dispatchError.submittedTransactionHash,
+          dispatchError.transactionHash,
+          BlockchainTransactionStatus.FAILED,
+          dispatchError.blockNumber,
+          null,
+        );
+        if (finalized) {
+          lock = null;
+          phase = null;
+          return "failed";
+        }
+        await markDispatchLockForManualReview(
+          lock,
+          ["hash_persisted"],
+          "Reverted receipt was verified but atomic Outbox finalization could not be confirmed",
+        );
+        lock = null;
+        phase = null;
+        return "unknown";
       }
-      return failedError || !failedRow ? "unknown" : "failed";
+
+      if (lock) {
+        if (currentPhase === "broadcasting" || currentPhase === "hash_persisted") {
+          const phases = currentPhase === "broadcasting"
+            ? ["broadcasting", "hash_persisted"] as const
+            : ["hash_persisted", "broadcasting"] as const;
+          const marked = await markDispatchLockForManualReview(
+            lock,
+            phases,
+            dispatchError instanceof BlockchainTransactionHashPersistenceError
+              ? `Transaction ${dispatchError.transactionHash} was submitted but atomic hash persistence was not confirmed`
+              : dispatchError instanceof BlockchainTransactionOutcomeUnknownError
+                ? "Transaction submission or receipt outcome is unknown"
+                : "Dispatcher failed after entering the broadcast boundary; outcome requires review",
+          );
+          if (!marked) {
+            console.error("Blockchain transaction outcome remains unresolved in the Dispatcher lock", {
+              eventId: params.eventId,
+              phase: currentPhase,
+            });
+          }
+        } else {
+          const released = await releasePreBroadcastLock(
+            lock.client,
+            lock,
+            currentPhase === "claimed" || claimMayHaveCommitted || broadcastMayHaveCommitted,
+            "Dispatcher failed before any confirmed Polygon submission",
+          );
+          if (!released && broadcastMayHaveCommitted) {
+            await markDispatchLockForManualReview(
+              lock,
+              ["broadcasting"],
+              "Broadcast transition may have committed; no Polygon call was made by this worker",
+            );
+          } else if (!released) {
+            console.error("Blockchain Dispatcher lock cleanup was not confirmed", {
+              eventId: params.eventId,
+              phase: currentPhase,
+            });
+          }
+        }
+      }
+      return "unknown";
     }
   };
 
@@ -259,10 +739,8 @@ export async function materializeDeliveryEventOutbox(deliveryEventId: string): P
 }
 
 /**
- * Ghi mốc vào blockchain_events với tx_status = pending rồi gửi giao dịch sau
- * khi API đã trả response. Confirm trên Amoy mất vài giây nên không được chặn
- * luồng nghiệp vụ; lỗi chain chỉ đánh dấu failed để xử lý lại, không làm hỏng
- * thao tác giao nhận đã lưu.
+ * Ghi mốc vào blockchain_events với tx_status = pending.
+ * Giao dịch chỉ được gửi bởi admin Dispatcher sau khi kiểm tra timeline.
  */
 export async function queueBlockchainEvent(
   params: QueueBlockchainEventParams,
@@ -295,30 +773,5 @@ export async function queueBlockchainEvent(
     return { status: "enqueue_failed", error: error?.message ?? "No event row was returned" };
   }
 
-  if (isManualDispatchOnlyEnabled()) {
-    return { status: "queued", eventId: row.id };
-  }
-
-  const scheduled = await dispatchBlockchainEvent({
-    eventId: row.id,
-    trackingCode: params.trackingCode,
-    eventType: params.eventType,
-    performedBy: params.performedBy,
-    eventDataHash: hash,
-  });
-  if (!scheduled) {
-    const { error: updateError } = await supabase
-      .from("blockchain_events")
-      .update({ tx_status: BlockchainTransactionStatus.FAILED })
-      .eq("id", row.id)
-      .eq("tx_status", BlockchainTransactionStatus.PENDING);
-    if (updateError) {
-      console.error("Could not mark unscheduled Blockchain event failed", { eventId: row.id, updateError });
-    }
-    return {
-      status: "enqueue_failed",
-      error: "Could not register the post-response blockchain dispatcher",
-    };
-  }
   return { status: "queued", eventId: row.id };
 }

@@ -102,13 +102,16 @@ export async function GET(request: NextRequest) {
   try {
     const operatorAddress = new Wallet(privateKey).address;
     const permissionProbe = new Contract(contractAddress, OPERATOR_PROBE_ABI, provider);
-    const [isOperator, owner] = await Promise.all([
-      permissionProbe.getFunction("isOperator").staticCall(operatorAddress) as Promise<boolean>,
-      permissionProbe.getFunction("owner").staticCall() as Promise<string>,
+    const [isOperatorResult, ownerResult] = await Promise.all([
+      permissionProbe.getFunction("isOperator").staticCall(operatorAddress),
+      permissionProbe.getFunction("owner").staticCall(),
     ]);
-    checks.operator.isOperator = isOperator;
-    checks.operator.isOwner = owner.toLowerCase() === operatorAddress.toLowerCase();
-    checks.operator.ok = isOperator || checks.operator.isOwner;
+    if (typeof isOperatorResult !== "boolean" || typeof ownerResult !== "string") {
+      return ok({ status: "not_ready", checks });
+    }
+    checks.operator.isOperator = isOperatorResult;
+    checks.operator.isOwner = ownerResult.toLowerCase() === operatorAddress.toLowerCase();
+    checks.operator.ok = isOperatorResult || checks.operator.isOwner;
   } catch {
     return ok({ status: "not_ready", checks });
   }

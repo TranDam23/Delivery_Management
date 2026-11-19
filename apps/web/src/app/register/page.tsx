@@ -53,21 +53,18 @@ const FEATURES = [
     tone: "gold",
     title: "Định danh vận hành rõ ràng",
     description: "Mỗi tài khoản được gắn với một danh tính riêng để các bên phối hợp đúng phạm vi.",
-    status: "Định danh sẵn sàng",
   },
   {
     icon: KeyRound,
     tone: "blue",
-    title: "Bảo mật bằng cặp khóa",
-    description: "Thông tin tài khoản được bảo vệ theo các lớp xác thực của nền tảng DeliverTrust.",
-    status: "Bảo mật nhiều lớp",
+    title: "Bảo vệ tài khoản",
+    description: "Đăng nhập được bảo vệ bằng mật khẩu và xác minh email khi đăng ký.",
   },
   {
     icon: Fingerprint,
     tone: "green",
     title: "Hành trình có thể kiểm chứng",
-    description: "Các mốc giao nhận quan trọng được thiết kế để đối chiếu và xác minh minh bạch.",
-    status: "Sẵn sàng xác minh",
+    description: "Một số mốc giao nhận được ghi nhận để hỗ trợ việc đối chiếu.",
   },
 ] as const;
 
@@ -246,18 +243,14 @@ export default function RegisterPage(): React.JSX.Element {
               <ShieldCheck size={17} />
             </span>
             <span className="text-[13px] font-semibold tracking-tight">DeliverTrust</span>
-            <span className="hidden items-center gap-1.5 rounded-full bg-dt-green/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.08em] text-dt-green sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-dt-green" /> Node active
-            </span>
           </Link>
           <nav className="hidden items-center gap-5 text-[10px] text-dt-muted lg:flex" aria-label="Điều hướng đăng ký">
             <Link href="/login" className="transition hover:text-dt-yellow">Đăng nhập</Link>
             <span className="rounded-md bg-dt-panel2 px-3 py-2 text-dt-yellow">Đăng ký tổ chức</span>
-            <a href="#blockchain" className="transition hover:text-dt-yellow">Tra cứu Blockchain</a>
+            <Link href="/tra-cuu" className="transition hover:text-dt-yellow">Tra cứu vận đơn</Link>
             <a href="#support" className="transition hover:text-dt-yellow">Hỗ trợ kỹ thuật</a>
           </nav>
           <div className="hidden items-center gap-3 text-[9px] text-[#9aa8bd] sm:flex">
-            <span className="flex items-center gap-1.5"><LockKeyhole size={12} className="text-dt-green" /> ISO/IEC 27001</span>
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-dt-yellow text-dt-bg"><CircleUserRound size={15} /></span>
           </div>
         </div>
@@ -270,7 +263,7 @@ export default function RegisterPage(): React.JSX.Element {
         <aside className="flex flex-col gap-4">
           <div className="rounded-dt border border-dt-border bg-dt-panel/95 p-5 shadow-2xl shadow-black/10 sm:p-6">
             <p className="inline-flex items-center gap-2 rounded-full bg-[#172a42] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-dt-yellow">
-              <Network size={11} /> Hạ tầng xác thực phân tán
+              <Network size={11} /> Nền tảng giao nhận
             </p>
             <h1 className="mt-4 max-w-md text-2xl font-semibold leading-tight tracking-[-0.03em] text-[#ecf1ff] sm:text-[28px]">
               Tham gia hệ thống giao nhận chuẩn minh bạch
@@ -294,7 +287,6 @@ export default function RegisterPage(): React.JSX.Element {
                       <div className="min-w-0">
                         <h2 className="text-[11px] font-semibold text-[#e5ebfa]">{feature.title}</h2>
                         <p className="mt-1 text-[10px] leading-4 text-[#8290a8]">{feature.description}</p>
-                        <p className="mt-2 flex items-center gap-1 text-[9px] text-[#62cfb0]"><CheckCircle2 size={11} />{feature.status}</p>
                       </div>
                     </div>
                   </article>
@@ -303,12 +295,8 @@ export default function RegisterPage(): React.JSX.Element {
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-dt border border-dt-border bg-dt-panel/95 px-4 py-3.5 text-[10px]">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#263650] text-dt-yellow"><Network size={15} /></span>
-              <span><span className="block text-[#8796ad]">Trạng thái mạng lưới</span><strong className="mt-0.5 block text-[#e5ebfa]">Đang sẵn sàng xác thực</strong></span>
-            </div>
-            <span className="text-right text-[#63d2b3]">Bảo mật<br /><span className="text-[#94a1b7]">theo thiết kế</span></span>
+          <div className="rounded-dt border border-dt-border bg-dt-panel/95 px-4 py-3.5 text-[10px] leading-5 text-[#9aa8bd]">
+            Muốn tra cứu hành trình? <Link href="/tra-cuu" className="font-semibold text-dt-yellow hover:underline">Nhập mã vận đơn hoặc quét QR</Link>. Không cần đăng nhập.
           </div>
         </aside>
 
@@ -405,8 +393,7 @@ export default function RegisterPage(): React.JSX.Element {
 
               <div className="mt-5 rounded-dt border border-dt-border bg-dt-panel2 p-3.5">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="flex items-center gap-2 text-[10px] font-medium text-[#d4dced]"><ShieldCheck size={14} className="text-dt-yellow" /> Tiêu chuẩn bảo mật tài khoản</p>
-                  <span className="text-[9px] text-[#63d2b3]">Bảo mật cao</span>
+                  <p className="flex items-center gap-2 text-[10px] font-medium text-[#d4dced]"><ShieldCheck size={14} className="text-dt-yellow" /> Yêu cầu mật khẩu</p>
                 </div>
                 <div className="mt-3 grid gap-2 text-[9px] text-[#63d2b3] sm:grid-cols-3">
                   <span className="flex items-center gap-1.5"><CheckCircle2 size={11} /> Tối thiểu 8 ký tự</span>
@@ -431,7 +418,7 @@ export default function RegisterPage(): React.JSX.Element {
                     : <>Đăng ký <ArrowRight size={15} /></>}
               </Button>
               <p className="mt-4 text-center text-[10px] text-[#8492a9]">Đã có tài khoản? <Link href="/login" className="font-semibold text-dt-yellow hover:underline">Đăng nhập ngay <ArrowRight className="inline" size={11} /></Link></p>
-              <p className="mt-5 flex items-center justify-center gap-1.5 text-[9px] text-[#75839a]"><LockKeyhole size={11} className="text-[#63d2b3]" /> Dữ liệu được mã hóa và bảo vệ theo tiêu chuẩn nền tảng</p>
+              <p className="mt-5 flex items-center justify-center gap-1.5 text-[9px] text-[#75839a]"><LockKeyhole size={11} className="text-[#63d2b3]" /> Không chia sẻ mật khẩu hoặc mã OTP với người khác</p>
             </form>
           )}
         </section>
@@ -440,7 +427,7 @@ export default function RegisterPage(): React.JSX.Element {
       <footer className="relative border-t border-dt-border px-4 py-4 text-[9px] text-dt-muted sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 DeliverTrust · Giao nhận minh bạch và có thể xác minh</span>
-          <span>Chính sách bảo mật · Hỗ trợ kỹ thuật · Mainnet v2.4</span>
+          <span><Link href="/privacy" className="hover:text-dt-yellow">Chính sách bảo mật</Link> · Hỗ trợ kỹ thuật</span>
         </div>
       </footer>
     </main>

@@ -1,0 +1,122 @@
+name: Blockchain Worker
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: delivertrust-blockchain-worker
+  cancel-in-progress: false
+
+jobs:
+  process-pending:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Reconcile and dispatch pending Blockchain event
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          BLOCKCHAIN_WORKER_SECRET: ${{ secrets.BLOCKCHAIN_WORKER_SECRET }}
+        run: |
+          set -euo pipefail
+          : "${APP_URL:?Set the APP_URL GitHub Actions secret}"
+          : "${BLOCKCHAIN_WORKER_SECRET:?Set the BLOCKCHAIN_WORKER_SECRET GitHub Actions secret}"
+
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+
+          if ! http_status="$(curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --connect-timeout 10 \
+            --max-time 150 \
+            --output "$response_file" \
+            --write-out '%{http_code}' \
+            --request POST \
+            "${APP_URL%/}/api/internal/blockchain/process-pending" \
+            --header "x-blockchain-worker-secret: ${BLOCKCHAIN_WORKER_SECRET}" \
+            --header "accept: application/json")"; then
+            worker_status="$(jq -r '.data.status // empty' "$response_file" 2>/dev/null || true)"
+            printf '::error::Blockchain Worker request failed (HTTP %s, status %s).\n' \
+              "${http_status:-000}" "${worker_status:-unknown}"
+            exit 1
+          fi
+
+          if ! jq -e 'type == "object" and .success == true and (.data | type == "object")' \
+            "$response_file" >/dev/null 2>&1; then
+            echo "::error::Blockchain Worker returned an unsuccessful or invalid response."
+            exit 1
+          fi
+
+          printf 'Worker request succeeded (HTTP %s).\n' "$http_status"
+          worker_status="$(jq -r '.data.status // "unknown"' "$response_file")"
+          submitted="$(jq -r '.data.submitted // 0' "$response_file")"
+          skipped="$(jq -r '.data.skipped // 0' "$response_file")"
+          failed="$(jq -r '.data.failed // 0' "$response_file")"
+          unknown="$(jq -r '.data.unknown // 0' "$response_file")"
+          checked="$(jq -r '.data.checked // 0' "$response_file")"
+          confirmed="$(jq -r '.data.reconciliation.summary.confirmed // 0' "$response_file")"
+          reconciled_failed="$(jq -r '.data.reconciliation.summary.failed // 0' "$response_file")"
+          reconciliation_pending="$(jq -r '.data.reconciliation.summary.pending // 0' "$response_file")"
+          reconciliation_errors="$(jq -r '.data.reconciliation.summary.errors // 0' "$response_file")"
+          reconciliation_unknown="$(jq -r '.data.reconciliation.summary.unknown // 0' "$response_file")"
+          missing_hash="$(jq -r '.data.reconciliation.submittingWithoutHash.count // 0' "$response_file")"
+          remaining_hash="$(jq -r '.data.reconciliation.remainingSubmittingWithHash // 0' "$response_file")"
+          integrity_failures="$(jq -r '(.data.integrityFailures // []) | length' "$response_file")"
+
+          if [ "$integrity_failures" -gt 0 ] || [ "$worker_status" = "integrity_rejected" ]; then
+            echo "::error::Blockchain integrity issue requires ADMIN review."
+            exit 1
+          fi
+
+          case "$worker_status" in
+            reconciliation_required)
+              if [ "$missing_hash" -gt 0 ] || [ "$reconciliation_errors" -gt 0 ] || [ "$reconciliation_unknown" -gt 0 ]; then
+                echo "::error::Blockchain reconciliation needs intervention; unresolved events were not retried."
+                exit 1
+              fi
+              if [ "$confirmed" -gt 0 ] || [ "$reconciled_failed" -gt 0 ]; then
+                printf 'Reconciliation verified receipts: confirmed=%s, failed=%s; remaining hashed events=%s, pending receipts=%s.\n' \
+                  "$confirmed" "$reconciled_failed" "$remaining_hash" "$reconciliation_pending"
+              else
+                printf 'Reconciliation is waiting for receipts; remaining hashed events=%s. No transaction was confirmed by this log.\n' \
+                  "$remaining_hash"
+              fi
+              ;;
+            processed)
+              if [ "$submitted" -gt 0 ]; then
+                printf 'Reconciliation pass completed; submitted %s Blockchain event(s), awaiting receipt (not confirmed).\n' "$submitted"
+              elif [ "$unknown" -gt 0 ] || [ "$failed" -gt 0 ]; then
+                echo "::error::Dispatch outcome is failed or unknown; inspect Blockchain event state."
+                exit 1
+              elif [ "$skipped" -gt 0 ]; then
+                printf 'Worker processed candidates but submitted none (skipped=%s).\n' "$skipped"
+              else
+                echo 'Worker request succeeded; no event was submitted.'
+              fi
+              ;;
+            idle)
+              echo 'Reconciliation pass completed; no PENDING candidate was found.'
+              ;;
+            cursor_reset)
+              echo 'Reconciliation pass completed; scan reached the end and cursor was reset for the next run.'
+              ;;
+            candidate_limit_reached)
+              printf 'Reconciliation pass completed; scanned %s candidates without dispatch. Cursor retained for the next run.\n' "$checked"
+              ;;
+            cursor_conflict)
+              echo 'Cursor changed concurrently; the next scheduled run will retry.'
+              ;;
+            disabled)
+              echo "::error::Blockchain dispatch is disabled in Vercel configuration."
+              exit 1
+              ;;
+            *)
+              printf '::error::Unexpected Blockchain Worker status: %s.\n' "$worker_status"
+              exit 1
+              ;;
+          esac

@@ -3,10 +3,10 @@ import { z } from "zod";
 import { BlockchainEventType, OrderStatusCode, RoleCode, ShipmentLegType } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
 import {
-  dispatchBlockchainEvent,
   isBlockchainWriteEnabled,
   isManualDispatchOnlyEnabled,
 } from "@/lib/blockchain/queue-event";
+import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
 import { hashEventPayload } from "@/lib/blockchain/record-event";
 import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
@@ -30,14 +30,6 @@ const confirmationResultSchema = z.object({
   status: z.enum(["confirmed", "already_confirmed"]),
   confirmed_at: z.string().datetime({ offset: true }),
   event_id: z.string().uuid().nullable(),
-});
-
-const blockchainEventSchema = z.object({
-  id: z.string().uuid(),
-  event_data_hash: z.string(),
-  event_payload: z.record(z.string(), z.unknown()).nullable(),
-  performed_by: z.string().uuid().nullable(),
-  tx_status: z.string(),
 });
 
 /** POST /api/orders/:id/confirm-receipt — người nhận xác nhận đã nhận hàng. */
@@ -150,127 +142,59 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   if (!parsedResult.success) return fail("Database trả kết quả xác nhận nhận hàng không hợp lệ", 500);
   const confirmation = parsedResult.data;
 
+  const immediateDispatchRequested = (
+    blockchainEnabled
+    && confirmation.status === "confirmed"
+    && confirmation.event_id !== null
+    && !isManualDispatchOnlyEnabled()
+  );
+  if (immediateDispatchRequested && confirmation.event_id) {
+    triggerImmediateBlockchainDispatch(confirmation.event_id);
+  }
+
   let blockchainStatus: "pending" | "submitting" | "confirmed" | "failed" | "unknown" | "disabled" =
     blockchainEnabled ? "pending" : "disabled";
   let warning: string | undefined;
 
   if (blockchainEnabled && confirmation.event_id) {
-    if (isManualDispatchOnlyEnabled()) {
-      const { data: existingEvent, error: eventError } = await supabase
-        .from("blockchain_events")
-        .select("tx_status")
-        .eq("id", confirmation.event_id)
-        .maybeSingle();
-      if (eventError) {
-        blockchainStatus = "unknown";
-        warning = "Đã xác nhận nhận hàng nhưng không kiểm tra được trạng thái Blockchain event.";
-      } else if (existingEvent?.tx_status === "confirmed") {
-        blockchainStatus = "confirmed";
-      } else if (existingEvent?.tx_status === "failed") {
-        blockchainStatus = "failed";
-        warning = "Blockchain event vẫn failed và chỉ được gửi lại bằng manual Dispatcher.";
-      } else if (existingEvent?.tx_status === "submitting") {
-        blockchainStatus = "submitting";
-        warning = "Blockchain event đang submitting và chỉ được đối soát, không tự gửi lại.";
-      } else if (!existingEvent && confirmation.status === "already_confirmed") {
-        blockchainStatus = "unknown";
-        warning = "Đã xác nhận nhận hàng nhưng không tìm thấy Blockchain event để đối soát.";
-      } else if (!existingEvent) {
-        blockchainStatus = "unknown";
-        warning = "Không tìm thấy Blockchain event để xác định trạng thái.";
-      } else {
-        warning = "Blockchain event đang chờ manual Dispatcher.";
-      }
-    } else if (confirmation.status === "already_confirmed") {
-      const { data: existingEvent, error: eventError } = await supabase
-        .from("blockchain_events")
-        .select("id, event_data_hash, event_payload, performed_by, tx_status, transaction_hash")
-        .eq("id", confirmation.event_id)
-        .maybeSingle();
-      if (eventError) {
-        warning = "Đã xác nhận nhận hàng nhưng không kiểm tra được trạng thái Blockchain event.";
-      } else if (existingEvent?.tx_status === "failed" && existingEvent.transaction_hash === null) {
-        const parsedEvent = blockchainEventSchema.safeParse(existingEvent);
-        const payload = parsedEvent.success ? parsedEvent.data.event_payload : null;
-        const verifiedPayload = payload ? hashEventPayload(payload) : null;
-        const payloadMatchesEvent = Boolean(
-          parsedEvent.success
-          && parsedEvent.data.performed_by
-          && payload
-          && payload.performedBy === parsedEvent.data.performed_by
-          && payload.orderId === orderId
-          && payload.trackingCode === order.tracking_code
-          && payload.eventType === eventType
-          && payload.deliveryId === delivery.id
-          && typeof payload.confirmedAt === "string"
-          && Date.parse(payload.confirmedAt) === Date.parse(confirmation.confirmed_at)
-          && verifiedPayload?.hash === parsedEvent.data.event_data_hash,
-        );
-        if (!parsedEvent.success || !payloadMatchesEvent || !parsedEvent.data.performed_by) {
-          warning = "Đã xác nhận nhận hàng nhưng event Blockchain thiếu dữ liệu gốc hợp lệ để retry.";
-          blockchainStatus = "failed";
-        } else {
-          const { data: claimedEvent, error: claimError } = await supabase
-            .from("blockchain_events")
-            .update({ tx_status: "pending" })
-            .eq("id", parsedEvent.data.id)
-            .eq("tx_status", "failed")
-            .is("transaction_hash", null)
-            .select("id")
-            .maybeSingle();
-          if (claimError) {
-            warning = "Đã xác nhận nhận hàng nhưng không thể lên lịch thử lại Blockchain event.";
-            blockchainStatus = "failed";
-          } else if (claimedEvent) {
-            const scheduled = await dispatchBlockchainEvent({
-              eventId: claimedEvent.id,
-              trackingCode: order.tracking_code,
-              eventType,
-              performedBy: parsedEvent.data.performed_by,
-              eventDataHash: parsedEvent.data.event_data_hash,
-            });
-            if (!scheduled) {
-              const { error: resetError } = await supabase
-                .from("blockchain_events")
-                .update({ tx_status: "failed" })
-                .eq("id", claimedEvent.id)
-                .eq("tx_status", "pending");
-              if (resetError) console.error("Could not restore failed Blockchain event status", resetError);
-              warning = "Đã xác nhận nhận hàng; Blockchain event vẫn cần được đối soát.";
-              blockchainStatus = "failed";
-            }
-          } else {
-            blockchainStatus = "pending";
-          }
-        }
-      } else if (existingEvent?.tx_status === "confirmed") {
-        blockchainStatus = "confirmed";
-      } else if (!existingEvent) {
-        warning = "Đã xác nhận nhận hàng nhưng không tìm thấy Blockchain event để đối soát.";
-        blockchainStatus = "failed";
-      }
+    const { data: existingEvent, error: eventError } = await supabase
+      .from("blockchain_events")
+      .select("tx_status")
+      .eq("id", confirmation.event_id)
+      .maybeSingle();
+    if (eventError) {
+      blockchainStatus = "unknown";
+      warning = "Đã xác nhận nhận hàng nhưng không kiểm tra được trạng thái Blockchain event.";
+    } else if (!existingEvent) {
+      blockchainStatus = "unknown";
+      warning = "Đã xác nhận nhận hàng nhưng không tìm thấy Blockchain event để đối soát.";
     } else {
-      const scheduled = await dispatchBlockchainEvent({
-        eventId: confirmation.event_id,
-        trackingCode: order.tracking_code,
-        eventType,
-        performedBy: auth.userId,
-        eventDataHash,
-      });
-      if (!scheduled) {
-        const { error: markError } = await supabase
-          .from("blockchain_events")
-          .update({ tx_status: "failed" })
-          .eq("id", confirmation.event_id)
-          .eq("tx_status", "pending");
-        if (markError) console.error("Could not mark unscheduled Blockchain event failed", markError);
-        warning = "Đã xác nhận nhận hàng nhưng Blockchain event chưa được lên lịch và cần đối soát.";
-        blockchainStatus = "failed";
+      switch (existingEvent.tx_status) {
+        case "pending":
+          blockchainStatus = "pending";
+          warning = immediateDispatchRequested
+            ? "Đã yêu cầu Immediate Trigger gửi Blockchain event; Worker vẫn có thể xử lý nếu cần."
+            : "Blockchain event đang chờ ADMIN Dispatcher.";
+          break;
+        case "submitting":
+          blockchainStatus = "submitting";
+          warning = "Blockchain event đang submitting và chỉ được đối soát, không tự gửi lại.";
+          break;
+        case "confirmed":
+          blockchainStatus = "confirmed";
+          break;
+        case "failed":
+          blockchainStatus = "failed";
+          warning = "Blockchain event failed; cần ADMIN kiểm tra thủ công.";
+          break;
+        default:
+          blockchainStatus = "unknown";
+          warning = "Không xác định được trạng thái Blockchain event.";
       }
     }
-  } else if (blockchainEnabled && confirmation.status === "already_confirmed") {
-    warning = "Đã xác nhận nhận hàng nhưng không có Blockchain event để thử lại; cần đối soát.";
-    blockchainStatus = "failed";
+  } else if (blockchainEnabled) {
+    warning = "Đã xác nhận nhận hàng nhưng không có Blockchain event để đối soát.";
+    blockchainStatus = "unknown";
   }
 
   return ok({

@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { BlockchainEventType, RoleCode } from "@delivery/shared";
+import { BlockchainEventType, BlockchainTransactionStatus, RoleCode } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthFromRequest } from "@/lib/auth";
 import { materializeDeliveryEventOutbox } from "@/lib/blockchain/queue-event";
+import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
 import { isOwnCloudinaryImage } from "@/lib/cloudinary";
 import { ok, fail } from "@/lib/api-response";
 
@@ -199,18 +200,75 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     return fail("Không đọc được kết quả cập nhật giao hàng.", 500);
   }
 
-  if (result.was_created) {
+  let shouldMaterialize = result.was_created;
+  if (!result.was_created) {
+    try {
+      const { data: existingOutbox, error: outboxError } = await supabase
+        .from("blockchain_events")
+        .select("tx_status, transaction_hash, event_data_hash")
+        .eq("delivery_event_id", result.event.id)
+        .maybeSingle();
+
+      if (outboxError) {
+        console.error("Could not inspect Blockchain outbox for idempotency replay", {
+          deliveryEventId: result.event.id,
+          wasCreated: result.was_created,
+          outboxError,
+        });
+      } else {
+        shouldMaterialize = Boolean(
+          existingOutbox
+          && existingOutbox.tx_status === "pending"
+          && existingOutbox.transaction_hash === null
+          && existingOutbox.event_data_hash === null,
+        );
+      }
+    } catch (outboxLookupError) {
+      console.error("Inspecting Blockchain outbox for idempotency replay threw", {
+        deliveryEventId: result.event.id,
+        wasCreated: result.was_created,
+        outboxLookupError,
+      });
+    }
+  }
+
+  if (shouldMaterialize) {
     try {
       const materialized = await materializeDeliveryEventOutbox(result.event.id);
       if (!materialized) {
-        console.error("Delivery Blockchain outbox was not materialized", {
+        console.warn("Delivery Blockchain outbox was not materialized", {
           deliveryEventId: result.event.id,
+          wasCreated: result.was_created,
           reason: "Outbox row was not pending with an empty hash",
         });
+      } else if (result.was_created) {
+        const { data: outboxEvent, error: outboxError } = await supabase
+          .from("blockchain_events")
+          .select("id, event_data_hash, tx_status, transaction_hash")
+          .eq("delivery_event_id", result.event.id)
+          .maybeSingle();
+        if (outboxError) {
+          console.error("Loading newly committed delivery Blockchain outbox event failed", {
+            deliveryEventId: result.event.id,
+            outboxError,
+          });
+        } else if (
+          outboxEvent
+          && outboxEvent.event_data_hash
+          && outboxEvent.tx_status === BlockchainTransactionStatus.PENDING
+          && outboxEvent.transaction_hash === null
+        ) {
+          triggerImmediateBlockchainDispatch(outboxEvent.id);
+        } else {
+          console.error("Materialized delivery outbox event is not dispatchable", {
+            deliveryEventId: result.event.id,
+          });
+        }
       }
     } catch (materializeError) {
       console.error("Delivery Blockchain outbox hash materialization failed", {
         deliveryEventId: result.event.id,
+        wasCreated: result.was_created,
         materializeError,
       });
     }

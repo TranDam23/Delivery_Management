@@ -73,7 +73,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Bảng giá", icon: Landmark, href: "/dashboard/admin/pricing" },
   { label: "Người dùng", icon: Users, href: "/dashboard/admin/users", excludeQuery: { role: "DELIVERY_STAFF" } },
   { label: "Nhân viên giao hàng", icon: Truck, href: "/dashboard/admin/users", query: { role: "DELIVERY_STAFF" } },
-  { label: "Blockchain", icon: ShieldCheck },
+  { label: "Blockchain", icon: ShieldCheck, href: "/dashboard/admin/blockchain" },
   { label: "COD & Đối soát", icon: WalletCards, href: "/dashboard/admin/cod" },
   { label: "Phiếu nộp tiền", icon: Banknote, href: "/dashboard/admin/handovers" },
   { label: "Tài khoản nhận tiền", icon: Landmark, href: "/dashboard/admin/payment-accounts" },

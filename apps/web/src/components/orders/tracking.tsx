@@ -14,6 +14,17 @@ import { OrderStatusCode } from "@delivery/shared";
 import { RecipientFeedback } from "@/components/orders/recipient-feedback";
 import { TrackingTimeline } from "@/components/orders/tracking-timeline";
 import { OrderProgressCard } from "@/components/orders/order-progress-card";
+import { BlockchainVerification } from "@/components/orders/blockchain-verification";
+
+function blockchainStatusLabel(status: string): string {
+  switch (status) {
+    case "pending": return "Đang chờ xử lý";
+    case "submitting": return "Đang gửi giao dịch";
+    case "confirmed": return "Đã xác nhận";
+    case "failed": return "Gửi giao dịch thất bại";
+    default: return "Chưa xác định";
+  }
+}
 
 export function TrackingSearchPage({ publicMode = false }: { publicMode?: boolean }): React.JSX.Element {
   const router = useRouter();
@@ -54,11 +65,13 @@ export function TrackingDetailPage({ trackingCode, publicMode = false }: { track
     try {
       setResult(await apiFetch<TrackingResult>(`/api/orders/track/${encodeURIComponent(trackingCode)}`));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không tìm thấy hành trình đơn hàng");
+      setError(publicMode
+        ? "Không thể tải hành trình vận đơn lúc này. Vui lòng kiểm tra mã và thử lại sau."
+        : caught instanceof Error ? caught.message : "Không tìm thấy hành trình đơn hàng");
     } finally {
       setLoading(false);
     }
-  }, [trackingCode]);
+  }, [publicMode, trackingCode]);
 
   useEffect(() => {
     void loadTracking();
@@ -76,47 +89,46 @@ export function TrackingDetailPage({ trackingCode, publicMode = false }: { track
       <OrderProgressCard progress={result.progress} />
       <TrackingTimeline entries={result.timeline} />
       <Card><CardLabel>Ngày giao dự kiến</CardLabel><p className="mt-2 text-[13px] font-medium">{result.order.expected_delivery_date ? formatDateTime(result.order.expected_delivery_date) : "Chưa có dự kiến"}</p>{result.order.estimate_source === "service" && result.order.expected_delivery_date ? <p className="mt-1 text-[11px] text-dt-muted">Ước tính tham khảo theo gói dịch vụ, chưa tính tuyến thực tế.</p> : null}</Card>
-      <Card>
-        <div className="flex items-start gap-3">
-          <ShieldCheck className="mt-0.5 text-dt-green" size={18} />
-          <div>
-            <CardLabel>Đối chiếu Blockchain</CardLabel>
-            <p className="mt-1 text-[11px] leading-5 text-dt-muted">
-              Các sự kiện đã được hệ thống liên kết với blockchain sẽ xuất hiện ở đây.
-            </p>
+      {publicMode ? (
+        <BlockchainVerification
+          key={result.order.tracking_code}
+          trackingCode={result.order.tracking_code}
+          events={result.blockchainEvents}
+        />
+      ) : (
+        <Card>
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="mt-0.5 text-dt-green" size={18} />
+            <div>
+              <CardLabel>Đối chiếu Blockchain</CardLabel>
+              <p className="mt-1 text-[11px] leading-5 text-dt-muted">
+                Các sự kiện đã được hệ thống liên kết với blockchain sẽ xuất hiện ở đây.
+              </p>
+            </div>
           </div>
-        </div>
-        {result.blockchainEvents.length === 0 ? (
-          <p className="mt-4 rounded-md bg-dt-panel2 p-3 text-[11px] text-dt-muted">
-            Chưa có giao dịch blockchain được ghi cho mã này.
-          </p>
-        ) : (
-          <div className="mt-4 space-y-2">
-            {result.blockchainEvents.map((event, index) => {
-              const statusText = event.tx_status === "confirmed"
-                ? "Đã xác nhận"
-                : event.tx_status === "failed"
-                  ? "Gửi giao dịch thất bại"
-                  : event.tx_status === "pending"
-                    ? "Đang chờ xử lý"
-                    : `Trạng thái: ${event.tx_status}`;
-              return (
+          {result.blockchainEvents.length === 0 ? (
+            <p className="mt-4 rounded-md bg-dt-panel2 p-3 text-[11px] text-dt-muted">
+              Chưa có giao dịch blockchain được ghi cho mã này.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-2">
+              {result.blockchainEvents.map((event, index) => (
                 <div key={`${event.created_at}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dt-border bg-dt-panel2 p-3 text-[10px]">
                   <div>
                     <p className="text-dt-text">{event.event_type}</p>
-                    <p className="mt-1 text-dt-muted">{statusText}</p>
+                    <p className="mt-1 text-dt-muted">{blockchainStatusLabel(event.tx_status)}</p>
                   </div>
                   <span className="break-all text-dt-muted">
                     {event.transaction_hash ?? "Chưa có transaction hash"}
                     {event.block_number !== null ? ` · Khối ${event.block_number}` : ""}
                   </span>
                 </div>
-              );
-            })}
-          </div>
-        )}
-        {currentStatus ? <p className="mt-3 text-[10px] text-dt-muted">Mã trạng thái: {currentStatus.code}</p> : null}
-      </Card>
+              ))}
+            </div>
+          )}
+          {currentStatus ? <p className="mt-3 text-[10px] text-dt-muted">Mã trạng thái: {currentStatus.code}</p> : null}
+        </Card>
+      )}
       {currentStatus?.code === OrderStatusCode.DELIVERED ? <RecipientFeedback trackingCode={result.order.tracking_code} /> : null}
     </>
   );

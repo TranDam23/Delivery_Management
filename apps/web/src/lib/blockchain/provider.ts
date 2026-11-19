@@ -8,6 +8,8 @@ import {
 } from "ethers";
 import DeliveryTrackingAbi from "./DeliveryTracking.abi.json";
 
+const POLYGON_AMOY_CHAIN_ID = 80002;
+
 export interface OnChainDeliveryEventStruct {
   eventId: string;
   trackingCode: string;
@@ -31,6 +33,21 @@ export interface DeliveryTrackingContract extends BaseContract {
   getLatestEvent(trackingCode: string): Promise<OnChainDeliveryEventStruct>;
   isEventRecorded(eventId: string): Promise<boolean>;
   setOperator(operator: string, allowed: boolean): Promise<ContractTransactionResponse>;
+}
+
+export function getBlockchainOperatorIdentity(): {
+  chainId: number;
+  operatorAddress: string;
+} {
+  const privateKey = process.env.BLOCKCHAIN_PRIVATE_KEY;
+  if (!privateKey) {
+    throw new Error("Missing BLOCKCHAIN_PRIVATE_KEY env var");
+  }
+
+  return {
+    chainId: POLYGON_AMOY_CHAIN_ID,
+    operatorAddress: new Wallet(privateKey).address,
+  };
 }
 
 /**
@@ -89,7 +106,7 @@ export async function preflightBlockchainWrite(): Promise<{ contractAddress: str
   const contractAddress = getAddress(configuredAddress);
   const provider = getBlockchainReadOnlyProvider();
   const network = await provider.getNetwork();
-  if (network.chainId !== 80002n) {
+  if (network.chainId !== BigInt(POLYGON_AMOY_CHAIN_ID)) {
     throw new Error("Blockchain RPC is not connected to Polygon Amoy");
   }
 
