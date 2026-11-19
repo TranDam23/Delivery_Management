@@ -19,7 +19,8 @@ import { ok, fail } from "@/lib/api-response";
 import { selectNearestWarehouse } from "@/lib/shipment-routing";
 import { createAutomaticShipmentRoute } from "@/lib/shipment-route-planner";
 import { fetchActiveCommuneWarehouses } from "@/lib/warehouse-queries";
-import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
+import { hashEventPayload } from "@/lib/blockchain/record-event";
+import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
 import { isQrPaymentMethod, shippingFeePayerSchema, shippingPaymentMethodSchema } from "@/lib/shipping-payment";
 import { calculateShippingFee, isServiceAvailable } from "@/lib/shipping-fee";
 import { zoneForProvinces } from "@/lib/shipping-zone";
@@ -369,6 +370,7 @@ export async function POST(request: NextRequest) {
   if (statusError || !createdStatus) return fail("Order status seed missing", 500);
 
   const trackingCode = generateTrackingCode();
+  const orderId = randomUUID();
   const orderPayload = {
     tracking_code: trackingCode,
     qr_code: trackingCode,
@@ -413,9 +415,31 @@ export async function POST(request: NextRequest) {
     ...(parsed.data.receiver_is_sender ? { receiver_is_sender: true } : {}),
   };
   const requestHash = createHash("sha256").update(JSON.stringify(normalizedRequest)).digest("hex");
+  const { payload: blockchainEventPayload, hash: blockchainEventDataHash } = hashEventPayload({
+    senderId: parsed.data.sender_id,
+    receiverId: parsed.data.receiver_id,
+    pickupAddressId: parsed.data.pickup_address_id,
+    deliveryAddressId: parsed.data.delivery_address_id,
+    serviceType: parsed.data.service_type,
+    codAmount: parsed.data.cod_amount,
+    totalFee: shippingFee,
+    items: parsed.data.items,
+    orderId,
+    trackingCode,
+    eventType: BlockchainEventType.ORDER_CREATED,
+    performedBy: auth.userId,
+  });
+  const orderRpcPayload = {
+    ...orderPayload,
+    id: orderId,
+    blockchain_event: {
+      event_payload: blockchainEventPayload,
+      event_data_hash: blockchainEventDataHash,
+    },
+  } as Json;
 
   const { data: createdRows, error: createError } = await supabase.rpc("create_order_with_items", {
-    p_order: orderPayload as Json,
+    p_order: orderRpcPayload,
     p_items: parsed.data.items as Json,
     p_idempotency_key: parsedIdempotencyKey.data,
     p_request_hash: requestHash,
@@ -429,6 +453,7 @@ export async function POST(request: NextRequest) {
   }
   const order = createdRows?.[0];
   if (!order) return fail("Database không trả về đơn hàng đã tạo", 500);
+
   const orderResponse = {
     id: order.id,
     tracking_code: order.tracking_code,
@@ -437,22 +462,31 @@ export async function POST(request: NextRequest) {
     delivery_warehouse_id: order.delivery_warehouse_id,
   };
 
-  await queueBlockchainEvent({
-    orderId: order.id,
-    trackingCode: order.tracking_code,
-    eventType: BlockchainEventType.ORDER_CREATED,
-    performedBy: auth.userId,
-    payload: {
-      senderId: parsed.data.sender_id,
-      receiverId: parsed.data.receiver_id,
-      pickupAddressId: parsed.data.pickup_address_id,
-      deliveryAddressId: parsed.data.delivery_address_id,
-      serviceType: parsed.data.service_type,
-      codAmount: parsed.data.cod_amount,
-      totalFee: shippingFee,
-      items: parsed.data.items,
-    },
-  });
+  if (order.was_created) {
+    const { data: outboxEvent, error: outboxError } = await supabase
+      .from("blockchain_events")
+      .select("id, event_data_hash, tx_status, transaction_hash")
+      .eq("order_id", order.id)
+      .eq("event_type", BlockchainEventType.ORDER_CREATED)
+      .maybeSingle();
+    if (outboxError) {
+      console.error("Loading newly committed ORDER_CREATED outbox event failed", {
+        orderId: order.id,
+        outboxError,
+      });
+    } else if (
+      outboxEvent
+      && outboxEvent.event_data_hash === blockchainEventDataHash
+      && outboxEvent.tx_status === "pending"
+      && outboxEvent.transaction_hash === null
+    ) {
+      triggerImmediateBlockchainDispatch(outboxEvent.id);
+    } else {
+      console.error("New order has no matching pending ORDER_CREATED outbox event", {
+        orderId: order.id,
+      });
+    }
+  }
 
   // Lập tuyến ngay sau khi đơn và hàng hóa được tạo. Nếu dữ liệu mạng kho
   // chưa hoàn chỉnh, vẫn giữ đơn ở trạng thái CREATED để điều phối viên có

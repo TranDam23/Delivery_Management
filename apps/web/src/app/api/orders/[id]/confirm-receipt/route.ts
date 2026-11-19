@@ -2,7 +2,11 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { BlockchainEventType, OrderStatusCode, RoleCode, ShipmentLegType } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
-import { isBlockchainWriteEnabled } from "@/lib/blockchain/queue-event";
+import {
+  isBlockchainWriteEnabled,
+  isManualDispatchOnlyEnabled,
+} from "@/lib/blockchain/queue-event";
+import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
 import { hashEventPayload } from "@/lib/blockchain/record-event";
 import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
@@ -138,6 +142,16 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   if (!parsedResult.success) return fail("Database trả kết quả xác nhận nhận hàng không hợp lệ", 500);
   const confirmation = parsedResult.data;
 
+  const immediateDispatchRequested = (
+    blockchainEnabled
+    && confirmation.status === "confirmed"
+    && confirmation.event_id !== null
+    && !isManualDispatchOnlyEnabled()
+  );
+  if (immediateDispatchRequested && confirmation.event_id) {
+    triggerImmediateBlockchainDispatch(confirmation.event_id);
+  }
+
   let blockchainStatus: "pending" | "submitting" | "confirmed" | "failed" | "unknown" | "disabled" =
     blockchainEnabled ? "pending" : "disabled";
   let warning: string | undefined;
@@ -158,7 +172,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       switch (existingEvent.tx_status) {
         case "pending":
           blockchainStatus = "pending";
-          warning = "Blockchain event đang chờ ADMIN Dispatcher.";
+          warning = immediateDispatchRequested
+            ? "Đã yêu cầu Immediate Trigger gửi Blockchain event; Worker vẫn có thể xử lý nếu cần."
+            : "Blockchain event đang chờ ADMIN Dispatcher.";
           break;
         case "submitting":
           blockchainStatus = "submitting";

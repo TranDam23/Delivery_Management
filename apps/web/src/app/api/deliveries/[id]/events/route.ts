@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { BlockchainEventType, RoleCode } from "@delivery/shared";
+import { BlockchainEventType, BlockchainTransactionStatus, RoleCode } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthFromRequest } from "@/lib/auth";
 import { materializeDeliveryEventOutbox } from "@/lib/blockchain/queue-event";
+import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
 import { isOwnCloudinaryImage } from "@/lib/cloudinary";
 import { ok, fail } from "@/lib/api-response";
 
@@ -240,6 +241,29 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           wasCreated: result.was_created,
           reason: "Outbox row was not pending with an empty hash",
         });
+      } else if (result.was_created) {
+        const { data: outboxEvent, error: outboxError } = await supabase
+          .from("blockchain_events")
+          .select("id, event_data_hash, tx_status, transaction_hash")
+          .eq("delivery_event_id", result.event.id)
+          .maybeSingle();
+        if (outboxError) {
+          console.error("Loading newly committed delivery Blockchain outbox event failed", {
+            deliveryEventId: result.event.id,
+            outboxError,
+          });
+        } else if (
+          outboxEvent
+          && outboxEvent.event_data_hash
+          && outboxEvent.tx_status === BlockchainTransactionStatus.PENDING
+          && outboxEvent.transaction_hash === null
+        ) {
+          triggerImmediateBlockchainDispatch(outboxEvent.id);
+        } else {
+          console.error("Materialized delivery outbox event is not dispatchable", {
+            deliveryEventId: result.event.id,
+          });
+        }
       }
     } catch (materializeError) {
       console.error("Delivery Blockchain outbox hash materialization failed", {

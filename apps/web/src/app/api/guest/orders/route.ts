@@ -4,6 +4,7 @@ import { BlockchainEventType } from "@delivery/shared";
 import type { Json } from "@delivery/database";
 import { fail, ok } from "@/lib/api-response";
 import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
+import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
 import { guestOrderSchema } from "@/lib/guest-order-schema";
 import { calculateShippingFee, isServiceAvailable } from "@/lib/shipping-fee";
 import { zoneForProvinces } from "@/lib/shipping-zone";
@@ -98,11 +99,14 @@ export async function POST(request: NextRequest) {
     return fail("Chưa tạo được đơn hàng. Vui lòng liên hệ hỗ trợ và không gửi lại trước khi kiểm tra mã đơn.", 503);
   }
   const order = data[0];
-  await queueBlockchainEvent({
+  const outboxResult = await queueBlockchainEvent({
     orderId: order.order_id, trackingCode, eventType: BlockchainEventType.ORDER_CREATED,
     performedBy: order.actor_id,
     payload: { guest: true, pickupWarehouseId: pickup.id, deliveryWarehouseId: delivery.id },
   });
+  if (outboxResult.status === "queued") {
+    triggerImmediateBlockchainDispatch(outboxResult.eventId);
+  }
   const route = await createAutomaticShipmentRoute(order.order_id);
   if (route.error) console.error("Guest order route pending repair", { orderId: order.order_id, error: route.error });
   return ok({ trackingCode, routeStatus: route.error ? "PENDING_REPAIR" : "AUTO_PLANNED" }, 201);
