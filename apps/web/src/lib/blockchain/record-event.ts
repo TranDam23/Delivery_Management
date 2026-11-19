@@ -1,7 +1,17 @@
-import { dataSlice, getAddress, isError, keccak256, toUtf8Bytes, zeroPadValue } from "ethers";
+import {
+  dataSlice,
+  getAddress,
+  isError,
+  keccak256,
+  toUtf8Bytes,
+  zeroPadValue,
+  type ContractTransactionResponse,
+} from "ethers";
 import type { BlockchainEventType } from "@delivery/shared";
+import { verifyStoredBlockchainEventIntegrity } from "./event-integrity";
 import { getBlockchainOperatorContract } from "./provider";
 import { verifyDeliveryEventReceipt } from "./verify-receipt";
+export { hashEventPayload } from "./event-payload";
 
 export interface RecordDeliveryEventParams {
   /** UUID cua ban ghi blockchain_events.id trong Database. */
@@ -34,6 +44,11 @@ export interface RecordDeliveryEventResult {
   chainTimestamp: string | null;
 }
 
+interface SubmittedDeliveryEventTransaction {
+  transaction: ContractTransactionResponse;
+  contractAddress: string;
+}
+
 export class BlockchainTransactionOutcomeUnknownError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
@@ -54,46 +69,29 @@ export class BlockchainTransactionHashPersistenceError extends Error {
 export class BlockchainTransactionRevertedError extends Error {
   readonly transactionHash: string;
   readonly submittedTransactionHash: string;
+  readonly blockNumber: number | null;
 
   constructor(
     message: string,
     transactionHash: string,
     options?: ErrorOptions,
     submittedTransactionHash = transactionHash,
+    blockNumber: number | null = null,
   ) {
     super(message, options);
     this.name = "BlockchainTransactionRevertedError";
     this.transactionHash = transactionHash;
     this.submittedTransactionHash = submittedTransactionHash;
+    this.blockNumber = blockNumber;
   }
 }
 
-type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-
-function canonicalize(value: unknown): JsonValue {
-  if (value === null || value === undefined) return null;
-  if (Array.isArray(value)) return value.map(canonicalize);
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === "object") {
-    const result: Record<string, JsonValue> = {};
-    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
-      const item = (value as Record<string, unknown>)[key];
-      if (item !== undefined) result[key] = canonicalize(item);
-    }
-    return result;
+function addressesEqual(value: string, expectedAddress: string): boolean {
+  try {
+    return getAddress(value) === getAddress(expectedAddress);
+  } catch {
+    return false;
   }
-  if (typeof value === "number" || typeof value === "boolean" || typeof value === "string") return value;
-  return String(value);
-}
-
-/**
- * Chuẩn hóa payload (sắp xếp key đệ quy, bỏ undefined) rồi băm keccak256.
- * JSON.stringify thường phụ thuộc thứ tự key nên cùng một dữ liệu có thể ra
- * hai hash khác nhau và làm bước xác minh báo sai.
- */
-export function hashEventPayload(payload: Record<string, unknown>): { payload: JsonValue; hash: string } {
-  const normalized = canonicalize(payload);
-  return { payload: normalized, hash: keccak256(toUtf8Bytes(JSON.stringify(normalized))) };
 }
 
 /**
@@ -105,10 +103,11 @@ export function actorAddressForUser(userId: string): string {
   return getAddress(dataSlice(keccak256(toUtf8Bytes(`delivertrust:user:${userId}`)), 12));
 }
 
-/** Ghi một mốc sự kiện lên smart contract DeliveryTracking bằng ví operator. */
-export async function recordDeliveryEventOnChain(
+async function submitDeliveryEventTransaction(
   params: RecordDeliveryEventParams,
-): Promise<RecordDeliveryEventResult> {
+): Promise<SubmittedDeliveryEventTransaction> {
+  await verifyStoredBlockchainEventIntegrity(params.dbEventId, params.eventDataHash);
+
   if (process.env.BLOCKCHAIN_WRITE_ENABLED !== "true") {
     throw new BlockchainTransactionOutcomeUnknownError(
       "Blockchain writes are disabled",
@@ -124,10 +123,9 @@ export async function recordDeliveryEventOnChain(
 
   const contract = getBlockchainOperatorContract();
   const onChainEventId = onChainEventIdFromDatabaseUuid(params.dbEventId);
-
-  let tx: Awaited<ReturnType<typeof contract.recordEvent>>;
+  let transaction: ContractTransactionResponse;
   try {
-    tx = await contract.recordEvent(
+    transaction = await contract.recordEvent(
       params.trackingCode,
       params.eventType,
       params.performedByAddress,
@@ -142,10 +140,33 @@ export async function recordDeliveryEventOnChain(
   }
 
   try {
-    await params.onSubmitted?.(tx.hash);
+    await params.onSubmitted?.(transaction.hash);
   } catch (error) {
-    throw new BlockchainTransactionHashPersistenceError(tx.hash, { cause: error });
+    throw new BlockchainTransactionHashPersistenceError(transaction.hash, { cause: error });
   }
+
+  return { transaction, contractAddress };
+}
+
+/**
+ * Broadcasts and atomically persists the transaction hash without waiting for
+ * a receipt. Reconciliation owns receipt verification and finalization.
+ */
+export async function submitDeliveryEventOnChain(
+  params: RecordDeliveryEventParams,
+): Promise<{ transactionHash: string }> {
+  if (!params.onSubmitted) {
+    throw new TypeError("Hash persistence callback is required before returning from submission");
+  }
+  const { transaction } = await submitDeliveryEventTransaction(params);
+  return { transactionHash: transaction.hash };
+}
+
+/** Ghi một mốc sự kiện lên smart contract DeliveryTracking bằng ví operator. */
+export async function recordDeliveryEventOnChain(
+  params: RecordDeliveryEventParams,
+): Promise<RecordDeliveryEventResult> {
+  const { transaction: tx, contractAddress } = await submitDeliveryEventTransaction(params);
 
   let receipt: Awaited<ReturnType<typeof tx.wait>>;
   try {
@@ -159,7 +180,17 @@ export async function recordDeliveryEventOnChain(
         || !replacementReceipt
         || typeof replacementReceipt.hash !== "string"
         || typeof replacementReceipt.blockNumber !== "number"
+        || !Number.isSafeInteger(replacementReceipt.blockNumber)
+        || replacementReceipt.blockNumber < 0
         || typeof replacementReceipt.getBlock !== "function"
+        || error.replacement.hash.toLowerCase() !== replacementReceipt.hash.toLowerCase()
+        || error.replacement.from.toLowerCase() !== tx.from.toLowerCase()
+        || typeof tx.to !== "string"
+        || typeof error.replacement.to !== "string"
+        || !addressesEqual(error.replacement.to, tx.to)
+        || error.replacement.data.toLowerCase() !== tx.data.toLowerCase()
+        || error.replacement.value !== tx.value
+        || error.replacement.nonce !== tx.nonce
       ) {
         throw new BlockchainTransactionOutcomeUnknownError(
           "Blockchain transaction replacement outcome is unknown",
@@ -182,6 +213,7 @@ export async function recordDeliveryEventOnChain(
           replacementReceipt.hash,
           { cause: error },
           tx.hash,
+          replacementReceipt.blockNumber,
         );
       }
       if (replacementVerification.status !== "verified") {
@@ -191,43 +223,33 @@ export async function recordDeliveryEventOnChain(
         );
       }
 
-      let replacementBlock: Awaited<ReturnType<typeof replacementReceipt.getBlock>>;
+      let chainTimestamp: string | null = null;
+      let replacementBlock: Awaited<ReturnType<typeof replacementReceipt.getBlock>> | null = null;
       try {
         replacementBlock = await replacementReceipt.getBlock();
       } catch (blockError) {
-        throw new BlockchainTransactionOutcomeUnknownError(
-          "Blockchain replacement succeeded but its block could not be loaded",
-          { cause: blockError },
-        );
+        console.warn("Verified Blockchain replacement receipt has no readable block timestamp", {
+          transactionHash: replacementReceipt.hash,
+          blockError,
+        });
       }
 
-      if (!replacementBlock) {
-        throw new BlockchainTransactionOutcomeUnknownError(
-          "Blockchain replacement succeeded but its block timestamp is unavailable",
-          { cause: error },
-        );
-      }
-
-      const timestamp = replacementBlock.timestamp;
-      if (
-        typeof timestamp !== "number"
-        || !Number.isFinite(timestamp)
-        || timestamp < 0
-      ) {
-        throw new BlockchainTransactionOutcomeUnknownError(
-          "Blockchain replacement returned an invalid block timestamp",
-          { cause: error },
-        );
-      }
-
-      let chainTimestamp: string;
-      try {
-        chainTimestamp = new Date(timestamp * 1000).toISOString();
-      } catch (dateError) {
-        throw new BlockchainTransactionOutcomeUnknownError(
-          "Blockchain replacement returned a timestamp outside the valid date range",
-          { cause: dateError },
-        );
+      if (replacementBlock) {
+        const timestamp = replacementBlock.timestamp;
+        if (typeof timestamp === "number" && Number.isFinite(timestamp) && timestamp >= 0) {
+          try {
+            chainTimestamp = new Date(timestamp * 1000).toISOString();
+          } catch (dateError) {
+            console.warn("Verified Blockchain replacement receipt has an invalid block timestamp", {
+              transactionHash: replacementReceipt.hash,
+              dateError,
+            });
+          }
+        } else {
+          console.warn("Verified Blockchain replacement receipt returned an invalid block timestamp", {
+            transactionHash: replacementReceipt.hash,
+          });
+        }
       }
 
       return {
@@ -249,11 +271,21 @@ export async function recordDeliveryEventOnChain(
       && failedReceipt.status === 0
       && "hash" in failedReceipt
       && typeof failedReceipt.hash === "string"
+      && failedReceipt.hash.toLowerCase() === tx.hash.toLowerCase()
+      && "to" in failedReceipt
+      && typeof failedReceipt.to === "string"
+      && addressesEqual(failedReceipt.to, contractAddress)
+      && "blockNumber" in failedReceipt
+      && typeof failedReceipt.blockNumber === "number"
+      && Number.isSafeInteger(failedReceipt.blockNumber)
+      && failedReceipt.blockNumber >= 0
     ) {
       throw new BlockchainTransactionRevertedError(
         "Blockchain transaction reverted",
         failedReceipt.hash,
         { cause: error },
+        tx.hash,
+        failedReceipt.blockNumber,
       );
     }
     throw new BlockchainTransactionOutcomeUnknownError(
@@ -280,6 +312,9 @@ export async function recordDeliveryEventOnChain(
     throw new BlockchainTransactionRevertedError(
       "Blockchain transaction reverted",
       receipt.hash,
+      undefined,
+      tx.hash,
+      receipt.blockNumber,
     );
   }
   if (verification.status !== "verified") {
