@@ -58,16 +58,16 @@ export function verifyDeliveryEventReceipt(
     return { status: "invalid_receipt" };
   }
 
+  if (!addressesEqual(receipt.to, expected.contractAddress)) {
+    return { status: "wrong_contract" };
+  }
+
   if (receipt.status === 0) {
     return { status: "reverted" };
   }
 
   if (receipt.status !== 1) {
     return { status: "invalid_receipt" };
-  }
-
-  if (!addressesEqual(receipt.to, expected.contractAddress)) {
-    return { status: "wrong_contract" };
   }
 
   let expectedEventId: string;

@@ -21,6 +21,7 @@ interface RouteParams {
 
 interface DbBlockchainEvent {
   id: string;
+  order_id: string;
   event_type: string;
   event_data_hash: string | null;
   event_payload: unknown;
@@ -88,6 +89,26 @@ function mandatoryChainEventType(event: DeliveryEventReference): string | null {
     : null;
 }
 
+function orderCreatedPayloadMatches(
+  event: DbBlockchainEvent,
+  orderId: string,
+  trackingCode: string,
+  createdBy: string,
+): boolean {
+  if (!isRecord(event.event_payload)) return false;
+  const payload = event.event_payload;
+  return event.order_id.toLowerCase() === orderId.toLowerCase()
+    && event.delivery_event_id === null
+    && event.event_type === BlockchainEventType.ORDER_CREATED
+    && payload.orderId === orderId
+    && payload.trackingCode === trackingCode
+    && payload.eventType === BlockchainEventType.ORDER_CREATED
+    && typeof payload.performedBy === "string"
+    && event.performed_by !== null
+    && event.performed_by.toLowerCase() === createdBy.toLowerCase()
+    && payload.performedBy.toLowerCase() === event.performed_by.toLowerCase();
+}
+
 /**
  * GET /api/blockchain/verify/:trackingCode — doi chieu du lieu Supabase voi
  * du lieu ghi tren smart contract DeliveryTracking de xac minh tinh toan
@@ -106,7 +127,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
   const { data: order } = await supabase
     .from("orders")
-    .select("id")
+    .select("id, created_by, order_created_outbox_required")
     .eq("tracking_code", trackingCode.toUpperCase())
     .maybeSingle();
   if (!order) return fail("Khong tim thay don hang", 404);
@@ -114,7 +135,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
   const { data: dbEventRows, error: dbError } = await supabase
     .from("blockchain_events")
-    .select("id, event_type, event_data_hash, event_payload, performed_by, delivery_event_id, transaction_hash, block_number, tx_status, created_at")
+    .select("id, order_id, event_type, event_data_hash, event_payload, performed_by, delivery_event_id, transaction_hash, block_number, tx_status, created_at")
     .eq("order_id", order.id)
     .order("created_at", { ascending: true });
   if (dbError) return fail(dbError.message, 500);
@@ -248,6 +269,22 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
           on_chain: false,
           receipt_verified: null,
           chain_event_type_matches: false,
+        };
+      }
+
+      if (
+        event.event_type === BlockchainEventType.ORDER_CREATED
+        && !orderCreatedPayloadMatches(event, order.id, normalizedTrackingCode, order.created_by)
+      ) {
+        return {
+          ...base,
+          status: "MISMATCH" as const,
+          reason: "ORDER_CREATED payload không khớp order, trackingCode hoặc metadata của Outbox.",
+          payload_hash_matches: true,
+          metadata_matches: false,
+          on_chain: false,
+          receipt_verified: null,
+          chain_event_type_matches: null,
         };
       }
 
@@ -411,6 +448,28 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const events: VerificationEvent[] = [];
     for (const event of dbEvents) {
       events.push(await verifyEvent(event));
+    }
+
+    if (
+      order.order_created_outbox_required
+      && !dbEvents.some((event) => event.event_type === BlockchainEventType.ORDER_CREATED)
+    ) {
+      events.push({
+        event_id: order.id,
+        event_type: BlockchainEventType.ORDER_CREATED,
+        event_data_hash: null,
+        status: "ERROR",
+        reason: "Đơn hàng bắt buộc có ORDER_CREATED nhưng thiếu Blockchain Outbox.",
+        transaction_hash: null,
+        block_number: null,
+        tx_status: "missing_outbox",
+        created_at: null,
+        payload_hash_matches: false,
+        metadata_matches: false,
+        on_chain: false,
+        receipt_verified: null,
+        chain_event_type_matches: null,
+      });
     }
 
     const missingOutboxEvents = mandatoryDeliveryEvents
