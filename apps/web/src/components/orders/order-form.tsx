@@ -14,13 +14,14 @@ import {
 } from "@delivery/shared";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
+import { useAuthSession } from "@/components/auth/auth-session-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { AddressLocationFields } from "@/components/locations/address-location-fields";
 import { AddressMapPicker, type AddressMapValue } from "@/components/locations/address-map-picker";
 import { ContactAddressSelector } from "@/components/contacts/contact-address-selector";
-import { ApiError, apiFetch } from "@/lib/api-client";
+import { apiFetch, getToken } from "@/lib/api-client";
 import { ItemTypeField } from "@/components/orders/item-type-field";
 import { Modal } from "@/components/ui/modal";
 import { DIMENSIONS_REQUIRED_MESSAGE, dimensionsRequired, WEIGHT_REQUIRED_MESSAGE } from "@/lib/item-types";
@@ -98,66 +99,360 @@ const INITIAL_FORM: FormState = {
 };
 
 const CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY = "delivertrust:create-order-idempotency-attempt";
+const CREATE_ORDER_IDEMPOTENCY_SNAPSHOT_STORAGE_KEY = "delivertrust:create-order-idempotency-snapshot";
+const ORDER_ATTEMPT_TTL_MS = 24 * 60 * 60 * 1000;
 
-interface StoredOrderAttempt {
+interface LegacyStoredOrderAttempt {
+  kind: "legacy";
   key: string;
-  fingerprint: string;
+  fingerprint?: string;
+}
+
+interface StoredOrderAttemptSnapshot {
+  kind: "snapshot";
+  key: string;
+  userFingerprint: string;
+  formFingerprint: string;
+  requestFingerprint: string;
+  requestBody: string;
+  createdAt: number;
+  expired: boolean;
+}
+
+interface StoredOrderAttemptHeader {
+  kind: "header";
+  state: "preparing" | "ready";
+  key: string;
+  userFingerprint: string;
+  formFingerprint: string;
+  createdAt: number;
+}
+
+interface UnreadableStoredOrderAttempt {
+  kind: "unreadable";
+  key?: string;
+}
+
+type StoredOrderAttempt =
+  | LegacyStoredOrderAttempt
+  | StoredOrderAttemptHeader
+  | StoredOrderAttemptSnapshot
+  | UnreadableStoredOrderAttempt;
+
+interface AttemptResolutionPrompt {
+  key?: string;
+  canConfirm?: boolean;
+  message: string;
+}
+
+const ORDER_ATTEMPT_KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ORDER_ATTEMPT_FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
+const ORDER_ATTEMPT_USER_FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseStoredOrderAttempt(raw: string): StoredOrderAttempt {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { kind: "unreadable" };
+  }
+
+  if (!isRecord(parsed)) return { kind: "unreadable" };
+  const record = parsed;
+  const key = typeof record.key === "string" && ORDER_ATTEMPT_KEY_PATTERN.test(record.key)
+    ? record.key
+    : undefined;
+
+  if (
+    record.version === 2
+    && key
+    && typeof record.userFingerprint === "string"
+    && ORDER_ATTEMPT_USER_FINGERPRINT_PATTERN.test(record.userFingerprint)
+    && typeof record.formFingerprint === "string"
+    && ORDER_ATTEMPT_FINGERPRINT_PATTERN.test(record.formFingerprint)
+    && typeof record.createdAt === "number"
+    && Number.isSafeInteger(record.createdAt)
+    && record.createdAt > 0
+    && record.createdAt <= Date.now()
+  ) {
+    if (record.state === "preparing") {
+      return {
+        kind: "header",
+        state: "preparing",
+        key,
+        userFingerprint: record.userFingerprint,
+        formFingerprint: record.formFingerprint,
+        createdAt: record.createdAt,
+      };
+    }
+
+    if (
+      record.state === "ready"
+      && typeof record.requestFingerprint === "string"
+      && ORDER_ATTEMPT_FINGERPRINT_PATTERN.test(record.requestFingerprint)
+      && typeof record.requestBody === "string"
+    ) {
+      return {
+        kind: "snapshot",
+        key,
+        userFingerprint: record.userFingerprint,
+        formFingerprint: record.formFingerprint,
+        requestFingerprint: record.requestFingerprint,
+        requestBody: record.requestBody,
+        createdAt: record.createdAt,
+        expired: Date.now() - record.createdAt > ORDER_ATTEMPT_TTL_MS,
+      };
+    }
+
+    if (record.state === "ready") {
+      return {
+        kind: "header",
+        state: "ready",
+        key,
+        userFingerprint: record.userFingerprint,
+        formFingerprint: record.formFingerprint,
+        createdAt: record.createdAt,
+      };
+    }
+  }
+
+  if (key && record.version === 1) {
+    const fingerprint = typeof record.fingerprint === "string"
+      ? record.fingerprint
+      : typeof record.requestFingerprint === "string"
+      ? record.requestFingerprint
+      : undefined;
+    return { kind: "legacy", key, ...(fingerprint ? { fingerprint } : {}) };
+  }
+
+  if (
+    key
+    && typeof record.fingerprint === "string"
+    && ORDER_ATTEMPT_FINGERPRINT_PATTERN.test(record.fingerprint)
+  ) {
+    return { kind: "legacy", key, fingerprint: record.fingerprint };
+  }
+
+  return { kind: "unreadable", ...(key ? { key } : {}) };
 }
 
 function readStoredOrderAttempt(): StoredOrderAttempt | null {
-  for (const getStorage of [() => window.sessionStorage, () => window.localStorage]) {
+  const storageKeys = [
+    { getStorage: () => window.sessionStorage, key: CREATE_ORDER_IDEMPOTENCY_SNAPSHOT_STORAGE_KEY },
+    { getStorage: () => window.sessionStorage, key: CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY },
+    { getStorage: () => window.localStorage, key: CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY },
+  ];
+  const attempts: StoredOrderAttempt[] = [];
+
+  for (const { getStorage, key } of storageKeys) {
     try {
       const storage = getStorage();
-      const raw = storage.getItem(CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY);
+      const raw = storage.getItem(key);
       if (!raw) continue;
-      const parsed = JSON.parse(raw) as Partial<StoredOrderAttempt>;
-      if (
-        typeof parsed.key === "string"
-        && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed.key)
-        && typeof parsed.fingerprint === "string"
-        && /^[0-9a-f]{64}$/.test(parsed.fingerprint)
-      ) {
-        return { key: parsed.key, fingerprint: parsed.fingerprint };
-      }
+      const attempt = parseStoredOrderAttempt(raw);
+      if (attempt.kind === "unreadable") return attempt;
+      attempts.push(attempt);
     } catch {
-      // Try the other storage; an unavailable browser storage is not a submit failure.
+      return { kind: "unreadable" };
     }
   }
-  return null;
+
+  const keys = new Set(attempts.map((attempt) => attempt.key));
+  if (keys.size > 1) return { kind: "unreadable" };
+
+  const snapshot = attempts.find((attempt) => attempt.kind === "snapshot");
+  if (snapshot?.kind === "snapshot") {
+    const metadata = attempts.filter((attempt) => attempt !== snapshot);
+    if (metadata.length === 0 || metadata.some((attempt) => (
+      attempt.kind !== "header"
+      || attempt.state !== "ready"
+      || attempt.key !== snapshot.key
+      || attempt.userFingerprint !== snapshot.userFingerprint
+      || attempt.formFingerprint !== snapshot.formFingerprint
+      || attempt.createdAt !== snapshot.createdAt
+    ))) {
+      return { kind: "unreadable", key: snapshot.key };
+    }
+    return snapshot;
+  }
+
+  const first = attempts[0];
+  if (!first) return null;
+  const inconsistent = attempts.some((attempt) => {
+    if (attempt.kind !== first.kind || attempt.key !== first.key) return true;
+    if (attempt.kind === "legacy" && first.kind === "legacy") {
+      return attempt.fingerprint !== first.fingerprint;
+    }
+    if (attempt.kind === "header" && first.kind === "header") {
+      return attempt.state !== first.state
+        || attempt.userFingerprint !== first.userFingerprint
+        || attempt.formFingerprint !== first.formFingerprint
+        || attempt.createdAt !== first.createdAt;
+    }
+    return false;
+  });
+  return inconsistent ? { kind: "unreadable", key: first.key } : first;
 }
 
-function persistOrderAttempt(attempt: StoredOrderAttempt): boolean {
-  const value = JSON.stringify(attempt);
-  let persisted = false;
-  for (const getStorage of [() => window.sessionStorage, () => window.localStorage]) {
-    try {
-      const storage = getStorage();
-      storage.setItem(CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY, value);
-      persisted = true;
-    } catch {
-      // Try the other browser storage, then keep the attempt in memory.
-    }
+function storedAttemptsMatch(
+  left: StoredOrderAttemptHeader | StoredOrderAttemptSnapshot,
+  right: StoredOrderAttempt,
+): boolean {
+  if (left.kind !== right.kind || left.key !== right.key) return false;
+  if (left.kind === "header" && right.kind === "header") {
+    return left.state === right.state
+      && left.userFingerprint === right.userFingerprint
+      && left.formFingerprint === right.formFingerprint
+      && left.createdAt === right.createdAt;
   }
-  return persisted;
+  if (left.kind === "snapshot" && right.kind === "snapshot") {
+    return left.userFingerprint === right.userFingerprint
+      && left.formFingerprint === right.formFingerprint
+      && left.requestFingerprint === right.requestFingerprint
+      && left.requestBody === right.requestBody
+      && left.createdAt === right.createdAt;
+  }
+  return false;
 }
 
-function clearStoredOrderAttempt(key: string): void {
-  for (const getStorage of [() => window.sessionStorage, () => window.localStorage]) {
+function persistOrderAttemptHeader(attempt: StoredOrderAttemptHeader): boolean {
+  const value = JSON.stringify({
+    version: 2,
+    state: attempt.state,
+    key: attempt.key,
+    userFingerprint: attempt.userFingerprint,
+    formFingerprint: attempt.formFingerprint,
+    createdAt: attempt.createdAt,
+  });
+  try {
+    window.sessionStorage.setItem(
+      CREATE_ORDER_IDEMPOTENCY_SNAPSHOT_STORAGE_KEY,
+      value,
+    );
+  } catch {
+    return false;
+  }
+
+  try {
+    window.localStorage.setItem(CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function persistOrderAttempt(attempt: StoredOrderAttemptSnapshot): boolean {
+  try {
+    window.sessionStorage.setItem(
+      CREATE_ORDER_IDEMPOTENCY_SNAPSHOT_STORAGE_KEY,
+      JSON.stringify({
+        version: 2,
+        state: "ready",
+        key: attempt.key,
+        userFingerprint: attempt.userFingerprint,
+        formFingerprint: attempt.formFingerprint,
+        requestFingerprint: attempt.requestFingerprint,
+        requestBody: attempt.requestBody,
+        createdAt: attempt.createdAt,
+      }),
+    );
+  } catch {
+    return false;
+  }
+
+  try {
+    window.localStorage.setItem(
+      CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY,
+      JSON.stringify({
+        version: 2,
+        state: "ready",
+        key: attempt.key,
+        userFingerprint: attempt.userFingerprint,
+        formFingerprint: attempt.formFingerprint,
+        createdAt: attempt.createdAt,
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearStoredOrderAttempt(key: string): boolean {
+  const storageKeys = [
+    { getStorage: () => window.sessionStorage, key: CREATE_ORDER_IDEMPOTENCY_SNAPSHOT_STORAGE_KEY },
+    { getStorage: () => window.sessionStorage, key: CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY },
+    { getStorage: () => window.localStorage, key: CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY },
+  ];
+  let cleared = true;
+
+  for (const { getStorage, key: storageKey } of storageKeys) {
     try {
       const storage = getStorage();
-      const current = storage.getItem(CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY);
-      if (current && (JSON.parse(current) as Partial<StoredOrderAttempt>).key === key) {
-        storage.removeItem(CREATE_ORDER_IDEMPOTENCY_STORAGE_KEY);
+      const current = storage.getItem(storageKey);
+      if (!current) continue;
+      const attempt = parseStoredOrderAttempt(current);
+      if (attempt.kind === "unreadable" && attempt.key !== key) {
+        cleared = false;
+        continue;
+      }
+      if (attempt.key === key) {
+        storage.removeItem(storageKey);
+      } else {
+        cleared = false;
       }
     } catch {
-      // Clearing best-effort storage must not replace the API result.
+      cleared = false;
     }
   }
+  return cleared;
 }
 
 async function fingerprintOrderRequest(requestBody: string): Promise<string> {
   const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(requestBody));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function serializeOrderFormForFingerprint({
+  form,
+  senderSource,
+  receiverSource,
+  manualSender,
+  manualReceiver,
+  senderAddress,
+  receiverAddress,
+  receiverIsSender,
+  shippingFeePayer,
+  shippingPaymentMethod,
+}: {
+  form: FormState;
+  senderSource: ContactSource;
+  receiverSource: ContactSource;
+  manualSender: ManualContactForm;
+  manualReceiver: ManualContactForm;
+  senderAddress: Address | null;
+  receiverAddress: Address | null;
+  receiverIsSender: boolean;
+  shippingFeePayer: ShippingFeePayer;
+  shippingPaymentMethod: ShippingPaymentMethod;
+}): string {
+  const { senderId, receiverId, ...orderFields } = form;
+  return JSON.stringify({
+    orderFields,
+    sender: senderSource === "manual"
+      ? { source: senderSource, input: manualSender }
+      : { source: senderSource, contactId: senderId, addressId: senderAddress?.id ?? null },
+    receiver: receiverSource === "manual"
+      ? { source: receiverSource, input: manualReceiver }
+      : { source: receiverSource, contactId: receiverId, addressId: receiverAddress?.id ?? null },
+    receiverIsSender,
+    shippingFeePayer,
+    shippingPaymentMethod,
+  });
 }
 
 const SERVICE_OPTIONS = [
@@ -365,6 +660,10 @@ async function ensureManualContact({
 
 export function NewOrderPage(): React.JSX.Element {
   const router = useRouter();
+  const { session } = useAuthSession();
+  const currentUserId = session.user && session.token === getToken()
+    ? session.user.id
+    : null;
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [receiverIsSender, setReceiverIsSender] = useState(false);
   const [shippingFeePayer, setShippingFeePayer] = useState<ShippingFeePayer>("sender");
@@ -380,8 +679,9 @@ export function NewOrderPage(): React.JSX.Element {
   const [loadingContacts, setLoadingContacts] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [attemptResolution, setAttemptResolution] = useState<AttemptResolutionPrompt | null>(null);
   const submitLockRef = useRef(false);
-  const idempotencyAttemptRef = useRef<StoredOrderAttempt | null>(null);
+  const idempotencyAttemptRef = useRef<StoredOrderAttemptHeader | StoredOrderAttemptSnapshot | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -485,6 +785,51 @@ export function NewOrderPage(): React.JSX.Element {
     if (formError) setFormError(null);
   }
 
+  async function confirmAttemptResolution(): Promise<void> {
+    if (!attemptResolution || attemptResolution.canConfirm === false) return;
+    const attemptKey = attemptResolution.key;
+    if (!attemptKey || !currentUserId) {
+      setFormError("Không thể xác minh tài khoản hoặc khóa của attempt. Hãy nhờ quản trị viên kiểm tra trước khi tiếp tục.");
+      return;
+    }
+    const userFingerprint = await fingerprintOrderRequest(currentUserId);
+    const storedAttempt = idempotencyAttemptRef.current ?? readStoredOrderAttempt();
+    if (!storedAttempt || storedAttempt.kind === "unreadable") {
+      setAttemptResolution({
+        key: attemptKey,
+        canConfirm: false,
+        message: "Trạng thái attempt đã thay đổi hoặc metadata không nhất quán. Hãy tải lại trang và nhờ quản trị viên xác minh trước khi tiếp tục.",
+      });
+      return;
+    }
+    if (
+      (storedAttempt.kind === "header" || storedAttempt.kind === "snapshot")
+      && storedAttempt.userFingerprint !== userFingerprint
+    ) {
+      setAttemptResolution({
+        key: storedAttempt.key,
+        canConfirm: false,
+        message: "Yêu cầu chưa xác định thuộc tài khoản khác. Hãy đăng nhập bằng tài khoản đã tạo yêu cầu đó; tài khoản hiện tại không thể retry hoặc xóa attempt này.",
+      });
+      return;
+    }
+    if (storedAttempt.key !== attemptKey) {
+      setFormError("Trạng thái attempt đã thay đổi. Hãy tải lại trang và xác minh trước khi tiếp tục.");
+      return;
+    }
+    if (!clearStoredOrderAttempt(attemptKey)) {
+      setFormError("Không thể dọn trạng thái yêu cầu đã lưu. Chưa bắt đầu yêu cầu mới; hãy cho phép sessionStorage/localStorage rồi thử lại.");
+      return;
+    }
+    if (
+      idempotencyAttemptRef.current?.key === attemptKey
+    ) {
+      idempotencyAttemptRef.current = null;
+    }
+    setAttemptResolution(null);
+    setFormError("Đã xác nhận kiểm tra yêu cầu trước. Nhấn Tạo đơn hàng để bắt đầu yêu cầu mới.");
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (submitLockRef.current) return;
@@ -493,7 +838,104 @@ export function NewOrderPage(): React.JSX.Element {
     setFormError(null);
 
     let orderCreated = false;
+    const sendPreparedAttempt = async (attempt: StoredOrderAttemptSnapshot): Promise<void> => {
+      idempotencyAttemptRef.current = attempt;
+      const created = await apiFetch<{ id: string }>("/api/orders", {
+        method: "POST",
+        headers: { "Idempotency-Key": attempt.key },
+        body: attempt.requestBody,
+      });
+      orderCreated = true;
+      idempotencyAttemptRef.current = null;
+      if (!clearStoredOrderAttempt(attempt.key)) {
+        console.warn("Order creation succeeded, but its idempotency snapshot could not be fully cleared.");
+      }
+      setAttemptResolution(null);
+      router.push(`/orders/${created.id}`);
+    };
+
     try {
+      if (!currentUserId) {
+        setFormError("Chưa xác định được tài khoản hiện tại. Vui lòng chờ xác minh phiên đăng nhập trước khi tạo đơn.");
+        return;
+      }
+      const userFingerprint = await fingerprintOrderRequest(currentUserId);
+      const formFingerprint = await fingerprintOrderRequest(serializeOrderFormForFingerprint({
+        form,
+        senderSource,
+        receiverSource,
+        manualSender,
+        manualReceiver,
+        senderAddress,
+        receiverAddress,
+        receiverIsSender,
+        shippingFeePayer,
+        shippingPaymentMethod,
+      }));
+      const diskAttempt = readStoredOrderAttempt();
+      const memoryAttempt = idempotencyAttemptRef.current;
+      const storedAttempt: StoredOrderAttempt | null = memoryAttempt
+        ? diskAttempt && storedAttemptsMatch(memoryAttempt, diskAttempt)
+          ? diskAttempt
+          : { kind: "unreadable", key: memoryAttempt.key }
+        : diskAttempt;
+      if (storedAttempt) {
+        if (
+          (storedAttempt.kind === "snapshot" || storedAttempt.kind === "header")
+          && storedAttempt.userFingerprint !== userFingerprint
+        ) {
+          setAttemptResolution({
+            key: storedAttempt.key,
+            canConfirm: false,
+            message: "Yêu cầu chưa xác định thuộc tài khoản khác. Hãy đăng nhập bằng tài khoản đã tạo yêu cầu đó; tài khoản hiện tại không thể retry hoặc xóa attempt này.",
+          });
+          return;
+        }
+
+        if (
+          storedAttempt.kind === "snapshot"
+          && !storedAttempt.expired
+          && Date.now() - storedAttempt.createdAt <= ORDER_ATTEMPT_TTL_MS
+          && storedAttempt.formFingerprint === formFingerprint
+        ) {
+          const actualRequestFingerprint = await fingerprintOrderRequest(storedAttempt.requestBody);
+          if (actualRequestFingerprint !== storedAttempt.requestFingerprint) {
+            setAttemptResolution({
+              key: storedAttempt.key,
+              message: "Snapshot yêu cầu đã lưu không khớp dữ liệu kiểm tra. Hãy xác minh kết quả đơn hàng trước khi bắt đầu yêu cầu mới.",
+            });
+            return;
+          }
+          if (!persistOrderAttempt(storedAttempt)) {
+            idempotencyAttemptRef.current = storedAttempt;
+            setFormError("Không thể lưu snapshot vào sessionStorage nên chưa gửi POST /api/orders. Hãy giữ trang này mở và thử lại cùng nội dung.");
+            return;
+          }
+          setAttemptResolution(null);
+          await sendPreparedAttempt(storedAttempt);
+          return;
+        }
+
+        const message = storedAttempt.kind === "legacy"
+          ? "Yêu cầu trước chỉ còn Idempotency-Key và fingerprint, không có payload để retry an toàn. Hãy kiểm tra danh sách đơn hoặc nhờ quản trị viên xác minh trước khi bắt đầu yêu cầu mới."
+          : storedAttempt.kind === "header" && storedAttempt.state === "preparing"
+          ? "Lần chuẩn bị trước chưa gửi POST /api/orders, nhưng có thể đã lưu contact/địa chỉ. Hãy kiểm tra dữ liệu liên hệ trước khi xác nhận chuẩn bị lại."
+          : storedAttempt.kind === "header"
+          ? "Snapshot chỉ còn metadata; không thể retry an toàn. Hãy kiểm tra kết quả yêu cầu trước khi xác nhận bắt đầu yêu cầu mới."
+          : storedAttempt.kind === "unreadable"
+          ? "Không đọc được trạng thái yêu cầu tạo đơn đã lưu. Hãy kiểm tra kết quả yêu cầu trước trước khi bắt đầu yêu cầu mới."
+          : storedAttempt.expired
+          ? "Snapshot yêu cầu đã hết hạn. Hãy kiểm tra kết quả yêu cầu trước trước khi bắt đầu yêu cầu mới."
+          : "Nội dung form đã thay đổi so với yêu cầu chưa xác định. Hãy kiểm tra kết quả yêu cầu trước trước khi bắt đầu yêu cầu mới.";
+        const attemptKey = storedAttempt.key;
+        setAttemptResolution({
+          ...(attemptKey ? { key: attemptKey } : {}),
+          ...(storedAttempt.kind === "unreadable" ? { canConfirm: false } : {}),
+          message,
+        });
+        return;
+      }
+
       const quantity = numericValue(form.quantity);
       const codAmount = numericValue(form.codAmount);
       const declaredValue = numericValue(form.declaredValue);
@@ -564,6 +1006,20 @@ export function NewOrderPage(): React.JSX.Element {
         return;
       }
 
+      const preparation: StoredOrderAttemptHeader = {
+        kind: "header",
+        state: "preparing",
+        key: window.crypto.randomUUID(),
+        userFingerprint,
+        formFingerprint,
+        createdAt: Date.now(),
+      };
+      if (!persistOrderAttemptHeader(preparation)) {
+        setFormError("Không thể lưu trạng thái yêu cầu trong sessionStorage và localStorage. Chưa chuẩn bị contact/địa chỉ hoặc gửi đơn; hãy cho phép lưu trạng thái rồi thử lại.");
+        return;
+      }
+      idempotencyAttemptRef.current = preparation;
+
       const manualContactCache = new Map<string, ContactWithDefaultAddress>();
       const sender = senderSource === "manual"
         ? await ensureManualContact({ input: manualSender, type: ContactType.SENDER, contacts, cache: manualContactCache })
@@ -573,22 +1029,38 @@ export function NewOrderPage(): React.JSX.Element {
         : selectedReceiver;
 
       if (!sender || !receiver) {
+        setAttemptResolution({
+          key: preparation.key,
+          message: "Không xác định được contact sau bước chuẩn bị. Hãy kiểm tra danh bạ trước khi xác nhận chuẩn bị lại.",
+        });
         setFormError("Không xác định được thông tin người gửi hoặc người nhận.");
         return;
       }
       const pickupAddress = senderSource === "manual" ? sender.default_address : senderAddress;
       const deliveryAddress = receiverSource === "manual" ? receiver.default_address : receiverAddress;
       if (!pickupAddress || !deliveryAddress) {
+        setAttemptResolution({
+          key: preparation.key,
+          message: "Bước chuẩn bị địa chỉ chưa hoàn tất và chưa gửi POST /api/orders. Hãy kiểm tra contact/địa chỉ trước khi xác nhận chuẩn bị lại.",
+        });
         setFormError("Người gửi và người nhận phải có địa chỉ được chọn trước khi tạo đơn.");
         return;
       }
       const pickupAddressError = validateRoutingAddress(pickupAddress, "lấy hàng");
       if (pickupAddressError) {
+        setAttemptResolution({
+          key: preparation.key,
+          message: "Địa chỉ lấy hàng chưa hợp lệ và chưa gửi POST /api/orders. Hãy kiểm tra contact/địa chỉ trước khi xác nhận chuẩn bị lại.",
+        });
         setFormError(pickupAddressError);
         return;
       }
       const deliveryAddressError = validateRoutingAddress(deliveryAddress, "giao hàng");
       if (deliveryAddressError) {
+        setAttemptResolution({
+          key: preparation.key,
+          message: "Địa chỉ giao hàng chưa hợp lệ và chưa gửi POST /api/orders. Hãy kiểm tra contact/địa chỉ trước khi xác nhận chuẩn bị lại.",
+        });
         setFormError(deliveryAddressError);
         return;
       }
@@ -616,57 +1088,45 @@ export function NewOrderPage(): React.JSX.Element {
           note: form.itemNote.trim() || undefined,
         }],
       });
-      const fingerprint = await fingerprintOrderRequest(requestBody);
-      const storedAttempt = idempotencyAttemptRef.current ?? readStoredOrderAttempt();
-      if (storedAttempt && storedAttempt.fingerprint !== fingerprint) {
-        setFormError("Kết quả yêu cầu tạo đơn trước chưa xác định. Hãy giữ nguyên nội dung và gửi lại yêu cầu đó để kiểm tra kết quả trước khi tạo đơn khác.");
+      const attempt: StoredOrderAttemptSnapshot = {
+        kind: "snapshot",
+        key: preparation.key,
+        userFingerprint,
+        formFingerprint,
+        requestFingerprint: await fingerprintOrderRequest(requestBody),
+        requestBody,
+        createdAt: preparation.createdAt,
+        expired: false,
+      };
+      idempotencyAttemptRef.current = attempt;
+      if (!persistOrderAttempt(attempt)) {
+        setFormError("Không thể lưu snapshot yêu cầu trong sessionStorage nên chưa gửi POST /api/orders. Hãy giữ trang này mở và thử lại cùng nội dung.");
         return;
       }
-
-      const idempotencyKey = storedAttempt?.key ?? window.crypto.randomUUID();
-      const attempt = { key: idempotencyKey, fingerprint };
-      idempotencyAttemptRef.current = attempt;
-      const persisted = persistOrderAttempt(attempt);
-      const created = await apiFetch<{ id: string }>("/api/orders", {
-        method: "POST",
-        headers: { "Idempotency-Key": idempotencyKey },
-        body: requestBody,
-      }).catch((caught: unknown) => {
-        const isIdempotencyConflict = caught instanceof ApiError
-          && caught.status === 409
-          && caught.message.includes("Khóa tạo đơn này đã được dùng với dữ liệu khác");
-        if (
-          caught instanceof ApiError
-          && caught.status >= 400
-          && caught.status < 500
-          && !isIdempotencyConflict
-        ) {
-          idempotencyAttemptRef.current = null;
-          clearStoredOrderAttempt(idempotencyKey);
-        }
-        throw caught;
-      });
-      orderCreated = true;
-      idempotencyAttemptRef.current = null;
-      clearStoredOrderAttempt(idempotencyKey);
-      if (!persisted) {
-        console.warn("Could not persist the order idempotency key; retry safety lasts only while this page remains open.");
-      }
-      router.push(`/orders/${created.id}`);
+      setAttemptResolution(null);
+      await sendPreparedAttempt(attempt);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Không tạo được đơn hàng";
       const attempt = idempotencyAttemptRef.current;
+      if (attempt?.kind === "header" && attempt.state === "preparing") {
+        setAttemptResolution({
+          key: attempt.key,
+          message: "Bước chuẩn bị contact/địa chỉ chưa hoàn tất; POST /api/orders chưa được gửi. Hãy kiểm tra danh bạ trước khi xác nhận chuẩn bị lại.",
+        });
+      } else if (attempt?.kind === "snapshot") {
+        setAttemptResolution({
+          key: attempt.key,
+          message: "Attempt vẫn được giữ nguyên sau lỗi API. Hãy retry bằng cùng nội dung hoặc kiểm tra kết quả yêu cầu trước khi xác nhận bắt đầu yêu cầu mới.",
+        });
+      }
       const persisted = attempt ? readStoredOrderAttempt()?.key === attempt.key : true;
-      const isIdempotencyConflict = caught instanceof ApiError
-        && caught.status === 409
-        && caught.message.includes("Khóa tạo đơn này đã được dùng với dữ liệu khác");
-      setFormError(
-        isIdempotencyConflict
-          ? "Khóa tạo đơn bị xung đột với dữ liệu đã gửi trước đó. Hãy kiểm tra danh sách đơn hàng trước khi tiếp tục; không tạo yêu cầu mới bằng khóa khác cho đến khi xác định được kết quả."
-          : attempt && !persisted
-          ? `${message} Kết quả chưa xác định; khóa yêu cầu chỉ còn trong trang hiện tại vì trình duyệt không cho phép lưu sessionStorage/localStorage. Hãy thử lại cùng nội dung và không tải lại trang.`
-          : message,
-      );
+      if (attempt?.kind === "header" && attempt.state === "preparing") {
+        setFormError(message);
+      } else {
+        setFormError(attempt && !persisted
+          ? `${message} Kết quả chưa xác định; snapshot chỉ còn trong trang hiện tại. Hãy giữ trang này mở và thử lại cùng nội dung.`
+          : message);
+      }
     } finally {
       if (!orderCreated) {
         submitLockRef.current = false;
@@ -874,6 +1334,18 @@ export function NewOrderPage(): React.JSX.Element {
             <div className="flex items-start gap-3"><Truck className="mt-0.5 shrink-0 text-dt-green" size={18} /><div><p className="text-[12px] font-medium">Mã vận đơn tự động</p><p className="mt-1 text-[11px] leading-5 text-dt-muted">Sau khi tạo, hệ thống sinh mã vận đơn và QR để bạn theo dõi đơn.</p></div></div>
           </Card>
 
+          {attemptResolution ? (
+            <div role="alert" className="space-y-3 rounded-md border border-dt-red/40 bg-dt-red/10 px-3 py-3 text-[12px] leading-5 text-red-200">
+              <p>{attemptResolution.message}</p>
+              {attemptResolution.canConfirm === false
+                ? null
+                : (
+                  <Button type="button" variant="secondary" disabled={submitting} onClick={confirmAttemptResolution}>
+                    Tôi đã kiểm tra và xác nhận bắt đầu yêu cầu mới
+                  </Button>
+                )}
+            </div>
+          ) : null}
           {formError ? <p role="alert" className="rounded-md border border-dt-red/40 bg-dt-red/10 px-3 py-2 text-[12px] leading-5 text-red-200">{formError}</p> : null}
 
           <div className="flex flex-wrap gap-2">
