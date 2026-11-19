@@ -253,6 +253,59 @@ export type Database = {
           },
         ]
       }
+      blockchain_event_integrity_issues: {
+        Row: {
+          computed_event_data_hash: string | null
+          event_id: string
+          last_detected_at: string
+          reason: string
+          stored_event_data_hash: string | null
+        }
+        Insert: {
+          computed_event_data_hash?: string | null
+          event_id: string
+          last_detected_at?: string
+          reason: string
+          stored_event_data_hash?: string | null
+        }
+        Update: {
+          computed_event_data_hash?: string | null
+          event_id?: string
+          last_detected_at?: string
+          reason?: string
+          stored_event_data_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blockchain_event_integrity_issues_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "blockchain_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      blockchain_worker_cursors: {
+        Row: {
+          cursor_created_at: string | null
+          cursor_event_id: string | null
+          updated_at: string
+          worker_name: string
+        }
+        Insert: {
+          cursor_created_at?: string | null
+          cursor_event_id?: string | null
+          updated_at?: string
+          worker_name: string
+        }
+        Update: {
+          cursor_created_at?: string | null
+          cursor_event_id?: string | null
+          updated_at?: string
+          worker_name?: string
+        }
+        Relationships: []
+      }
       cash_handover_items: {
         Row: {
           amount: number
@@ -961,6 +1014,7 @@ export type Database = {
           expected_delivery_date: string | null
           id: string
           note: string | null
+          order_created_outbox_required: boolean
           pickup_address_id: string
           pickup_warehouse_id: string | null
           public_tracking_token: string
@@ -1000,6 +1054,7 @@ export type Database = {
           expected_delivery_date?: string | null
           id?: string
           note?: string | null
+          order_created_outbox_required?: boolean
           pickup_address_id: string
           pickup_warehouse_id?: string | null
           public_tracking_token?: string
@@ -1039,6 +1094,7 @@ export type Database = {
           expected_delivery_date?: string | null
           id?: string
           note?: string | null
+          order_created_outbox_required?: boolean
           pickup_address_id?: string
           pickup_warehouse_id?: string | null
           public_tracking_token?: string
@@ -1846,11 +1902,58 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acquire_blockchain_dispatch_lock: {
+        Args: {
+          p_chain_id: number
+          p_lease_seconds: number
+          p_operator_address: string
+          p_owner_token: string
+        }
+        Returns: Json
+      }
+      finalize_blockchain_dispatch_event: {
+        Args: {
+          p_block_number: number
+          p_chain_id: number
+          p_chain_timestamp: string | null
+          p_event_id: string
+          p_expected_transaction_hash: string
+          p_final_status: string
+          p_final_transaction_hash: string
+          p_operator_address: string | null
+          p_owner_token: string | null
+        }
+        Returns: boolean
+      }
       materialize_delivery_event_outbox_hash: {
         Args: {
           p_computed_hash: string
           p_delivery_event_id: string
           p_expected_payload: Json
+        }
+        Returns: boolean
+      }
+      release_blockchain_dispatch_lock: {
+        Args: {
+          p_chain_id: number
+          p_event_id: string | null
+          p_operator_address: string
+          p_owner_token: string
+          p_reason: string
+          p_transaction_hash: string | null
+        }
+        Returns: boolean
+      }
+      transition_blockchain_dispatch_lock: {
+        Args: {
+          p_chain_id: number
+          p_event_id: string
+          p_expected_phase: string
+          p_next_phase: string
+          p_operator_address: string
+          p_owner_token: string
+          p_reason: string | null
+          p_transaction_hash: string | null
         }
         Returns: boolean
       }
