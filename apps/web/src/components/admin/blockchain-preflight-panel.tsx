@@ -31,6 +31,7 @@ interface PreflightResult {
       isOperator: boolean | null;
       isOwner: boolean | null;
     };
+    wallet?: { ok: boolean; balancePol: string | null; minBalancePol: string };
     blockchainWriteEnabled: boolean;
     blockchainManualDispatchOnly: boolean;
   };
@@ -891,6 +892,17 @@ export function BlockchainPreflightPanel(): React.JSX.Element {
                     ? "Chưa xác định"
                     : checks.operator.isOwner ? "Có" : "Không"}
                 </p>
+                {checks.wallet ? (
+                  <CheckRow
+                    label="Số dư ví Operator (POL)"
+                    ok={checks.wallet.ok}
+                    detail={checks.wallet.balancePol === null
+                      ? "Chưa đọc được số dư ví Operator."
+                      : checks.wallet.ok
+                        ? `Số dư ${checks.wallet.balancePol} POL, đủ phí gas.`
+                        : `Số dư ${checks.wallet.balancePol} POL, thấp hơn ngưỡng ${checks.wallet.minBalancePol} POL. Hãy nạp thêm POL testnet.`}
+                  />
+                ) : null}
               </Card>
 
               <Card>

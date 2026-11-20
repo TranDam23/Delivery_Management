@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { Contract, Wallet, isAddress } from "ethers";
+import { Contract, Wallet, formatEther, isAddress, parseEther } from "ethers";
 import { RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
@@ -9,6 +9,8 @@ import {
 } from "@/lib/blockchain/provider";
 
 const POLYGON_AMOY_CHAIN_ID = 80002n;
+/** Dưới ngưỡng này ví operator có nguy cơ không đủ phí gas để gửi giao dịch. */
+const MIN_WALLET_BALANCE_POL = "0.05";
 const OPERATOR_PROBE_ABI = [
   "function isOperator(address) view returns (bool)",
   "function owner() view returns (address)",
@@ -34,6 +36,11 @@ interface PreflightChecks {
     isOperator: boolean | null;
     isOwner: boolean | null;
   };
+  wallet: {
+    ok: boolean;
+    balancePol: string | null;
+    minBalancePol: string;
+  };
   blockchainWriteEnabled: boolean;
   blockchainManualDispatchOnly: boolean;
 }
@@ -45,6 +52,7 @@ function emptyChecks(): PreflightChecks {
     deployedBytecode: { ok: false },
     abi: { ok: false, probe: "getEventCount(string)" },
     operator: { ok: false, isOperator: null, isOwner: null },
+    wallet: { ok: false, balancePol: null, minBalancePol: MIN_WALLET_BALANCE_POL },
     blockchainWriteEnabled: process.env.BLOCKCHAIN_WRITE_ENABLED === "true",
     blockchainManualDispatchOnly: process.env.BLOCKCHAIN_MANUAL_DISPATCH_ONLY === "true",
   };
@@ -116,11 +124,23 @@ export async function GET(request: NextRequest) {
     return ok({ status: "not_ready", checks });
   }
 
+  try {
+    const operatorAddress = new Wallet(privateKey).address;
+    const balance = await provider.getBalance(operatorAddress);
+    checks.wallet.balancePol = formatEther(balance);
+    checks.wallet.ok = balance >= parseEther(MIN_WALLET_BALANCE_POL);
+  } catch {
+    // Không đọc được số dư thì coi như chưa đạt, không làm lộ chi tiết lỗi.
+    checks.wallet.balancePol = null;
+    checks.wallet.ok = false;
+  }
+
   const ready = checks.rpc.ok
     && checks.contractAddress.ok
     && checks.deployedBytecode.ok
     && checks.abi.ok
-    && checks.operator.ok;
+    && checks.operator.ok
+    && checks.wallet.ok;
 
   return ok({ status: ready ? "ready" : "not_ready", checks });
 }
