@@ -1004,6 +1004,9 @@ export type Database = {
       orders: {
         Row: {
           cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          refund_note: string | null
           cod_amount: number
           created_at: string
           created_by: string
@@ -1044,6 +1047,9 @@ export type Database = {
         }
         Insert: {
           cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          refund_note?: string | null
           cod_amount?: number
           created_at?: string
           created_by: string
@@ -1084,6 +1090,9 @@ export type Database = {
         }
         Update: {
           cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          refund_note?: string | null
           cod_amount?: number
           created_at?: string
           created_by?: string
@@ -2137,6 +2146,27 @@ export type Database = {
           p_window_seconds: number
         }
         Returns: boolean
+      }
+      cancel_order: {
+        Args: {
+          p_actor: string
+          p_order_id: string
+          p_reason: string
+          p_refund_note?: string | null
+        }
+        Returns: {
+          previous_status: string
+          refund_required: boolean
+          tracking_code: string
+        }[]
+      }
+      update_order_details: {
+        Args: {
+          p_changes: Json
+          p_items?: Json | null
+          p_order_id: string
+        }
+        Returns: Json
       }
       start_manual_return: {
         Args: {

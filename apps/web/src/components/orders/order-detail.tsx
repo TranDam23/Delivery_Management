@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Box, CheckCircle2, Download, MapPin, QrCode, ShieldCheck, Truck } from "lucide-react";
+import { ArrowLeft, Box, CheckCircle2, Download, MapPin, Printer, QrCode, ShieldCheck, Truck } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
@@ -23,6 +23,7 @@ import {
   type OrderEvent,
 } from "@/lib/order-ui";
 import type { OrderProgress } from "@/lib/order-progress-types";
+import { OrderModifyActions } from "@/components/orders/order-modify-actions";
 import { OrderProgressCard } from "@/components/orders/order-progress-card";
 
 interface OrderDetailResponse {
@@ -38,6 +39,7 @@ interface OrderDetailResponse {
     warehouse: { name: string; province: string } | Array<{ name: string; province: string }> | null;
   }>;
   viewerRole?: string;
+  canModify?: boolean;
   isCustomerParticipant?: boolean;
   codTransaction: { status: CodState; amount: number; collected_at: string | null; reconciled_at: string | null; remitted_at?: string | null; handed_over_at?: string | null } | null;
 }
@@ -102,6 +104,7 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
   const timeline: OrderEvent[] = [
     { id: `created:${order.id}`, event_time: order.created_at, order_statuses: { code: OrderStatusCode.CREATED, name: "Đã tạo đơn" }, note: "Đơn hàng được tạo" },
     ...events.filter((event) => relationValue(event.order_statuses)?.code !== OrderStatusCode.CREATED),
+    ...(order.cancelled_at ? [{ id: `cancelled:${order.id}`, event_time: order.cancelled_at, order_statuses: { code: OrderStatusCode.CANCELLED, name: "Đã hủy" }, note: [order.cancel_reason ? `Lý do: ${order.cancel_reason}` : null, order.refund_note ? `Hoàn phí: ${order.refund_note}` : null].filter(Boolean).join(" · ") || null }] : []),
   ].sort((a, b) => {
     const timeDifference = Date.parse(a.event_time) - Date.parse(b.event_time);
     if (timeDifference !== 0) return timeDifference;
@@ -120,7 +123,7 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
 
       <section className="flex flex-col gap-4 rounded-dt border border-dt-yellow/30 bg-dt-yellow/5 p-5 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-dt-yellow text-dt-bg"><PackageIcon /></span><div><p className="text-[11px] uppercase tracking-wide text-dt-muted">Trạng thái hiện tại</p><p className="mt-1 text-lg font-semibold">{statusLabel(order.order_statuses)}</p><p className="mt-1 text-[11px] text-dt-muted">Dịch vụ: {order.service_type}</p></div></div>
-        <div className="flex flex-wrap items-center justify-end gap-2"><Link href={`/orders/track/${encodeURIComponent(order.tracking_code)}`} className={buttonClassName("secondary")}><Truck size={14} /> Xem hành trình và phản hồi</Link><Button onClick={() => void loadQr()} disabled={loadingQr}><QrCode size={14} />{loadingQr ? "Đang tạo QR..." : "Hiện QR"}</Button></div>
+        <div className="flex flex-wrap items-center justify-end gap-2"><Link href={`/orders/track/${encodeURIComponent(order.tracking_code)}`} className={buttonClassName("secondary")}><Truck size={14} /> Xem hành trình và phản hồi</Link><Link href={`/orders/${encodeURIComponent(order.id)}/invoice`} className={buttonClassName("secondary")}><Printer size={14} /> Hóa đơn</Link><Button onClick={() => void loadQr()} disabled={loadingQr}><QrCode size={14} />{loadingQr ? "Đang tạo QR..." : "Hiện QR"}</Button>{result.canModify ? <OrderModifyActions order={order} statusCode={relationValue(order.order_statuses)?.code ?? null} receiverPhone={deliveryAddress?.phone ?? receiver?.phone ?? ""} onChanged={() => void loadOrder()} /> : null}</div>
       </section>
 
       <OrderProgressCard progress={result.progress} />
@@ -130,7 +133,7 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card><CardLabel>Người gửi</CardLabel><p className="text-sm font-semibold">{sender?.name ?? "—"}</p><p className="text-[12px] text-dt-muted">{sender?.phone ?? "—"}</p><div className="mt-2 flex items-start gap-2 text-[11px] leading-5 text-dt-muted"><MapPin size={14} className="mt-0.5 shrink-0 text-dt-yellow" />{addressText(pickupAddress)}</div></Card>
-        <Card><CardLabel>Người nhận</CardLabel><p className="text-sm font-semibold">{receiver?.name ?? "—"}</p><p className="text-[12px] text-dt-muted">{receiver?.phone ?? "—"}</p><div className="mt-2 flex items-start gap-2 text-[11px] leading-5 text-dt-muted"><MapPin size={14} className="mt-0.5 shrink-0 text-sky-300" />{addressText(deliveryAddress)}</div></Card>
+        <Card><CardLabel>Người nhận</CardLabel><p className="text-sm font-semibold">{receiver?.name ?? "—"}</p><p className="text-[12px] text-dt-muted">{deliveryAddress?.phone ?? receiver?.phone ?? "—"}</p><div className="mt-2 flex items-start gap-2 text-[11px] leading-5 text-dt-muted"><MapPin size={14} className="mt-0.5 shrink-0 text-sky-300" />{addressText(deliveryAddress)}</div></Card>
       </div>
 
       <Card className="border-sky-400/25 bg-sky-400/5"><div className="flex items-center gap-3"><MapPin className="text-sky-300" size={18} /><div><CardLabel>Kho được phân tự động</CardLabel><p className="mt-1 text-[11px] text-dt-muted">Kho con được chọn theo xã/phường, quận/huyện và tỉnh/thành phố của địa chỉ.</p></div></div><div className="mt-4 grid gap-3 text-[11px] md:grid-cols-2"><div><p className="text-dt-muted">Kho lấy hàng</p><p className="mt-1 font-medium text-sky-200">{pickupWarehouse ? `${pickupWarehouse.code} · ${pickupWarehouse.name}` : "Chưa xác định"}</p><p className="mt-1 text-dt-muted">{pickupWarehouse ? [pickupWarehouse.ward, pickupWarehouse.district, pickupWarehouse.province].filter(Boolean).join(", ") : "Điều phối viên sẽ kiểm tra khi lập tuyến."}</p></div><div><p className="text-dt-muted">Kho giao cuối</p><p className="mt-1 font-medium text-sky-200">{deliveryWarehouse ? `${deliveryWarehouse.code} · ${deliveryWarehouse.name}` : "Chưa xác định"}</p><p className="mt-1 text-dt-muted">{deliveryWarehouse ? [deliveryWarehouse.ward, deliveryWarehouse.district, deliveryWarehouse.province].filter(Boolean).join(", ") : "Điều phối viên sẽ kiểm tra khi lập tuyến."}</p></div></div></Card>

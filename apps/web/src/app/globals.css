@@ -39,3 +39,10 @@ input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--dt-text);
   -webkit-box-shadow: 0 0 0 1000px var(--dt-panel-2) inset;
 }
+
+/* In hóa đơn: nền trắng, bỏ lề trình duyệt thừa. */
+@media print {
+  body {
+    background: #fff !important;
+  }
+}
