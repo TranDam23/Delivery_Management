@@ -66,6 +66,8 @@ export interface OrderDetail extends OrderListItem {
   shipping_transferred_at?: string | null;
   shipping_paid_at?: string | null;
   cancel_reason: string | null;
+  cancelled_at?: string | null;
+  refund_note?: string | null;
   updated_at: string;
   order_items: Array<{
     id: string;
