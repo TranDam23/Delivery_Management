@@ -871,7 +871,13 @@ export type Database = {
           message: string
           order_id: string
           rating: number | null
-          verified_auth_user_id: string
+          verified_auth_user_id: string | null
+          source: string
+          submitted_by: string | null
+          status: string
+          response: string | null
+          handled_by: string | null
+          handled_at: string | null
         }
         Insert: {
           created_at?: string
@@ -880,7 +886,13 @@ export type Database = {
           message: string
           order_id: string
           rating?: number | null
-          verified_auth_user_id: string
+          verified_auth_user_id?: string | null
+          source?: string
+          submitted_by?: string | null
+          status?: string
+          response?: string | null
+          handled_by?: string | null
+          handled_at?: string | null
         }
         Update: {
           created_at?: string
@@ -889,7 +901,13 @@ export type Database = {
           message?: string
           order_id?: string
           rating?: number | null
-          verified_auth_user_id?: string
+          verified_auth_user_id?: string | null
+          source?: string
+          submitted_by?: string | null
+          status?: string
+          response?: string | null
+          handled_by?: string | null
+          handled_at?: string | null
         }
         Relationships: [
           {

@@ -23,6 +23,7 @@ import {
   type OrderEvent,
 } from "@/lib/order-ui";
 import type { OrderProgress } from "@/lib/order-progress-types";
+import { OrderTickets } from "@/components/orders/order-tickets";
 import { OrderModifyActions } from "@/components/orders/order-modify-actions";
 import { OrderProgressCard } from "@/components/orders/order-progress-card";
 
@@ -145,6 +146,7 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
       </div>
 
       <Card><div className="flex items-center gap-3"><Truck className="text-dt-yellow" size={18} /><div><CardLabel>Hành trình đơn hàng</CardLabel><p className="mt-1 text-[11px] text-dt-muted">Các mốc trạng thái đã ghi nhận</p></div></div><div className="mt-4 space-y-0">{timeline.map((event, index) => <div key={`${event.event_time}-${index}`} className="flex gap-3"><div className="flex w-5 shrink-0 flex-col items-center"><span className={`mt-1 flex h-5 w-5 items-center justify-center rounded-full ${index === timeline.length - 1 ? "bg-dt-yellow text-dt-bg" : "border border-dt-green/40 text-dt-green"}`}><CheckCircle2 size={12} /></span>{index < timeline.length - 1 ? <span className="h-full min-h-8 w-px bg-dt-border" /> : null}</div><div className="pb-5"><p className="text-[12px] font-medium">{statusLabel(event.order_statuses)}</p><p className="mt-1 text-[10px] text-dt-muted">{formatDateTime(event.event_time)}{event.note ? ` · ${event.note}` : ""}</p>{event.image_url ? <a href={event.image_url} target="_blank" rel="noreferrer" className="mt-2 block w-fit" aria-label="Xem ảnh minh chứng"><Image src={event.image_url} alt="Ảnh minh chứng" width={120} height={90} unoptimized className="h-[90px] w-[120px] rounded-md border border-dt-border object-cover" /></a> : null}</div></div>)}</div></Card>
+      {result.viewerRole === "CUSTOMER" && result.isCustomerParticipant ? <OrderTickets orderId={orderId} /> : null}
       <Card><CardLabel>Sự kiện tại kho</CardLabel>{warehouseEvents.length === 0 ? <p className="mt-2 text-[11px] text-dt-muted">Chưa có sự kiện tại kho.</p> : <div className="mt-3 space-y-3">{warehouseEvents.map((event) => { const warehouse = relationValue(event.warehouse); return <div key={event.id} className="border-b border-dt-border/70 pb-3 last:border-0 last:pb-0"><p className="text-[12px] font-medium">{event.event_type === "INBOUND" ? "Nhập kho" : event.event_type === "OUTBOUND" ? "Xuất kho" : event.event_type}</p><p className="mt-1 text-[10px] text-dt-muted">{formatDateTime(event.event_time)}{warehouse ? ` · ${warehouse.name}, ${warehouse.province}` : ""}</p>{event.package_condition ? <p className="mt-1 text-[10px] text-dt-muted">Tình trạng kiện: {event.package_condition === "INTACT" ? "Nguyên vẹn" : event.package_condition === "DAMAGED" ? "Hư hỏng" : event.package_condition}</p> : null}{event.actual_weight_kg !== null ? <p className="mt-1 text-[10px] text-dt-muted">Khối lượng thực tế: {event.actual_weight_kg} kg</p> : null}</div>; })}</div>}</Card>
     </>
   );

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
+import { ExportMenu } from "@/components/ui/export-menu";
+import { statsExportTables } from "@/lib/report-export";
 import { formatVnd, statusLabel } from "@/lib/order-ui";
 
 interface Bucket { key: string; created: number; delivered: number; failed: number; returned: number; late: number }
@@ -91,7 +93,7 @@ export function StatsPanel({ heading = "Thống kê & báo cáo", subtitle = "S�
   const max = Math.max(1, ...(data?.series ?? []).map((bucket) => bucket.created));
 
   return <div className="mx-auto max-w-[1440px] px-5 py-6 md:px-8 md:py-8">
-    <PageHeader heading={heading} subtitle={subtitle} action={<Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? "animate-spin" : undefined} /> Làm mới</Button>} />
+    <PageHeader heading={heading} subtitle={subtitle} action={<div className="flex flex-wrap items-center gap-2"><ExportMenu fileName={`thong-ke-${period === "day" ? "ngay" : "thang"}`} heading={heading} subtitle={`Từ ${from} đến ${to} · Thống kê theo ${period === "day" ? "ngày" : "tháng"}`} disabled={loading || !data} getTables={async () => { if (!data) throw new Error("Chưa có dữ liệu để xuất."); return statsExportTables(data); }} /><Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? "animate-spin" : undefined} /> Làm mới</Button></div>} />
     <Card className="mt-5">
       <div className="grid gap-3 md:grid-cols-4">
         <SelectField label="Thống kê theo" value={period} onChange={(event) => {

@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { apiFetch, getToken } from "@/lib/api-client";
 
-const UNREAD_CACHE_MS = 30_000;
+const UNREAD_CACHE_MS = 10_000;
+/** Chu kỳ hỏi lại số thông báo chưa đọc khi tab đang hiển thị. */
+const UNREAD_POLL_MS = 15_000;
 let unreadCache: { token: string; count: number; loadedAt: number } | null = null;
 let unreadRequest: { token: string; version: number; promise: Promise<number> } | null = null;
 let unreadVersion = 0;
@@ -49,10 +51,20 @@ export function NotificationUnreadBadge({ dot = false }: { dot?: boolean }): Rea
       } catch { /* AuthGuard handles invalid sessions; badge is optional. */ }
     }
     void load();
-    const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 60_000);
+    const timer = window.setInterval(() => { if (!document.hidden) void load(); }, UNREAD_POLL_MS);
+    // Quay lại tab hoặc cửa sổ thì cập nhật ngay thay vì chờ chu kỳ kế tiếp.
+    const onVisible = () => { if (!document.hidden) void load(); };
     const onChanged = (event: Event) => { invalidateUnreadCount(event); void load(); };
     window.addEventListener("notifications-changed", onChanged);
-    return () => { mounted = false; window.clearInterval(timer); window.removeEventListener("notifications-changed", onChanged); };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+      window.removeEventListener("notifications-changed", onChanged);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
   if (!count) return null;
   return dot

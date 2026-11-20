@@ -9,9 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
+import { ExportMenu } from "@/components/ui/export-menu";
+import { orderExportTable } from "@/lib/report-export";
 import { addressText, formatDateTime, formatVnd, relationValue, statusClass, statusLabel, type OrderListItem } from "@/lib/order-ui";
 
 const STATUS_OPTIONS = Object.values(OrderStatusCode);
+/** Giới hạn số dòng khi xuất để trình duyệt không bị quá tải. */
+const EXPORT_ROW_LIMIT = 5000;
 
 /** Danh sách toàn bộ đơn trong phạm vi quản trị (Admin: toàn hệ thống; điều phối viên: kho/tỉnh phụ trách). */
 export function StaffOrdersPage({ basePath, heading, subtitle }: { basePath: string; heading: string; subtitle: string }): React.JSX.Element {
@@ -65,8 +69,26 @@ export function StaffOrdersPage({ basePath, heading, subtitle }: { basePath: str
   }, [load]);
 
   const pages = Math.max(1, Math.ceil(total / pageSize));
+
+  /** Tải toàn bộ đơn khớp bộ lọc hiện tại (qua API danh sách, giữ nguyên phạm vi quyền), tối đa EXPORT_ROW_LIMIT dòng. */
+  async function loadExportTables() {
+    const items: OrderListItem[] = [];
+    for (let exportPage = 1; items.length < EXPORT_ROW_LIMIT; exportPage += 1) {
+      const query = new URLSearchParams({ page: String(exportPage), pageSize: "100" });
+      if (status) query.set("status", status);
+      if (search.trim()) query.set("q", search.trim());
+      if (fromDate) query.set("from", fromDate);
+      if (toDate) query.set("to", toDate);
+      const result = await apiFetch<Paginated<OrderListItem>>(`/api/orders?${query.toString()}`);
+      items.push(...result.items);
+      if (items.length >= result.total || result.items.length === 0) break;
+    }
+    if (items.length === 0) throw new Error("Không có đơn nào để xuất.");
+    return [orderExportTable(items.slice(0, EXPORT_ROW_LIMIT))];
+  }
+
   return <div className="mx-auto max-w-[1440px] px-5 py-6 md:px-8 md:py-8">
-    <PageHeader heading={heading} subtitle={subtitle} action={<Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? "animate-spin" : undefined} /> Làm mới</Button>} />
+    <PageHeader heading={heading} subtitle={subtitle} action={<div className="flex flex-wrap items-center gap-2"><ExportMenu fileName="danh-sach-don" heading={heading} subtitle={`Xuất lúc ${new Date().toLocaleString("vi-VN")}${status ? ` · Trạng thái: ${statusLabel({ code: status, name: status })}` : ""}${search.trim() ? ` · Từ khóa: ${search.trim()}` : ""}${fromDate ? ` · Từ ${fromDate}` : ""}${toDate ? ` · Đến ${toDate}` : ""}`} disabled={loading || total === 0} getTables={loadExportTables} /><Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? "animate-spin" : undefined} /> Làm mới</Button></div>} />
     <Card className="mt-5">
       <div className="grid gap-3 md:grid-cols-5">
         <TextField label="Tìm mã, tên hoặc số điện thoại" value={search} maxLength={100} placeholder="Mã vận đơn hoặc liên hệ" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />

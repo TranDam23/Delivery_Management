@@ -16,3 +16,4 @@ export * from "./validation/geo";
 export * from "./validation/address";
 export * from "./validation/profile";
 export * from "./order-edit-rules";
+export * from "./ticket-rules";

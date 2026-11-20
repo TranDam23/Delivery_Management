@@ -62,6 +62,17 @@ export function NotificationCenter({ role, compact = false }: { role: RoleCode; 
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  // Làm mới danh sách âm thầm khi tab đang hiển thị để thông báo mới xuất hiện không cần tải lại trang.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      apiFetch<NoticePage>(`/api/notifications?filter=${filter}&page=${page}`)
+        .then((response) => setResult(response))
+        .catch(() => { /* Lỗi nền không làm gián đoạn màn hình đang xem. */ });
+    }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [filter, page]);
+
   async function markRead(id: string): Promise<void> {
     const notice = result?.items.find((item) => item.id === id);
     if (!notice || notice.is_read) return;
