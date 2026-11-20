@@ -82,10 +82,11 @@ describe("xuất file", () => {
     } as unknown as OrderListItem;
     const table = orderExportTable([order]);
     expect(table.rows).toHaveLength(1);
-    expect(table.rows[0]).toHaveLength(table.columns.length);
-    expect(table.rows[0][0]).toBe("DH20261120ABC123");
-    expect(table.rows[0][5]).toBe("0911111111");
-    expect(table.rows[0][table.columns.length - 1]).toBe(25000);
+    const row = table.rows[0] ?? [];
+    expect(row).toHaveLength(table.columns.length);
+    expect(row[0]).toBe("DH20261120ABC123");
+    expect(row[5]).toBe("0911111111");
+    expect(row[table.columns.length - 1]).toBe(25000);
   });
 
   it("dựng ba bảng thống kê và đặt tên theo kỳ", () => {
@@ -97,7 +98,7 @@ describe("xuất file", () => {
       series: [{ key: "2026-11", created: 10, delivered: 6, failed: 1, returned: 1, late: 1 }],
     });
     expect(tables.map((table) => table.name)).toEqual(["Tổng quan", "Theo trạng thái", "Theo tháng"]);
-    expect(tables[2].rows[0][0]).toBe("11/2026");
-    expect(tables[1].rows).toHaveLength(2);
+    expect(tables[2]?.rows[0]?.[0]).toBe("11/2026");
+    expect(tables[1]?.rows).toHaveLength(2);
   });
 });
