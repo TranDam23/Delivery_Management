@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Box, CheckCircle2, Download, MapPin, QrCode, ShieldCheck, Truck } from "lucide-react";
+import { ArrowLeft, Box, CheckCircle2, Download, MapPin, Printer, QrCode, ShieldCheck, Truck } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
@@ -123,7 +123,7 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
 
       <section className="flex flex-col gap-4 rounded-dt border border-dt-yellow/30 bg-dt-yellow/5 p-5 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-dt-yellow text-dt-bg"><PackageIcon /></span><div><p className="text-[11px] uppercase tracking-wide text-dt-muted">Trạng thái hiện tại</p><p className="mt-1 text-lg font-semibold">{statusLabel(order.order_statuses)}</p><p className="mt-1 text-[11px] text-dt-muted">Dịch vụ: {order.service_type}</p></div></div>
-        <div className="flex flex-wrap items-center justify-end gap-2"><Link href={`/orders/track/${encodeURIComponent(order.tracking_code)}`} className={buttonClassName("secondary")}><Truck size={14} /> Xem hành trình và phản hồi</Link><Button onClick={() => void loadQr()} disabled={loadingQr}><QrCode size={14} />{loadingQr ? "Đang tạo QR..." : "Hiện QR"}</Button>{result.canModify ? <OrderModifyActions order={order} statusCode={relationValue(order.order_statuses)?.code ?? null} receiverPhone={deliveryAddress?.phone ?? receiver?.phone ?? ""} onChanged={() => void loadOrder()} /> : null}</div>
+        <div className="flex flex-wrap items-center justify-end gap-2"><Link href={`/orders/track/${encodeURIComponent(order.tracking_code)}`} className={buttonClassName("secondary")}><Truck size={14} /> Xem hành trình và phản hồi</Link><Link href={`/orders/${encodeURIComponent(order.id)}/invoice`} className={buttonClassName("secondary")}><Printer size={14} /> Hóa đơn</Link><Button onClick={() => void loadQr()} disabled={loadingQr}><QrCode size={14} />{loadingQr ? "Đang tạo QR..." : "Hiện QR"}</Button>{result.canModify ? <OrderModifyActions order={order} statusCode={relationValue(order.order_statuses)?.code ?? null} receiverPhone={deliveryAddress?.phone ?? receiver?.phone ?? ""} onChanged={() => void loadOrder()} /> : null}</div>
       </section>
 
       <OrderProgressCard progress={result.progress} />
