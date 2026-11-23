@@ -24,6 +24,7 @@ export function hintForReason(reason: string | null): string | null {
   const rules: Array<[RegExp, string]> = [
     [/trước đó của order chưa confirmed/i, "Đơn còn một mốc đứng trước chưa lên chain. Có thể là mốc nhập/xuất kho cũ không có bản ghi Outbox hoặc event trước đang chờ. Dùng mục Đối chiếu quy trình đơn hàng để xem mốc nào đang thiếu."],
     [/cũ hơn event đã confirmed/i, "Một mốc muộn hơn của đơn đã lên chain trước. Blockchain bất biến nên không chèn mốc cũ hơn vào giữa được; cân nhắc đánh dấu không neo mốc này."],
+    [/event_data_hash/i, "Event cũ chưa có hash (tạo khi ghi Blockchain đang tắt). Dùng khối Hoàn thiện hash cho event cũ để tính hash từ payload đã lưu."],
     [/chain_event_type/i, "Một sự kiện giao nhận của đơn thiếu loại sự kiện Blockchain. Cần bổ sung dữ liệu cho sự kiện đó."],
     [/ORDER_CREATED/i, "Đơn bắt buộc có mốc tạo đơn nhưng chưa có bản ghi Outbox tương ứng."],
     [/event_time bị trùng/i, "Hai mốc có cùng thời điểm chính xác nên không xác định được thứ tự."],

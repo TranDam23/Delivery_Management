@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2, ExternalLink, Search, ShieldAlert, ShieldChec
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WarehouseOutboxBackfill } from "@/components/admin/blockchain-warehouse-backfill";
 import { BlockchainLateAnchor } from "@/components/admin/blockchain-late-anchor";
+import { BlockchainMissingHash } from "@/components/admin/blockchain-missing-hash";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
@@ -257,6 +258,7 @@ function OrderReplay({ code, onCodeChange }: { code: string; onCodeChange: (valu
 export function BlockchainIntegrityPanel(): React.JSX.Element {
   const [replayCode, setReplayCode] = useState("");
   return <div className="space-y-4">
+    <BlockchainMissingHash />
     <WarehouseOutboxBackfill />
     <BlockchainLateAnchor />
     <IntegrityReport onReplay={(code) => { setReplayCode(code); window.requestAnimationFrame(() => document.getElementById("blockchain-replay")?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
