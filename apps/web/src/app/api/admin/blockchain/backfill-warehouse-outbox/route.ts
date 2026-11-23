@@ -10,6 +10,8 @@ export const maxDuration = 60;
 
 const bodySchema = z.object({
   dryRun: z.boolean(),
+  /** Cho phép ghi muộn các sự kiện của đơn đã có mốc muộn hơn lên chain. */
+  allowLate: z.boolean().optional(),
   trackingCodes: z.array(z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{8,40}$/)).max(50).optional(),
 }).strict();
 
@@ -33,13 +35,13 @@ export async function POST(request: NextRequest) {
       response.headers.set("Cache-Control", "no-store");
       return response;
     }
-    const result = await applyWarehouseOutboxBackfill(codes);
+    const result = await applyWarehouseOutboxBackfill(codes, parsed.data.allowLate === true);
     await writeAuditLog({
       userId: auth.userId,
       action: "BLOCKCHAIN_BACKFILL_WAREHOUSE_OUTBOX",
       entityType: "blockchain_event",
       entityId: auth.userId,
-      newData: { trackingCodes: codes, created: result.created, skipped: result.skipped, failed: result.failed, disabled: result.disabled },
+      newData: { trackingCodes: codes, allowLate: parsed.data.allowLate === true, created: result.created, skipped: result.skipped, failed: result.failed, disabled: result.disabled },
       request,
     });
     return ok(result);

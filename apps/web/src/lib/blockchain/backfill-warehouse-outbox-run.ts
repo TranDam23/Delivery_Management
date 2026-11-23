@@ -11,7 +11,10 @@ export const BACKFILL_APPLY_LIMIT = 100;
 export interface BackfillPlan {
   ordersScanned: number;
   candidates: Array<Omit<BackfillCandidate, "payload">>;
+  /** Bổ sung được ngay theo đúng thứ tự. */
   addable: number;
+  /** Chỉ bổ sung được nếu admin cho phép ghi muộn (đơn đã có mốc muộn hơn lên chain). */
+  lateAddable: number;
   blocked: number;
 }
 
@@ -56,8 +59,10 @@ function summarize(ordersScanned: number, candidates: BackfillCandidate[]): Back
       eventTime: candidate.eventTime,
       performedBy: candidate.performedBy,
       blockedReason: candidate.blockedReason,
+      needsLateAnchor: candidate.needsLateAnchor,
     })),
-    addable: candidates.filter((candidate) => candidate.blockedReason === null).length,
+    addable: candidates.filter((candidate) => candidate.blockedReason === null && !candidate.needsLateAnchor).length,
+    lateAddable: candidates.filter((candidate) => candidate.blockedReason === null && candidate.needsLateAnchor).length,
     blocked: candidates.filter((candidate) => candidate.blockedReason !== null).length,
   };
 }
@@ -73,7 +78,7 @@ export async function previewWarehouseOutboxBackfill(trackingCodes: string[] | n
  * Chỉ thêm bản ghi mới, không sửa hay xóa dữ liệu cũ. Worker sẽ gửi các event này như bình thường.
  * Danh sách ứng viên luôn được tính lại ở server, không nhận từ trình duyệt.
  */
-export async function applyWarehouseOutboxBackfill(trackingCodes: string[] | null): Promise<BackfillApplyResult> {
+export async function applyWarehouseOutboxBackfill(trackingCodes: string[] | null, allowLate = false): Promise<BackfillApplyResult> {
   const { ordersScanned, candidates } = await plan(trackingCodes);
   const base = summarize(ordersScanned, candidates);
   const db = getSupabaseServiceClient();
@@ -88,6 +93,11 @@ export async function applyWarehouseOutboxBackfill(trackingCodes: string[] | nul
     if (candidate.blockedReason !== null) {
       skipped += 1;
       items.push({ warehouseEventId: candidate.warehouseEventId, trackingCode: candidate.trackingCode, outcome: "skipped", reason: candidate.blockedReason });
+      continue;
+    }
+    if (candidate.needsLateAnchor && !allowLate) {
+      skipped += 1;
+      items.push({ warehouseEventId: candidate.warehouseEventId, trackingCode: candidate.trackingCode, outcome: "skipped", reason: "Đơn đã có mốc muộn hơn lên blockchain; cần cho phép ghi muộn." });
       continue;
     }
     if (attempts >= BACKFILL_APPLY_LIMIT) break;
@@ -119,6 +129,14 @@ export async function applyWarehouseOutboxBackfill(trackingCodes: string[] | nul
       payload: candidate.payload,
     });
     if (result.status === "queued") {
+      if (candidate.needsLateAnchor) {
+        const { error: lateError } = await db.from("blockchain_events").update({ late_anchor: true }).eq("id", result.eventId).eq("tx_status", "pending");
+        if (lateError) {
+          failed += 1;
+          items.push({ warehouseEventId: candidate.warehouseEventId, trackingCode: candidate.trackingCode, outcome: "failed", reason: "Đã thêm Outbox nhưng không đánh dấu được ghi muộn; event sẽ không gửi được cho tới khi đánh dấu." });
+          continue;
+        }
+      }
       created += 1;
       items.push({ warehouseEventId: candidate.warehouseEventId, trackingCode: candidate.trackingCode, outcome: "created", reason: null });
     } else if (result.status === "disabled") {

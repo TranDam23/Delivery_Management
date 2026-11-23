@@ -17,8 +17,10 @@ export interface BackfillCandidate {
   warehouseName: string | null;
   eventTime: string;
   performedBy: string | null;
-  /** Lý do KHÔNG nên bổ sung; null nếu có thể bổ sung. */
+  /** Lý do KHÔNG thể bổ sung; null nếu có thể bổ sung. */
   blockedReason: string | null;
+  /** Đơn đã có mốc muộn hơn lên chain: chỉ gửi được nếu admin cho phép ghi muộn. */
+  needsLateAnchor: boolean;
   payload: Record<string, unknown>;
 }
 
@@ -86,11 +88,10 @@ export function buildBackfillCandidates(bundle: OrderBundle): BackfillCandidate[
     .map(({ row, chainType }): BackfillCandidate => {
       const time = parseInstant(row.event_time);
       let blockedReason: string | null = null;
+      let needsLateAnchor = false;
       if (!row.performed_by) blockedReason = "Không xác định được người thực hiện của sự kiện kho này.";
       else if (!Number.isFinite(time)) blockedReason = "Thời điểm của sự kiện kho không hợp lệ.";
-      else if (confirmedTimes.some((confirmed) => confirmed > time)) {
-        blockedReason = "Đơn đã có mốc muộn hơn lên blockchain trước. Blockchain bất biến nên không chèn mốc cũ hơn vào giữa được.";
-      }
+      else if (confirmedTimes.some((confirmed) => confirmed > time)) needsLateAnchor = true;
       return {
         warehouseEventId: row.id,
         orderId: bundle.order.id,
@@ -101,6 +102,7 @@ export function buildBackfillCandidates(bundle: OrderBundle): BackfillCandidate[
         eventTime: row.event_time,
         performedBy: row.performed_by ?? null,
         blockedReason,
+        needsLateAnchor,
         payload: buildWarehousePayload(row),
       };
     });

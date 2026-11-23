@@ -248,3 +248,13 @@ Bấm **Quét toàn bộ**. Có thể bỏ chọn "Đối chiếu hash trên blo
 **Đối chiếu quy trình đơn hàng**: nhập mã vận đơn để đọc lại hành trình từ smart contract và đặt cạnh hành trình trong database. Mỗi mốc có nhãn *Khớp*, *Lệch*, *Chưa lên chain*, *Chỉ có ở database* hoặc *Chỉ có trên chain*, kèm bảng khác biệt (giá trị lúc ghi lên chain và giá trị hiện tại) và liên kết tới giao dịch trên PolygonScan. Hệ thống cũng kiểm tra thứ tự các mốc trên chain có giống thứ tự theo thời gian trong database không.
 
 Giới hạn: chỉ phát hiện thay đổi ở dữ liệu nằm trong hash. Địa chỉ chỉ được hash bằng mã, nên sửa chữ trong địa chỉ hoặc số điện thoại chưa phát hiện được; sự kiện chưa lên chain chưa có hash bất biến để đối chiếu.
+
+## 13. Event cũ bị chặn: bổ sung Outbox và ghi muộn
+
+Hai công cụ ở trang admin **Blockchain**, đều chỉ chạy khi admin bấm và xác nhận, có audit log.
+
+**Bổ sung Outbox cho sự kiện kho cũ.** Các lần nhập/xuất kho xảy ra khi `BLOCKCHAIN_WRITE_ENABLED` còn tắt không có bản ghi Outbox, nên chặn mọi event sau của đơn (lý do "event trước đó chưa confirmed"). Bấm **Xem trước** để liệt kê, rồi **Bổ sung**. Chỉ thêm bản ghi mới ở trạng thái chờ gửi, theo đúng thứ tự thời gian.
+
+**Cho phép ghi muộn.** Nếu đơn đã có một mốc muộn hơn lên chain trước, worker từ chối mốc cũ hơn với lý do "cũ hơn event đã confirmed". Blockchain không chèn mốc vào giữa được, nhưng smart contract không ràng buộc thứ tự nên vẫn ghi thêm được. Khi cho phép ghi muộn (cột `blockchain_events.late_anchor = true`), worker bỏ qua **riêng quy tắc thứ tự**: mốc cũ được ghi sau các mốc mới hơn. Mọi kiểm tra khác (hash, dữ liệu nguồn, liên kết) vẫn áp dụng. Thời gian thật của sự kiện nằm trong payload đã băm (`eventTime`) và mục Đối chiếu quy trình gắn nhãn "Ghi bổ sung muộn" cho các mốc này.
+
+Đánh đổi: với những đơn đó, thứ tự các mốc trên chain khác thứ tự nghiệp vụ. Đổi lại lịch sử của đơn cũ đầy đủ trên chain thay vì thiếu mốc.
