@@ -23,6 +23,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Truck,
   Users,
   Warehouse as WarehouseIcon,
@@ -79,6 +80,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Tài khoản nhận tiền", icon: Landmark, href: "/dashboard/admin/payment-accounts" },
   { label: "Thống kê", icon: BarChart3, href: "/dashboard/admin/stats" },
   { label: "Cảnh báo", icon: AlertTriangle, href: "/dashboard/admin/alerts" },
+  { label: "Gợi ý AI", icon: Sparkles, href: "/dashboard/admin/ai-insights" },
   { label: "Nhật ký thao tác", icon: FileCheck2, href: "/dashboard/admin/audit-logs" },
   { label: "Thông báo", icon: Bell, href: "/dashboard/admin/notifications" },
   { label: "Hồ sơ cá nhân", icon: Settings, href: "/dashboard/admin/account" },
@@ -101,6 +103,7 @@ export const DISPATCHER_NAV: NavItem[] = [
   { label: "Hoàn hàng", icon: Route },
   { label: "Thống kê", icon: BarChart3, href: "/dashboard/dispatcher/stats" },
   { label: "Cảnh báo", icon: AlertTriangle, href: "/dashboard/dispatcher/alerts" },
+  { label: "Gợi ý AI", icon: Sparkles, href: "/dashboard/dispatcher/ai-insights" },
   { label: "Thông báo", icon: Bell, href: "/dashboard/dispatcher/notifications" },
   { label: "Tài khoản", icon: Settings, href: "/dashboard/dispatcher/account" },
 ];
