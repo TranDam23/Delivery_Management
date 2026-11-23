@@ -76,7 +76,7 @@ export async function loadOrderBundles(db: ServiceClient, orders: OrderRowForBun
         .select("id, order_id, delivery_id, event_time, location_lat, location_lng, note, image_url, performed_by, idempotency_result, order_statuses!delivery_events_status_id_fkey(code, name)")
         .in("order_id", chunk),
       db.from("warehouse_events")
-        .select("id, order_id, warehouse_id, shipment_leg_id, event_type, event_time, note, package_condition, actual_weight_kg, shipment_legs(leg_type, is_return), warehouses!warehouse_events_warehouse_id_fkey(name)")
+        .select("id, order_id, warehouse_id, shipment_leg_id, event_type, event_time, note, package_condition, actual_weight_kg, performed_by, attempt_no, shipment_legs(leg_type, is_return, sequence_no), warehouses!warehouse_events_warehouse_id_fkey(name)")
         .in("order_id", chunk),
       db.from("deliveries").select("id, order_id, received_at").in("order_id", chunk).not("received_at", "is", null),
       db.from("order_items").select("order_id, item_name, item_type, quantity, weight, length, width, height, declared_value, note").in("order_id", chunk),
@@ -105,7 +105,7 @@ export async function loadOrderBundles(db: ServiceClient, orders: OrderRowForBun
       });
     }
     for (const row of warehouses.data ?? []) {
-      const leg = relationValue(row.shipment_legs as { leg_type: string; is_return: boolean } | { leg_type: string; is_return: boolean }[] | null);
+      const leg = relationValue(row.shipment_legs as { leg_type: string; is_return: boolean; sequence_no: number } | { leg_type: string; is_return: boolean; sequence_no: number }[] | null);
       const warehouse = relationValue(row.warehouses as { name: string } | { name: string }[] | null);
       warehouseRows.push({
         id: row.id,
@@ -120,6 +120,9 @@ export async function loadOrderBundles(db: ServiceClient, orders: OrderRowForBun
         leg_type: leg?.leg_type ?? null,
         is_return: Boolean(leg?.is_return),
         warehouse_name: warehouse?.name ?? null,
+        performed_by: row.performed_by,
+        attempt_no: row.attempt_no,
+        sequence_no: leg?.sequence_no ?? null,
       });
     }
     for (const row of receivers.data ?? []) receiverRows.push({ id: row.id, order_id: row.order_id, received_at: row.received_at });

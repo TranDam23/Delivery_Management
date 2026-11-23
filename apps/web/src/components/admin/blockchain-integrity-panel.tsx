@@ -2,6 +2,7 @@
 
 import { ArrowRight, CheckCircle2, ExternalLink, Search, ShieldAlert, ShieldCheck, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { WarehouseOutboxBackfill } from "@/components/admin/blockchain-warehouse-backfill";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
@@ -252,6 +253,7 @@ function OrderReplay({ code, onCodeChange }: { code: string; onCodeChange: (valu
 export function BlockchainIntegrityPanel(): React.JSX.Element {
   const [replayCode, setReplayCode] = useState("");
   return <div className="space-y-4">
+    <WarehouseOutboxBackfill />
     <IntegrityReport onReplay={(code) => { setReplayCode(code); window.requestAnimationFrame(() => document.getElementById("blockchain-replay")?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
     <div id="blockchain-replay"><OrderReplay code={replayCode} onCodeChange={setReplayCode} /></div>
   </div>;

@@ -64,6 +64,10 @@ export interface WarehouseEventRow extends LiveWarehouseEvent {
   leg_type: string | null;
   is_return: boolean;
   warehouse_name: string | null;
+  /** Dùng khi bổ sung Outbox cho sự kiện kho cũ. */
+  performed_by?: string | null;
+  attempt_no?: number | null;
+  sequence_no?: number | null;
 }
 
 export interface ReceiverDeliveryRow extends LiveReceiverDelivery {
