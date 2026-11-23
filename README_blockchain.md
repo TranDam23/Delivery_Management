@@ -176,3 +176,14 @@ Chức năng Blockchain tự động được xem là hoàn thành khi:
 Toàn bộ quá trình phải hoạt động mà không cần lập trình viên gọi `curl` hoặc Admin bấm Dispatch thủ công.
 
 **Ghi chú:** Không cần viết lại Smart Contract hay thay đổi kiến trúc hiện tại nếu các bước cấu hình và kiểm thử trên đều đạt. Nếu có lỗi, ưu tiên kiểm tra log GitHub Actions và Vercel trước khi sửa code.
+
+## 10. Event vẫn ở trạng thái "Chờ gửi"
+
+Worker chỉ gửi một event mỗi lượt xử lý, và một event chỉ được gửi khi **mọi event trước đó của cùng đơn đã confirmed**. Vì vậy hàng đợi đi theo từng bước: gửi event, chờ receipt, đối soát thành confirmed, rồi mới tới event kế tiếp. Từ bản cập nhật này mỗi lượt cron lặp các bước đó trong tối đa khoảng 45 giây (gửi, chờ 3 giây, đối soát, gửi tiếp), nên một lượt có thể đẩy hết nhiều event thay vì một event mỗi 5 phút. Các bước kiểm tra an toàn không thay đổi.
+
+Nếu hàng đợi vẫn không giảm, kiểm tra theo thứ tự:
+
+1. **Vercel**: `BLOCKCHAIN_WRITE_ENABLED=true` và `BLOCKCHAIN_MANUAL_DISPATCH_ONLY=false`. Để `true` ở biến thứ hai thì cả worker lẫn đẩy tức thì đều dừng (worker trả HTTP 409).
+2. **GitHub Actions**: workflow "Blockchain Worker" có đang chạy theo lịch không (tab Actions), và hai secret `APP_URL`, `BLOCKCHAIN_WORKER_SECRET` đã có. Xem log lượt chạy gần nhất để biết trạng thái worker trả về.
+3. **Có event SUBMITTING bị kẹt**: trên trang Blockchain của admin, nếu thẻ SUBMITTING lớn hơn 0 thì worker chỉ đối soát chứ không gửi thêm (trạng thái `reconciliation_required`). Dùng nút đối soát trong mục bảo trì. Event submitting không có transaction hash cần admin kiểm tra thủ công, hệ thống không tự gửi lại để tránh ghi trùng.
+4. **Ví không đủ POL** trên Polygon Amoy: dùng khối kiểm tra ví trong trang Blockchain.

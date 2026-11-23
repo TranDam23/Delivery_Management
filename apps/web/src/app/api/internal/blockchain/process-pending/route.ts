@@ -15,6 +15,7 @@ import {
   reconcileSubmittingBlockchainEvents,
   type BlockchainReconciliationResult,
 } from "@/lib/blockchain/reconcile-submitting";
+import { decideDrainStep, isWaitingForReceipt } from "@/lib/blockchain/worker-drain";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
 const MAX_CANDIDATES_PER_RUN = 100;
@@ -131,11 +132,82 @@ function cursorConflictResponse(checked: number) {
   });
 }
 
+/** Vercel cho phép function chạy tối đa khoảng này; worker tự dừng sớm hơn để còn thời gian trả kết quả. */
+export const maxDuration = 60;
+
+const WORKER_TIME_BUDGET_MS = 45_000;
+const MAX_PASSES_PER_RUN = 12;
+const RECEIPT_WAIT_MS = 3_000;
+
+function sleep(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function readPassData(response: Response): Promise<Record<string, unknown> | null> {
+  try {
+    const payload: unknown = await response.clone().json();
+    if (isRecord(payload) && isRecord(payload.data)) return payload.data;
+  } catch {
+    // Lỗi đọc body được xử lý như phản hồi không có dữ liệu.
+  }
+  return null;
+}
+
+/**
+ * Mỗi lượt chỉ gửi một event và một event chỉ được gửi khi event trước đó của cùng đơn đã confirmed,
+ * nên một lượt cron đơn lẻ chỉ tiến được một bước. Hàm này lặp nhiều lượt trong giới hạn thời gian:
+ * gửi event, chờ receipt vài giây, đối soát rồi gửi event kế tiếp. Các kiểm tra an toàn trong từng
+ * lượt (đối soát trước khi gửi, timeline, integrity) không bị đổi.
+ */
+async function drainPendingQueue(): Promise<Response> {
+  const startedAt = Date.now();
+  let submittedTotal = 0;
+  let passes = 0;
+  let idlePasses = 0;
+  let receiptWaits = 0;
+  let lastResponse: Response | null = null;
+  let lastData: Record<string, unknown> | null = null;
+
+  while (passes < MAX_PASSES_PER_RUN && Date.now() - startedAt < WORKER_TIME_BUDGET_MS) {
+    passes += 1;
+    const response = await runWorkerPass();
+    const data = await readPassData(response);
+    lastResponse = response;
+    lastData = data;
+
+    const step = decideDrainStep({
+      responseOk: response.ok,
+      data,
+      idlePasses,
+      receiptWaits,
+      submittedTotal,
+    });
+    submittedTotal += step.submitted;
+    idlePasses = step.idlePasses;
+    receiptWaits = step.receiptWaits;
+    if (step.action === "stop") break;
+    if (step.action === "wait") await sleep(RECEIPT_WAIT_MS);
+  }
+
+  if (!lastResponse || !lastData || !lastResponse.ok) {
+    return lastResponse ?? fail("Blockchain Worker không chạy được lượt xử lý nào.", 500);
+  }
+  if (submittedTotal === 0) return lastResponse;
+
+  const reconciliationProblem = lastData.status === "reconciliation_required" && !isWaitingForReceipt(lastData);
+  return ok({
+    ...lastData,
+    status: reconciliationProblem ? lastData.status : "processed",
+    submitted: submittedTotal,
+    passes,
+  });
+}
+
 /**
  * POST /api/internal/blockchain/process-pending
  *
- * Processes at most one pending Outbox event. This endpoint is intentionally
- * not scheduled or exposed through ADMIN authentication.
+ * Gửi tuần tự các event Outbox đủ điều kiện trong giới hạn thời gian của một lượt chạy.
+ * Endpoint này không đi qua xác thực ADMIN mà dùng secret riêng cho worker.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   const configuredSecret = process.env.BLOCKCHAIN_WORKER_SECRET;
@@ -146,6 +218,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     return fail("Unauthorized", 401);
   }
 
+  return drainPendingQueue();
+}
+
+/** Một lượt xử lý: đối soát receipt, rồi gửi tối đa một event đủ điều kiện. */
+async function runWorkerPass(): Promise<Response> {
   let reconciliation: BlockchainReconciliationResult;
   try {
     reconciliation = await reconcileSubmittingBlockchainEvents();
