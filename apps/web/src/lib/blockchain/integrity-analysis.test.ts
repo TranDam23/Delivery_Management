@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hashEventPayload } from "./event-payload";
-import { buildReplay, analyzeOrder, chainEventIdFromUuid, type ChainEvent, type OrderBundle, type OutboxEvent } from "./integrity-analysis";
+import { buildReplay, analyzeOrder, chainEventIdFromUuid, checkStatusConsistency, type ChainEvent, type OrderBundle, type OutboxEvent } from "./integrity-analysis";
 import { compareDeliveryEvent, compareOrderCreated, compareWarehouseEvent, itemsEqual, parseInstant, type LiveOrder } from "./integrity-compare";
 import { onChainEventIdFromDatabaseUuid } from "./record-event";
 
@@ -160,7 +160,7 @@ describe("analyzeOrder", () => {
   it("event confirmed mà chain không có, hoặc chain có event database không còn, đều bị báo", () => {
     const b = bundle();
     const chain = chainFor(b).filter((event) => event.eventType !== "DELIVERED");
-    chain.push({ eventId: chainEventIdFromUuid("99999999-9999-4999-8999-999999999999"), eventType: "RETURNED", performedBy: "0x0", eventDataHash: `0x${"c".repeat(64)}`, timestamp: 1_700_001_000 });
+    chain.push({ eventId: chainEventIdFromUuid("99999999-9999-4999-8999-999999999999"), eventType: "IN_TRANSIT", performedBy: "0x0", eventDataHash: `0x${"c".repeat(64)}`, timestamp: 1_700_001_000 });
     const codes = analyzeOrder(b, chain).map((finding) => finding.code).sort();
     expect(codes).toEqual(["CHAIN_EVENT_MISSING", "CHAIN_EXTRA_EVENT"]);
   });
@@ -220,5 +220,45 @@ describe("buildReplay", () => {
     expect(replay.sequenceMatches).toBeNull();
     expect(replay.chainLastEventType).toBeNull();
     expect(replay.rows.every((row) => row.chain === null)).toBe(true);
+  });
+});
+
+describe("kiểm tra trạng thái đơn với blockchain", () => {
+  it("trạng thái ASSIGNED sau khi nhập kho là hợp lệ nên không bị báo", () => {
+    expect(checkStatusConsistency("ASSIGNED", new Set(["PICKED_UP", "IN_WAREHOUSE"])).level).toBe("ok");
+  });
+
+  it("chain đã có mốc giao thành công mà database ghi trạng thái khác thì bị báo", () => {
+    const check = checkStatusConsistency("DELIVERING", new Set(["PICKED_UP", "DELIVERED"]));
+    expect(check.level).toBe("suspicious");
+    expect(check.message).toContain("DELIVERED");
+  });
+
+  it("chain đã có mốc hoàn hàng hoặc hủy mà database ghi trạng thái khác thì bị báo", () => {
+    expect(checkStatusConsistency("DELIVERED", new Set(["RETURNED"])).level).toBe("suspicious");
+    expect(checkStatusConsistency("ASSIGNED", new Set(["CANCELLED"])).level).toBe("suspicious");
+  });
+
+  it("đã lấy hàng trên chain mà database quay về trước lúc lấy hàng thì bị báo", () => {
+    expect(checkStatusConsistency("CREATED", new Set(["PICKED_UP"])).level).toBe("suspicious");
+    expect(checkStatusConsistency("PENDING_ASSIGNMENT", new Set(["IN_WAREHOUSE"])).level).toBe("suspicious");
+  });
+
+  it("chưa có mốc nào được neo thì không kết luận", () => {
+    expect(checkStatusConsistency("DELIVERED", new Set()).level).toBe("unknown");
+  });
+
+  it("sửa trạng thái trực tiếp trong database tạo phát hiện STATUS_MISMATCH và hiện trong đối chiếu quy trình", () => {
+    const b = bundle();
+    b.order.status_code = "DELIVERING";
+    const findings = analyzeOrder(b, chainFor(b));
+    expect(findings.map((finding) => finding.code)).toContain("STATUS_MISMATCH");
+    expect(findings.find((finding) => finding.code === "STATUS_MISMATCH")?.severity).toBe("critical");
+    expect(buildReplay(b, chainFor(b)).statusCheck.level).toBe("suspicious");
+  });
+
+  it("đơn nguyên vẹn thì trạng thái khớp", () => {
+    const b = bundle();
+    expect(buildReplay(b, chainFor(b)).statusCheck.level).toBe("ok");
   });
 });
