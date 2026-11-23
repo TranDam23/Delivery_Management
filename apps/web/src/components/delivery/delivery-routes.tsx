@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOpsRealtime } from "@/lib/use-ops-realtime";
 import { BlockchainEventType, OrderStatusCode, ShipmentLegStatusCode, ShipmentLegType } from "@delivery/shared";
 import { apiFetch } from "@/lib/api-client";
 import { formatDateTime, formatVnd, relationValue, type TrackingResult } from "@/lib/order-ui";
@@ -136,17 +137,24 @@ export function DeliveryRoutesPage(): React.JSX.Element {
     }
   }, []);
 
-  const loadLegs = useCallback(async (): Promise<void> => {
-    setLoading(true);
-    setError(null);
+  /** `silent` dùng cho làm mới tự động: không hiện vòng tải và không xóa dữ liệu đang xem khi lỗi. */
+  const loadLegs = useCallback(async (options?: { silent?: boolean }): Promise<void> => {
+    const silent = options?.silent === true;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       setLegs(sortLegs(await apiFetch<AssignedLeg[]>("/api/shipment-routes/my-legs")));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không tải được chặng được phân công");
+      if (!silent) setError(caught instanceof Error ? caught.message : "Không tải được chặng được phân công");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
+
+  // Chặng mới được phân công hoặc đổi trạng thái thì danh sách tự cập nhật.
+  useOpsRealtime(() => { void loadLegs({ silent: true }); });
 
   useEffect(() => {
     void loadLegs();

@@ -26,6 +26,7 @@ import { Card, CardLabel } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { AddressLocationFields } from "@/components/locations/address-location-fields";
 import { apiFetch } from "@/lib/api-client";
+import { useOpsRealtime } from "@/lib/use-ops-realtime";
 import { formatDateTime, STATUS_LABEL, statusClass as orderStatusClass } from "@/lib/order-ui";
 import { legStatusLabel, legTypeLabel } from "@/lib/shipment-routing";
 import { fullShipperWarning, shipperIsFull, shipperOptionLabel, shipperTypeAllows, type ShipperLoad } from "@/lib/shipper-ui";
@@ -300,9 +301,13 @@ export function WarehouseManagementPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const loadData = useCallback(async (): Promise<void> => {
-    setLoading(true);
-    setError(null);
+  /** `silent` dùng cho làm mới tự động: không hiện vòng tải và không xóa dữ liệu đang xem khi lỗi. */
+  const loadData = useCallback(async (options?: { silent?: boolean }): Promise<void> => {
+    const silent = options?.silent === true;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [warehouseRows, routeRows, staffRows] = await Promise.all([
         apiFetch<Warehouse[]>("/api/warehouses"),
@@ -314,11 +319,14 @@ export function WarehouseManagementPage(): React.JSX.Element {
       setPlannedRoutes(routeRows.filter((item) => item.legs.length > 0));
       setStaff(staffRows);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không tải được dữ liệu kho và tuyến");
+      if (!silent) setError(caught instanceof Error ? caught.message : "Không tải được dữ liệu kho và tuyến");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
+
+  // Đơn mới cần lập tuyến, chặng được phân công hoặc nhập/xuất kho thì hàng chờ tự cập nhật.
+  useOpsRealtime(() => { void loadData({ silent: true }); });
 
   useEffect(() => {
     void loadData();

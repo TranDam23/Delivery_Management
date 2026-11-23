@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useOpsRealtime } from "@/lib/use-ops-realtime";
 import { PackageCondition, ShipmentLegType, WarehouseEventType, WarehouseLevelCode, type Warehouse } from "@delivery/shared";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -154,20 +155,26 @@ export function WarehouseOverviewPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(0);
 
-  const load = useCallback(async (): Promise<void> => {
-    setLoading(true);
-    setError(null);
+  /** `silent` dùng cho làm mới tự động: không hiện vòng tải và không xóa dữ liệu đang xem khi lỗi. */
+  const load = useCallback(async (options?: { silent?: boolean }): Promise<void> => {
+    const silent = options?.silent === true;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const result = await apiFetch<WarehouseOperationsResponse>("/api/warehouse-operations");
       setWarehouse(result.warehouse);
       setLegs(result.legs);
       setNow(Date.now());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không tải được dữ liệu kho");
+      if (!silent) setError(caught instanceof Error ? caught.message : "Không tải được dữ liệu kho");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
+
+  useOpsRealtime(() => { void load({ silent: true }); });
 
   useEffect(() => {
     void load();
