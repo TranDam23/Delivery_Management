@@ -23,6 +23,7 @@ export type FindingCode =
   | "CHAIN_TYPE_MISMATCH"
   | "CHAIN_EXTRA_EVENT"
   | "TERMINAL_STATUS_NO_EVENT"
+  | "STATUS_MISMATCH"
   | "NOT_ANCHORED";
 
 export interface IntegrityFinding {
@@ -115,12 +116,64 @@ export interface ReplayRow {
   lateAnchor?: boolean;
 }
 
+export interface StatusCheck {
+  /** ok: phù hợp; suspicious: mâu thuẫn với các mốc đã neo; unknown: chưa đủ cơ sở kết luận. */
+  level: "ok" | "suspicious" | "unknown";
+  message: string;
+}
+
 export interface ReplayResult {
   rows: ReplayRow[];
   /** Thứ tự các mốc trên chain có giống thứ tự theo thời gian trong database không; null nếu chưa đủ dữ liệu. */
   sequenceMatches: boolean | null;
   dbStatus: string;
   chainLastEventType: string | null;
+  /** Trạng thái hiện tại của đơn trong database có mâu thuẫn với các mốc đã neo lên chain không. */
+  statusCheck: StatusCheck;
+}
+
+/** Các mốc cho thấy đơn đã được lấy hàng hoặc đang vận chuyển: sau đó trạng thái không thể quay về trước lúc lấy hàng. */
+const IN_PROGRESS_EVENTS: ReadonlySet<string> = new Set([
+  BlockchainEventType.PICKED_UP,
+  BlockchainEventType.IN_WAREHOUSE,
+  BlockchainEventType.IN_TRANSIT,
+  BlockchainEventType.DELIVERING,
+  BlockchainEventType.DELIVERY_FAILED,
+  BlockchainEventType.RETURNING,
+]);
+
+const PRE_PICKUP_STATUSES: ReadonlySet<string> = new Set([OrderStatusCode.CREATED, OrderStatusCode.PENDING_ASSIGNMENT]);
+
+/**
+ * Trạng thái hiện tại của đơn không nằm trong hash nên không chứng minh được, nhưng có thể phát hiện mâu thuẫn với các
+ * mốc đã neo: đã giao/hoàn/hủy trên chain mà database ghi trạng thái khác, hoặc đã lấy hàng mà database quay về trước đó.
+ * Cố ý chỉ báo các trường hợp chắc chắn sai, vì trạng thái như ASSIGNED hoàn toàn có thể xuất hiện sau khi nhập kho.
+ */
+export function checkStatusConsistency(statusCode: string, anchoredTypes: ReadonlySet<string>): StatusCheck {
+  const terminalChecks: Array<[string, string]> = [
+    [BlockchainEventType.DELIVERED, OrderStatusCode.DELIVERED],
+    [BlockchainEventType.RETURNED, OrderStatusCode.RETURNED],
+    [BlockchainEventType.CANCELLED, OrderStatusCode.CANCELLED],
+  ];
+  for (const [eventType, expected] of terminalChecks) {
+    if (anchoredTypes.has(eventType) && statusCode !== expected) {
+      return { level: "suspicious", message: `Trên blockchain đơn đã có mốc ${eventLabel(eventType)} nhưng database đang ghi trạng thái ${statusCode} (đáng lẽ là ${expected}).` };
+    }
+  }
+  if (PRE_PICKUP_STATUSES.has(statusCode)) {
+    const progressed = Array.from(anchoredTypes).find((type) => IN_PROGRESS_EVENTS.has(type));
+    if (progressed) {
+      return { level: "suspicious", message: `Trên blockchain đơn đã có mốc ${eventLabel(progressed)} nhưng database đang ghi trạng thái ${statusCode} (trước lúc lấy hàng).` };
+    }
+  }
+  if (anchoredTypes.size === 0) return { level: "unknown", message: "Chưa có mốc nào được neo lên blockchain để đối chiếu trạng thái." };
+  return { level: "ok", message: "Trạng thái hiện tại không mâu thuẫn với các mốc đã neo." };
+}
+
+/** Các loại sự kiện đã neo: ưu tiên dữ liệu đọc từ chain, nếu không đọc được thì dùng các event đã confirmed trong database. */
+function anchoredEventTypes(bundle: OrderBundle, chain: ChainEvent[] | null): Set<string> {
+  if (chain) return new Set(chain.map((event) => event.eventType));
+  return new Set(bundle.outbox.filter((event) => event.tx_status === BlockchainTransactionStatus.CONFIRMED).map((event) => event.event_type));
 }
 
 const TERMINAL_STATUS_EVENT: Record<string, string> = {
@@ -314,6 +367,16 @@ export function analyzeOrder(bundle: OrderBundle, chain: ChainEvent[] | null): I
     });
   }
 
+  // 5b) Trạng thái hiện tại mâu thuẫn với các mốc đã neo (ví dụ sửa trạng thái trực tiếp trong database).
+  const statusCheck = checkStatusConsistency(order.status_code, anchoredEventTypes(bundle, chain));
+  if (statusCheck.level === "suspicious") {
+    add({
+      code: "STATUS_MISMATCH", severity: "critical", eventId: null, eventType: null,
+      message: statusCheck.message,
+      diffs: [{ field: "status", snapshot: "Theo các mốc đã neo trên blockchain", current: order.status_code }],
+    });
+  }
+
   // 6) Sự kiện giao nhận có trong database nhưng chưa từng được đưa vào Outbox.
   const anchoredDeliveryIds = new Set(bundle.outbox.map((event) => event.delivery_event_id).filter((id): id is string => Boolean(id)));
   for (const row of bundle.deliveryEvents) {
@@ -437,5 +500,11 @@ export function buildReplay(bundle: OrderBundle, chain: ChainEvent[] | null): Re
   }
 
   const lastChain = chain && chain.length > 0 ? chain[chain.length - 1]! : null;
-  return { rows, sequenceMatches, dbStatus: order.status_code, chainLastEventType: lastChain?.eventType ?? null };
+  return {
+    rows,
+    sequenceMatches,
+    dbStatus: order.status_code,
+    chainLastEventType: lastChain?.eventType ?? null,
+    statusCheck: checkStatusConsistency(order.status_code, anchoredEventTypes(bundle, chain)),
+  };
 }

@@ -241,6 +241,8 @@ function OrderReplay({ code, onCodeChange }: { code: string; onCodeChange: (valu
         <span>{data.chain.eventCount} sự kiện trên chain</span>
         {data.orderUpdateAudits.count > 0 ? <span>{data.orderUpdateAudits.count} lần sửa đơn có audit log</span> : null}
       </div>
+      {data.replay.statusCheck.level === "suspicious" ? <p className="rounded-md border border-dt-red/40 bg-dt-red/10 px-3 py-2 text-[12px] leading-5 text-red-200"><strong>Trạng thái đơn bất thường:</strong> {data.replay.statusCheck.message}</p> : null}
+      {data.replay.statusCheck.level === "ok" ? <p className="text-[11px] text-dt-muted">{data.replay.statusCheck.message}</p> : null}
       {data.chain.error ? <p className="rounded-md border border-dt-yellow/30 bg-dt-yellow/5 px-3 py-2 text-[11px] text-dt-yellow">{data.chain.error}</p> : null}
       {counts ? <div className="flex flex-wrap items-center gap-3 text-[12px]">
         <span className="inline-flex items-center gap-1 text-dt-green"><ShieldCheck size={14} /> {counts.match} mốc khớp</span>
