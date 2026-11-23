@@ -1,0 +1,431 @@
+import { BlockchainEventType, BlockchainTransactionStatus, OrderStatusCode } from "@delivery/shared";
+import { hashEventPayload } from "@/lib/blockchain/event-payload";
+import {
+  compareDeliveryEvent,
+  compareOrderCreated,
+  compareReceiverConfirmation,
+  compareWarehouseEvent,
+  type FieldDiff,
+  type LiveDeliveryEvent,
+  type LiveOrder,
+  type LiveReceiverDelivery,
+  type LiveWarehouseEvent,
+} from "@/lib/blockchain/integrity-compare";
+
+export type FindingSeverity = "critical" | "warning";
+
+export type FindingCode =
+  | "SNAPSHOT_HASH_MISMATCH"
+  | "DATA_CHANGED"
+  | "SOURCE_MISSING"
+  | "CHAIN_EVENT_MISSING"
+  | "CHAIN_HASH_MISMATCH"
+  | "CHAIN_TYPE_MISMATCH"
+  | "CHAIN_EXTRA_EVENT"
+  | "TERMINAL_STATUS_NO_EVENT"
+  | "NOT_ANCHORED";
+
+export interface IntegrityFinding {
+  orderId: string;
+  trackingCode: string;
+  code: FindingCode;
+  severity: FindingSeverity;
+  eventId: string | null;
+  eventType: string | null;
+  message: string;
+  diffs: FieldDiff[];
+  /** Có audit log ORDER_UPDATED nên thay đổi nhiều khả năng là sửa đơn hợp lệ qua ứng dụng. */
+  auditExplained: boolean;
+}
+
+export interface OutboxEvent {
+  id: string;
+  event_type: string;
+  event_data_hash: string | null;
+  event_payload: unknown;
+  performed_by: string | null;
+  delivery_event_id: string | null;
+  transaction_hash: string | null;
+  block_number: number | null;
+  tx_status: string;
+  created_at: string;
+}
+
+export interface DeliveryEventRow extends LiveDeliveryEvent {
+  id: string;
+  /** chain_event_type lấy từ idempotency_result; null nếu không xác định. */
+  chain_event_type: string | null;
+  performed_by: string | null;
+  status_name: string | null;
+}
+
+export interface WarehouseEventRow extends LiveWarehouseEvent {
+  id: string;
+  leg_type: string | null;
+  is_return: boolean;
+  warehouse_name: string | null;
+}
+
+export interface ReceiverDeliveryRow extends LiveReceiverDelivery {
+  id: string;
+}
+
+export interface OrderBundle {
+  order: LiveOrder & { id: string; tracking_code: string; created_at: string; status_code: string; created_by: string | null };
+  outbox: OutboxEvent[];
+  deliveryEvents: DeliveryEventRow[];
+  warehouseEvents: WarehouseEventRow[];
+  receiverDeliveries: ReceiverDeliveryRow[];
+  /** Số audit log ORDER_UPDATED của đơn và thời điểm gần nhất. */
+  orderUpdateAudits: { count: number; lastAt: string | null };
+}
+
+export interface ChainEvent {
+  eventId: string;
+  eventType: string;
+  performedBy: string;
+  eventDataHash: string;
+  timestamp: number;
+}
+
+export type ReplayStatus = "match" | "mismatch" | "pending" | "db_only" | "chain_only";
+
+export interface ReplaySide {
+  time: string | null;
+  summary: string;
+}
+
+export interface ReplayRow {
+  key: string;
+  label: string;
+  eventType: string | null;
+  status: ReplayStatus;
+  reason: string | null;
+  diffs: FieldDiff[];
+  db: ReplaySide | null;
+  chain: { time: string | null; hash: string; transactionHash: string | null; blockNumber: number | null; index: number } | null;
+  txStatus: string | null;
+}
+
+export interface ReplayResult {
+  rows: ReplayRow[];
+  /** Thứ tự các mốc trên chain có giống thứ tự theo thời gian trong database không; null nếu chưa đủ dữ liệu. */
+  sequenceMatches: boolean | null;
+  dbStatus: string;
+  chainLastEventType: string | null;
+}
+
+const TERMINAL_STATUS_EVENT: Record<string, string> = {
+  [OrderStatusCode.DELIVERED]: BlockchainEventType.DELIVERED,
+  [OrderStatusCode.RETURNED]: BlockchainEventType.RETURNED,
+  [OrderStatusCode.CANCELLED]: BlockchainEventType.CANCELLED,
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** bytes32 từ UUID database, giống onChainEventIdFromDatabaseUuid nhưng không phụ thuộc ethers. */
+export function chainEventIdFromUuid(uuid: string): string {
+  return `0x${uuid.replace(/-/g, "").toLowerCase().padStart(64, "0")}`;
+}
+
+function warehouseChainType(row: WarehouseEventRow): string | null {
+  if (row.event_type === "INBOUND") return BlockchainEventType.IN_WAREHOUSE;
+  if (row.event_type === "OUTBOUND" && row.leg_type === "TRANSFER") return BlockchainEventType.IN_TRANSIT;
+  return null;
+}
+
+const EVENT_LABEL: Record<string, string> = {
+  ORDER_CREATED: "Tạo đơn",
+  PICKED_UP: "Lấy hàng",
+  PICKUP_FAILED: "Lấy hàng không thành công",
+  IN_WAREHOUSE: "Nhập kho",
+  IN_TRANSIT: "Xuất kho trung chuyển",
+  DELIVERING: "Bắt đầu giao hàng",
+  DELIVERED: "Giao thành công",
+  DELIVERY_FAILED: "Giao thất bại",
+  RETURNING: "Bắt đầu hoàn hàng",
+  RETURNED: "Đã hoàn hàng",
+  RECEIVER_CONFIRMED: "Người nhận xác nhận",
+  CANCELLED: "Hủy đơn",
+};
+
+export function eventLabel(eventType: string): string {
+  return EVENT_LABEL[eventType] ?? eventType;
+}
+
+interface SourceMatch {
+  kind: "order" | "delivery" | "warehouse" | "receiver" | "other";
+  diffs: FieldDiff[];
+  sourceMissing: boolean;
+  dbSide: ReplaySide | null;
+}
+
+/** Tìm dữ liệu nguồn của một event Outbox và so với bản chụp. */
+function matchSource(bundle: OrderBundle, event: OutboxEvent): SourceMatch {
+  const payload = isRecord(event.event_payload) ? event.event_payload : {};
+  const { order } = bundle;
+
+  if (event.event_type === BlockchainEventType.ORDER_CREATED) {
+    return {
+      kind: "order",
+      diffs: compareOrderCreated(payload, order),
+      sourceMissing: false,
+      dbSide: { time: order.created_at, summary: `Đơn ${order.tracking_code} được tạo` },
+    };
+  }
+
+  if (event.delivery_event_id) {
+    const row = bundle.deliveryEvents.find((candidate) => candidate.id === event.delivery_event_id);
+    if (!row) return { kind: "delivery", diffs: [], sourceMissing: true, dbSide: null };
+    return {
+      kind: "delivery",
+      diffs: compareDeliveryEvent(payload, row, event.event_type),
+      sourceMissing: false,
+      dbSide: { time: row.event_time, summary: `${row.status_name ?? row.status_code ?? "Cập nhật giao nhận"}${row.note ? ` · ${row.note}` : ""}` },
+    };
+  }
+
+  if (event.event_type === BlockchainEventType.RECEIVER_CONFIRMED) {
+    const deliveryId = typeof payload.deliveryId === "string" ? payload.deliveryId.toLowerCase() : null;
+    const row = deliveryId ? bundle.receiverDeliveries.find((candidate) => candidate.id.toLowerCase() === deliveryId) : undefined;
+    if (!row) return { kind: "receiver", diffs: [], sourceMissing: true, dbSide: null };
+    return {
+      kind: "receiver",
+      diffs: compareReceiverConfirmation(payload, row),
+      sourceMissing: false,
+      dbSide: { time: row.received_at, summary: "Người nhận xác nhận đã nhận hàng" },
+    };
+  }
+
+  const warehouseEventId = typeof payload.warehouseEventId === "string" ? payload.warehouseEventId.toLowerCase() : null;
+  if (warehouseEventId) {
+    const row = bundle.warehouseEvents.find((candidate) => candidate.id.toLowerCase() === warehouseEventId);
+    if (!row) return { kind: "warehouse", diffs: [], sourceMissing: true, dbSide: null };
+    return {
+      kind: "warehouse",
+      diffs: compareWarehouseEvent(payload, row),
+      sourceMissing: false,
+      dbSide: { time: row.event_time, summary: `${row.event_type === "INBOUND" ? "Nhập kho" : "Xuất kho"}${row.warehouse_name ? ` · ${row.warehouse_name}` : ""}` },
+    };
+  }
+
+  // Mốc không gắn với bảng nguồn (hủy đơn, hoàn hàng thủ công...): chỉ kiểm tra hash và chain.
+  const reason = typeof payload.reason === "string" ? payload.reason : null;
+  return { kind: "other", diffs: [], sourceMissing: false, dbSide: { time: event.created_at, summary: reason ? `Ghi nhận: ${reason}` : "Ghi nhận trong Outbox" } };
+}
+
+/** Phát hiện bất thường của một đơn. `chain` null nghĩa là bỏ qua bước đối chiếu với blockchain. */
+export function analyzeOrder(bundle: OrderBundle, chain: ChainEvent[] | null): IntegrityFinding[] {
+  const findings: IntegrityFinding[] = [];
+  const { order } = bundle;
+  const auditExplained = bundle.orderUpdateAudits.count > 0;
+  const add = (partial: Omit<IntegrityFinding, "orderId" | "trackingCode" | "auditExplained"> & { auditExplained?: boolean }): void => {
+    findings.push({ orderId: order.id, trackingCode: order.tracking_code, auditExplained: false, ...partial });
+  };
+
+  const chainById = new Map((chain ?? []).map((event) => [event.eventId.toLowerCase(), event]));
+  const outboxIds = new Set(bundle.outbox.map((event) => chainEventIdFromUuid(event.id)));
+
+  for (const event of bundle.outbox) {
+    // 1) Bản chụp trong database có còn băm ra đúng hash đã ghi không.
+    if (isRecord(event.event_payload) && event.event_data_hash) {
+      const recomputed = hashEventPayload(event.event_payload).hash.toLowerCase();
+      if (recomputed !== event.event_data_hash.toLowerCase()) {
+        add({
+          code: "SNAPSHOT_HASH_MISMATCH", severity: "critical", eventId: event.id, eventType: event.event_type,
+          message: `Nội dung bản chụp của sự kiện ${eventLabel(event.event_type)} không còn khớp hash đã ghi.`, diffs: [],
+        });
+      }
+    }
+
+    // 2) Dữ liệu nghiệp vụ hiện tại có còn khớp bản chụp không.
+    const source = matchSource(bundle, event);
+    if (source.sourceMissing) {
+      add({
+        code: "SOURCE_MISSING", severity: "critical", eventId: event.id, eventType: event.event_type,
+        message: `Dữ liệu nguồn của sự kiện ${eventLabel(event.event_type)} không còn trong database (có thể đã bị xóa).`, diffs: [],
+      });
+    } else if (source.diffs.length > 0) {
+      const explained = source.kind === "order" && auditExplained;
+      add({
+        code: "DATA_CHANGED", severity: explained ? "warning" : "critical", eventId: event.id, eventType: event.event_type,
+        message: explained
+          ? `Dữ liệu ${eventLabel(event.event_type)} khác với lúc ghi lên chain, có audit log sửa đơn qua ứng dụng.`
+          : `Dữ liệu ${eventLabel(event.event_type)} trong database đã khác với bản chụp đã neo lên chain.`,
+        diffs: source.diffs, auditExplained: explained,
+      });
+    }
+
+    // 3) Đối chiếu với blockchain cho event đã confirmed.
+    if (chain && event.tx_status === BlockchainTransactionStatus.CONFIRMED) {
+      const onChain = chainById.get(chainEventIdFromUuid(event.id));
+      if (!onChain) {
+        add({
+          code: "CHAIN_EVENT_MISSING", severity: "critical", eventId: event.id, eventType: event.event_type,
+          message: `Database ghi sự kiện ${eventLabel(event.event_type)} đã confirmed nhưng không thấy trên blockchain.`, diffs: [],
+        });
+      } else {
+        if (event.event_data_hash && onChain.eventDataHash.toLowerCase() !== event.event_data_hash.toLowerCase()) {
+          add({
+            code: "CHAIN_HASH_MISMATCH", severity: "critical", eventId: event.id, eventType: event.event_type,
+            message: `Hash của ${eventLabel(event.event_type)} trong database khác hash đã ghi bất biến trên blockchain.`,
+            diffs: [{ field: "eventDataHash", snapshot: onChain.eventDataHash, current: event.event_data_hash }],
+          });
+        }
+        if (onChain.eventType !== event.event_type) {
+          add({
+            code: "CHAIN_TYPE_MISMATCH", severity: "critical", eventId: event.id, eventType: event.event_type,
+            message: `Loại sự kiện trong database (${event.event_type}) khác trên blockchain (${onChain.eventType}).`,
+            diffs: [{ field: "eventType", snapshot: onChain.eventType, current: event.event_type }],
+          });
+        }
+      }
+    }
+  }
+
+  // 4) Sự kiện có trên chain nhưng database không còn bản ghi Outbox tương ứng.
+  if (chain) {
+    for (const onChain of chain) {
+      if (!outboxIds.has(onChain.eventId.toLowerCase())) {
+        add({
+          code: "CHAIN_EXTRA_EVENT", severity: "critical", eventId: null, eventType: onChain.eventType,
+          message: `Blockchain có sự kiện ${eventLabel(onChain.eventType)} mà database không còn bản ghi (có thể đã bị xóa).`, diffs: [],
+        });
+      }
+    }
+  }
+
+  // 5) Trạng thái cuối của đơn phải có sự kiện tương ứng trong Outbox.
+  const requiredType = TERMINAL_STATUS_EVENT[order.status_code];
+  if (requiredType && bundle.outbox.length > 0 && !bundle.outbox.some((event) => event.event_type === requiredType)) {
+    add({
+      code: "TERMINAL_STATUS_NO_EVENT", severity: "warning", eventId: null, eventType: requiredType,
+      message: `Đơn đang ở trạng thái ${order.status_code} nhưng chưa có sự kiện ${eventLabel(requiredType)} nào được ghi nhận.`, diffs: [],
+    });
+  }
+
+  // 6) Sự kiện giao nhận có trong database nhưng chưa từng được đưa vào Outbox.
+  const anchoredDeliveryIds = new Set(bundle.outbox.map((event) => event.delivery_event_id).filter((id): id is string => Boolean(id)));
+  for (const row of bundle.deliveryEvents) {
+    if (row.chain_event_type && !anchoredDeliveryIds.has(row.id) && bundle.outbox.length > 0) {
+      add({
+        code: "NOT_ANCHORED", severity: "warning", eventId: null, eventType: row.chain_event_type,
+        message: `Sự kiện ${eventLabel(row.chain_event_type)} có trong database nhưng chưa có bản ghi Outbox để neo lên chain.`, diffs: [],
+      });
+    }
+  }
+
+  return findings;
+}
+
+/** Dựng dòng thời gian so sánh database với blockchain cho một đơn. */
+export function buildReplay(bundle: OrderBundle, chain: ChainEvent[] | null): ReplayResult {
+  const { order } = bundle;
+  const chainById = new Map((chain ?? []).map((event, index) => [event.eventId.toLowerCase(), { event, index }]));
+  const usedChain = new Set<string>();
+  const rows: ReplayRow[] = [];
+
+  for (const event of bundle.outbox) {
+    const source = matchSource(bundle, event);
+    const key = chainEventIdFromUuid(event.id);
+    const onChain = chainById.get(key);
+    if (onChain) usedChain.add(key);
+
+    const diffs = [...source.diffs];
+    let status: ReplayStatus;
+    let reason: string | null = null;
+
+    if (source.sourceMissing) {
+      status = "mismatch";
+      reason = "Dữ liệu nguồn không còn trong database";
+    } else if (event.tx_status !== BlockchainTransactionStatus.CONFIRMED) {
+      status = event.tx_status === BlockchainTransactionStatus.FAILED ? "mismatch" : "pending";
+      reason = event.tx_status === BlockchainTransactionStatus.FAILED ? "Giao dịch ghi chain thất bại" : "Chưa được ghi lên blockchain";
+    } else if (chain && !onChain) {
+      status = "mismatch";
+      reason = "Database ghi đã confirmed nhưng không thấy trên blockchain";
+    } else if (onChain && event.event_data_hash && onChain.event.eventDataHash.toLowerCase() !== event.event_data_hash.toLowerCase()) {
+      status = "mismatch";
+      reason = "Hash trong database khác hash trên blockchain";
+    } else if (diffs.length > 0) {
+      status = "mismatch";
+      reason = "Dữ liệu hiện tại khác bản chụp đã neo";
+    } else {
+      status = "match";
+    }
+
+    rows.push({
+      key: event.id,
+      label: eventLabel(event.event_type),
+      eventType: event.event_type,
+      status,
+      reason,
+      diffs,
+      db: source.dbSide,
+      chain: onChain
+        ? {
+          time: new Date(onChain.event.timestamp * 1000).toISOString(),
+          hash: onChain.event.eventDataHash,
+          transactionHash: event.transaction_hash,
+          blockNumber: event.block_number,
+          index: onChain.index,
+        }
+        : null,
+      txStatus: event.tx_status,
+    });
+  }
+
+  // Sự kiện nghiệp vụ trong database chưa có bản ghi Outbox.
+  const anchoredDelivery = new Set(bundle.outbox.map((event) => event.delivery_event_id).filter((id): id is string => Boolean(id)));
+  for (const row of bundle.deliveryEvents) {
+    if (anchoredDelivery.has(row.id) || !row.chain_event_type) continue;
+    rows.push({
+      key: `delivery:${row.id}`, label: eventLabel(row.chain_event_type), eventType: row.chain_event_type, status: "db_only",
+      reason: "Có trong database nhưng chưa được neo lên blockchain", diffs: [],
+      db: { time: row.event_time, summary: `${row.status_name ?? row.status_code ?? "Cập nhật giao nhận"}${row.note ? ` · ${row.note}` : ""}` },
+      chain: null, txStatus: null,
+    });
+  }
+  const anchoredWarehouse = new Set(bundle.outbox.map((event) => (isRecord(event.event_payload) && typeof event.event_payload.warehouseEventId === "string" ? event.event_payload.warehouseEventId.toLowerCase() : null)).filter((id): id is string => Boolean(id)));
+  for (const row of bundle.warehouseEvents) {
+    const type = warehouseChainType(row);
+    if (!type || anchoredWarehouse.has(row.id.toLowerCase())) continue;
+    rows.push({
+      key: `warehouse:${row.id}`, label: eventLabel(type), eventType: type, status: "db_only",
+      reason: "Có trong database nhưng chưa được neo lên blockchain", diffs: [],
+      db: { time: row.event_time, summary: `${row.event_type === "INBOUND" ? "Nhập kho" : "Xuất kho"}${row.warehouse_name ? ` · ${row.warehouse_name}` : ""}` },
+      chain: null, txStatus: null,
+    });
+  }
+
+  // Sự kiện trên chain mà database không còn Outbox tương ứng.
+  for (const [key, { event, index }] of chainById) {
+    if (usedChain.has(key)) continue;
+    rows.push({
+      key: `chain:${key}`, label: eventLabel(event.eventType), eventType: event.eventType, status: "chain_only",
+      reason: "Có trên blockchain nhưng database không còn bản ghi tương ứng", diffs: [], db: null,
+      chain: { time: new Date(event.timestamp * 1000).toISOString(), hash: event.eventDataHash, transactionHash: null, blockNumber: null, index },
+      txStatus: null,
+    });
+  }
+
+  const timeOf = (row: ReplayRow): number => {
+    const value = row.db?.time ?? row.chain?.time ?? null;
+    const parsed = value ? Date.parse(value) : NaN;
+    return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+  };
+  rows.sort((a, b) => timeOf(a) - timeOf(b));
+
+  // Thứ tự theo thời gian trong database có giống thứ tự ghi trên chain không.
+  const both = rows.filter((row) => row.db?.time && row.chain);
+  let sequenceMatches: boolean | null = null;
+  if (chain && both.length >= 2) {
+    const byDb = [...both].sort((a, b) => Date.parse(a.db!.time!) - Date.parse(b.db!.time!)).map((row) => row.chain!.index);
+    sequenceMatches = byDb.every((value, position) => position === 0 || value > byDb[position - 1]!);
+  }
+
+  const lastChain = chain && chain.length > 0 ? chain[chain.length - 1]! : null;
+  return { rows, sequenceMatches, dbStatus: order.status_code, chainLastEventType: lastChain?.eventType ?? null };
+}

@@ -226,3 +226,25 @@ select status_code, left(content::text, 300) as content, created from net._http_
 4. Tắt khi cần: `select cron.unschedule('blockchain-worker');`
 
 Lưu ý: secret nằm trong định nghĩa job (bảng `cron.job`), chỉ người có quyền truy cập database mới đọc được. Workflow GitHub có thể giữ làm dự phòng; hai nơi cùng gọi không gây gửi trùng vì các khóa gửi và contract chặn eventId trùng.
+
+## 12. Báo cáo toàn vẹn dữ liệu và đối chiếu quy trình đơn hàng
+
+Trang admin **Blockchain** có hai mục cuối trang, chỉ đọc, không sửa dữ liệu.
+
+**Báo cáo toàn vẹn dữ liệu** quét các đơn đã có sự kiện Blockchain (mới nhất trước), dựng lại dữ liệu từ bảng đơn hàng, giao nhận, kho rồi so với bản chụp đã neo. Các loại phát hiện:
+
+| Mã | Nghĩa là | Mức |
+|---|---|---|
+| `DATA_CHANGED` | Dữ liệu trong database khác bản chụp lúc ghi lên chain (COD, phí, hàng hóa, ghi chú, ảnh, tọa độ, thời gian, trạng thái, thao tác kho). Nếu có audit log sửa đơn thì chỉ là cảnh báo | Nghiêm trọng, hoặc cảnh báo khi có audit log |
+| `SNAPSHOT_HASH_MISMATCH` | Bản chụp trong database không còn băm ra đúng hash đã ghi | Nghiêm trọng |
+| `CHAIN_HASH_MISMATCH` | Hash trong database khác hash bất biến trên blockchain (kể cả khi kẻ sửa đã sửa cả payload lẫn hash) | Nghiêm trọng |
+| `CHAIN_EVENT_MISSING` | Database ghi confirmed nhưng blockchain không có | Nghiêm trọng |
+| `CHAIN_EXTRA_EVENT` | Blockchain có sự kiện mà database không còn bản ghi (bị xóa) | Nghiêm trọng |
+| `SOURCE_MISSING` | Dữ liệu nguồn của sự kiện đã bị xóa | Nghiêm trọng |
+| `TERMINAL_STATUS_NO_EVENT`, `NOT_ANCHORED` | Đơn đã kết thúc hoặc có sự kiện giao nhận nhưng chưa có sự kiện Blockchain tương ứng | Cảnh báo |
+
+Bấm **Quét toàn bộ**. Có thể bỏ chọn "Đối chiếu hash trên blockchain" để quét nhanh chỉ với dữ liệu database. Bấm vào mã vận đơn của một phát hiện để mở mục dưới.
+
+**Đối chiếu quy trình đơn hàng**: nhập mã vận đơn để đọc lại hành trình từ smart contract và đặt cạnh hành trình trong database. Mỗi mốc có nhãn *Khớp*, *Lệch*, *Chưa lên chain*, *Chỉ có ở database* hoặc *Chỉ có trên chain*, kèm bảng khác biệt (giá trị lúc ghi lên chain và giá trị hiện tại) và liên kết tới giao dịch trên PolygonScan. Hệ thống cũng kiểm tra thứ tự các mốc trên chain có giống thứ tự theo thời gian trong database không.
+
+Giới hạn: chỉ phát hiện thay đổi ở dữ liệu nằm trong hash. Địa chỉ chỉ được hash bằng mã, nên sửa chữ trong địa chỉ hoặc số điện thoại chưa phát hiện được; sự kiện chưa lên chain chưa có hash bất biến để đối chiếu.
