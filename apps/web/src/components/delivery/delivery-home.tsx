@@ -2,9 +2,10 @@
 
 import { Navigation, Phone, Route, Truck } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { ShipmentLegStatusCode } from "@delivery/shared";
 import { apiFetch } from "@/lib/api-client";
+import { useOpsRealtime } from "@/lib/use-ops-realtime";
 import { formatVnd, relationValue } from "@/lib/order-ui";
 import {
   addressLine,
@@ -35,13 +36,18 @@ export function DeliveryHomePage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState<Date | null>(null);
 
+  const loadLegs = useCallback((silent: boolean): Promise<void> => apiFetch<AssignedLeg[]>("/api/shipment-routes/my-legs")
+    .then((data) => { setLegs(sortLegs(data)); setNow(new Date()); })
+    .catch((caught: unknown) => { if (!silent) setError(caught instanceof Error ? caught.message : "Không tải được chặng"); })
+    .finally(() => { if (!silent) setLoading(false); }), []);
+
   useEffect(() => {
     setNow(new Date());
-    apiFetch<AssignedLeg[]>("/api/shipment-routes/my-legs")
-      .then((data) => setLegs(sortLegs(data)))
-      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Không tải được chặng"))
-      .finally(() => setLoading(false));
-  }, []);
+    void loadLegs(false);
+  }, [loadLegs]);
+
+  // Chặng mới được phân công thì số việc và việc kế tiếp tự cập nhật.
+  useOpsRealtime(() => { void loadLegs(true); });
 
   const summary = useMemo(() => ({
     todo: legs.filter((leg) => legBucket(leg) === "todo").length,

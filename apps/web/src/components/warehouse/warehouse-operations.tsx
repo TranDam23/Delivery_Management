@@ -14,6 +14,7 @@ import {
   Search,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOpsRealtime } from "@/lib/use-ops-realtime";
 import {
   PackageCondition,
   ShipmentLegStatusCode,
@@ -115,19 +116,26 @@ export function WarehouseOperationsPage(): React.JSX.Element {
   const [notice, setNotice] = useState<string | null>(null);
   const [inspectionByLeg, setInspectionByLeg] = useState<Record<string, InspectionDraft>>({});
 
-  const loadOperations = useCallback(async (): Promise<void> => {
-    setLoading(true);
-    setError(null);
+  /** `silent` dùng cho làm mới tự động: không hiện vòng tải và không xóa dữ liệu đang xem khi lỗi. */
+  const loadOperations = useCallback(async (options?: { silent?: boolean }): Promise<void> => {
+    const silent = options?.silent === true;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const result = await apiFetch<WarehouseOperationsResponse>("/api/warehouse-operations");
       setWarehouse(result.warehouse);
       setLegs(result.legs);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không tải được chặng vận hành của kho");
+      if (!silent) setError(caught instanceof Error ? caught.message : "Không tải được chặng vận hành của kho");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
+
+  // Hàng sắp tới, nhập kho, xuất kho hoặc phân công shipper đổi thì danh sách tự cập nhật.
+  useOpsRealtime(() => { void loadOperations({ silent: true }); });
 
   useEffect(() => {
     setTab(readTabFromUrl());
