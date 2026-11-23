@@ -2168,6 +2168,15 @@ export type Database = {
         }
         Returns: Json
       }
+      recover_hashless_submitting_event: {
+        Args: {
+          p_action: string
+          p_event_id: string
+          p_min_age_seconds?: number
+          p_transaction_hash?: string | null
+        }
+        Returns: string
+      }
       start_manual_return: {
         Args: {
           p_actor: string

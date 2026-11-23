@@ -15,6 +15,7 @@ import {
   reconcileSubmittingBlockchainEvents,
   type BlockchainReconciliationResult,
 } from "@/lib/blockchain/reconcile-submitting";
+import { autoRecoverHashlessSubmittingEvents, type RecoveryOutcome } from "@/lib/blockchain/recover-stuck";
 import { decideDrainStep, isWaitingForReceipt } from "@/lib/blockchain/worker-drain";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
@@ -135,7 +136,8 @@ function cursorConflictResponse(checked: number) {
 /** Vercel cho phép function chạy tối đa khoảng này; worker tự dừng sớm hơn để còn thời gian trả kết quả. */
 export const maxDuration = 60;
 
-const WORKER_TIME_BUDGET_MS = 45_000;
+/** Ngắn hơn giới hạn 30 giây của các dịch vụ cron miễn phí; lượt chạy mỗi phút vẫn đủ để xả hàng đợi. */
+const WORKER_TIME_BUDGET_MS = 25_000;
 const MAX_PASSES_PER_RUN = 12;
 const RECEIPT_WAIT_MS = 3_000;
 
@@ -168,6 +170,14 @@ async function drainPendingQueue(): Promise<Response> {
   let lastResponse: Response | null = null;
   let lastData: Record<string, unknown> | null = null;
 
+  // Event submitting không có hash chặn toàn bộ hàng đợi. Nếu contract chưa ghi event đó thì đưa về pending.
+  let recovery: RecoveryOutcome[] = [];
+  try {
+    recovery = await autoRecoverHashlessSubmittingEvents();
+  } catch (recoveryError) {
+    console.error("Automatic recovery of hashless submitting events failed", { recoveryError });
+  }
+
   while (passes < MAX_PASSES_PER_RUN && Date.now() - startedAt < WORKER_TIME_BUDGET_MS) {
     passes += 1;
     const response = await runWorkerPass();
@@ -192,7 +202,9 @@ async function drainPendingQueue(): Promise<Response> {
   if (!lastResponse || !lastData || !lastResponse.ok) {
     return lastResponse ?? fail("Blockchain Worker không chạy được lượt xử lý nào.", 500);
   }
-  if (submittedTotal === 0) return lastResponse;
+  if (submittedTotal === 0) {
+    return recovery.length > 0 ? ok({ ...lastData, recovery }) : lastResponse;
+  }
 
   const reconciliationProblem = lastData.status === "reconciliation_required" && !isWaitingForReceipt(lastData);
   return ok({
@@ -200,6 +212,7 @@ async function drainPendingQueue(): Promise<Response> {
     status: reconciliationProblem ? lastData.status : "processed",
     submitted: submittedTotal,
     passes,
+    ...(recovery.length > 0 ? { recovery } : {}),
   });
 }
 

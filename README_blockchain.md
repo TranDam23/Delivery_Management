@@ -125,8 +125,8 @@ Thực hiện:
 
 Lưu ý:
 - GitHub Actions cron không đảm bảo chạy đúng từng phút.
-- Worker hiện chỉ dispatch tối đa một sự kiện mới mỗi lần gọi.
-- Nếu hàng đợi có nhiều sự kiện, cần nhiều lần chạy để xử lý hết.
+- Mỗi lần gọi, worker lặp gửi và đối soát trong khoảng 25 giây nên có thể xử lý nhiều sự kiện.
+- GitHub Actions cron chạy rất thưa trên repo private (có khi vài giờ một lần). Nên dùng mục 11 để chạy mỗi phút.
 - Các sự kiện phải tuân thủ thứ tự xử lý theo logic của hệ thống.
 
 ## 7. SQL kiểm tra kết quả
@@ -179,11 +179,50 @@ Toàn bộ quá trình phải hoạt động mà không cần lập trình viên
 
 ## 10. Event vẫn ở trạng thái "Chờ gửi"
 
-Worker chỉ gửi một event mỗi lượt xử lý, và một event chỉ được gửi khi **mọi event trước đó của cùng đơn đã confirmed**. Vì vậy hàng đợi đi theo từng bước: gửi event, chờ receipt, đối soát thành confirmed, rồi mới tới event kế tiếp. Từ bản cập nhật này mỗi lượt cron lặp các bước đó trong tối đa khoảng 45 giây (gửi, chờ 3 giây, đối soát, gửi tiếp), nên một lượt có thể đẩy hết nhiều event thay vì một event mỗi 5 phút. Các bước kiểm tra an toàn không thay đổi.
+Worker chỉ gửi một event mỗi lượt xử lý, và một event chỉ được gửi khi **mọi event trước đó của cùng đơn đã confirmed**. Vì vậy hàng đợi đi theo từng bước: gửi event, chờ receipt, đối soát thành confirmed, rồi mới tới event kế tiếp. Từ bản cập nhật này mỗi lượt cron lặp các bước đó trong khoảng 25 giây (gửi, chờ 3 giây, đối soát, gửi tiếp), nên một lượt có thể đẩy hết nhiều event thay vì một event mỗi 5 phút. Các bước kiểm tra an toàn không thay đổi.
 
 Nếu hàng đợi vẫn không giảm, kiểm tra theo thứ tự:
 
 1. **Vercel**: `BLOCKCHAIN_WRITE_ENABLED=true` và `BLOCKCHAIN_MANUAL_DISPATCH_ONLY=false`. Để `true` ở biến thứ hai thì cả worker lẫn đẩy tức thì đều dừng (worker trả HTTP 409).
 2. **GitHub Actions**: workflow "Blockchain Worker" có đang chạy theo lịch không (tab Actions), và hai secret `APP_URL`, `BLOCKCHAIN_WORKER_SECRET` đã có. Xem log lượt chạy gần nhất để biết trạng thái worker trả về.
-3. **Có event SUBMITTING bị kẹt**: trên trang Blockchain của admin, nếu thẻ SUBMITTING lớn hơn 0 thì worker chỉ đối soát chứ không gửi thêm (trạng thái `reconciliation_required`). Dùng nút đối soát trong mục bảo trì. Event submitting không có transaction hash cần admin kiểm tra thủ công, hệ thống không tự gửi lại để tránh ghi trùng.
-4. **Ví không đủ POL** trên Polygon Amoy: dùng khối kiểm tra ví trong trang Blockchain.
+3. **Có event SUBMITTING bị kẹt**: trên trang Blockchain của admin, nếu thẻ SUBMITTING lớn hơn 0 thì worker chỉ đối soát chứ không gửi thêm (trạng thái `reconciliation_required`). Dùng nút đối soát trong mục bảo trì. Event submitting không có transaction hash: worker tự hỏi contract (isEventRecorded); contract chưa ghi thì tự đưa về pending, đã ghi thì trang Blockchain hiện khối "Event bị kẹt" để dán transaction hash từ PolygonScan.
+4. **Ví không có quyền ghi**: trang Blockchain hiện isOperator: Không và owner: Không. Ví owner của contract gọi setOperator(địa chỉ ví, true), hoặc dùng đúng private key của ví đã deploy.
+5. **Ví không đủ POL** trên Polygon Amoy: dùng khối kiểm tra ví trong trang Blockchain.
+
+## 11. Chạy worker mỗi phút bằng Supabase pg_cron (miễn phí, không cần GitHub)
+
+GitHub Actions cron là "best effort": trên repo private lịch có thể bị trễ hàng giờ. Để worker chạy đều mỗi phút, để chính Supabase gọi endpoint:
+
+1. Supabase Dashboard → **Database** → **Extensions** → bật `pg_cron` và `pg_net`.
+2. Vào **SQL Editor**, thay `<SECRET>` bằng đúng giá trị `BLOCKCHAIN_WORKER_SECRET` trên Vercel rồi chạy:
+
+```sql
+select cron.schedule(
+  'blockchain-worker',
+  '* * * * *',
+  $$
+  select net.http_post(
+    url := 'https://delivery-management-blush.vercel.app/api/internal/blockchain/process-pending',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-blockchain-worker-secret', '<SECRET>'
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 55000
+  );
+  $$
+);
+```
+
+3. Kiểm tra sau 1 đến 2 phút:
+
+```sql
+select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;
+select status_code, left(content::text, 300) as content, created from net._http_response order by created desc limit 5;
+```
+
+`status_code` 200 và `content` có `"success":true` là đang chạy. Mã 401 là sai secret, 409 là `BLOCKCHAIN_MANUAL_DISPATCH_ONLY` còn `true`, 503 là Vercel thiếu `BLOCKCHAIN_WORKER_SECRET`.
+
+4. Tắt khi cần: `select cron.unschedule('blockchain-worker');`
+
+Lưu ý: secret nằm trong định nghĩa job (bảng `cron.job`), chỉ người có quyền truy cập database mới đọc được. Workflow GitHub có thể giữ làm dự phòng; hai nơi cùng gọi không gây gửi trùng vì các khóa gửi và contract chặn eventId trùng.
