@@ -5,9 +5,10 @@
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const REQUEST_TIMEOUT_MS = 25_000;
-const DEFAULT_MODELS = ["gemini-2.5-flash", "gemini-flash-latest"];
+/** Đã thử với khóa miễn phí tháng 11/2026: gemini-2.5-flash không còn cấp cho khóa mới (404), các bản 3.x lite trả lời trong vài giây. */
+const DEFAULT_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"];
 
-export type GeminiFailureReason = "not_configured" | "model_not_found" | "http_error" | "timeout" | "empty" | "invalid_json";
+export type GeminiFailureReason = "not_configured" | "model_not_found" | "busy" | "http_error" | "timeout" | "empty" | "invalid_json";
 
 export class GeminiError extends Error {
   constructor(readonly reason: GeminiFailureReason, message: string, readonly status?: number) {
@@ -62,7 +63,9 @@ async function callModel(model: string, request: GeminiJsonRequest, apiKey: stri
     throw new GeminiError("http_error", "Không kết nối được tới Gemini.");
   }
 
-  if (response.status === 404) throw new GeminiError("model_not_found", `Model ${model} không tồn tại.`, 404);
+  if (response.status === 404) throw new GeminiError("model_not_found", `Model ${model} không tồn tại hoặc không còn dùng được.`, 404);
+  // Quá tải hoặc hết hạn mức của riêng model này: model khác có thể vẫn dùng được.
+  if (response.status === 429 || response.status === 503) throw new GeminiError("busy", `Model ${model} đang quá tải hoặc hết hạn mức.`, response.status);
   if (!response.ok) throw new GeminiError("http_error", `Gemini trả mã ${response.status}.`, response.status);
 
   const payload: unknown = await response.json().catch(() => null);
@@ -88,17 +91,22 @@ export function extractText(payload: unknown): string | null {
   return text || null;
 }
 
-/** Gọi Gemini và nhận JSON. Model không tồn tại thì thử tên kế tiếp; các lỗi khác dừng ngay. */
+/** Tổng thời gian tối đa cho cả chuỗi thử model, để route không vượt giới hạn thời gian của Vercel. */
+const TOTAL_BUDGET_MS = 45_000;
+
+/** Gọi Gemini và nhận JSON. Model không tồn tại, quá tải hoặc hết hạn mức thì thử tên kế tiếp; các lỗi khác dừng ngay. */
 export async function callGeminiJson(request: GeminiJsonRequest): Promise<GeminiJsonResult> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new GeminiError("not_configured", "Chưa cấu hình GEMINI_API_KEY.");
 
+  const startedAt = Date.now();
   let lastError: GeminiError | null = null;
   for (const model of geminiModelCandidates()) {
+    if (lastError && Date.now() - startedAt > TOTAL_BUDGET_MS - REQUEST_TIMEOUT_MS) break;
     try {
       return { model, data: await callModel(model, request, apiKey) };
     } catch (error) {
-      if (error instanceof GeminiError && error.reason === "model_not_found") {
+      if (error instanceof GeminiError && (error.reason === "model_not_found" || error.reason === "busy")) {
         lastError = error;
         continue;
       }

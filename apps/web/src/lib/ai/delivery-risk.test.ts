@@ -248,7 +248,7 @@ describe("buildRiskReport", () => {
     vi.stubGlobal("fetch", fetchMock);
     const report = await buildRiskReport([overdue], { now: NOW });
     expect(report.aiStatus).toBe("ok");
-    expect(report.aiModel).toBe("gemini-2.5-flash");
+    expect(report.aiModel).toBe("gemini-3.1-flash-lite");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

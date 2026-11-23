@@ -25,7 +25,7 @@ Lưu ý: với gói miễn phí, điều khoản hiện hành của Google cho p
 | Biến | Bắt buộc | Ý nghĩa |
 |---|---|---|
 | `GEMINI_API_KEY` | có | Khóa lấy ở bước trên. Chỉ dùng phía server |
-| `GEMINI_MODEL` | không | Tên model, ví dụ `gemini-2.5-flash`. Bỏ trống thì thử lần lượt `gemini-2.5-flash` rồi `gemini-flash-latest` |
+| `GEMINI_MODEL` | không | Tên model, ví dụ `gemini-3.1-flash-lite`. Bỏ trống thì thử lần lượt `gemini-3.1-flash-lite`, `gemini-flash-lite-latest`, `gemini-3.5-flash` |
 
 Trên Vercel: Project → Settings → Environment Variables → thêm `GEMINI_API_KEY` cho môi trường Production (nên tick Sensitive) → **Redeploy**. Khi chạy local: thêm vào `apps/web/.env.local`.
 
