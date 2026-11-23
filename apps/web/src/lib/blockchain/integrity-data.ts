@@ -70,7 +70,7 @@ export async function loadOrderBundles(db: ServiceClient, orders: OrderRowForBun
   for (const chunk of chunked(ids)) {
     const [events, deliveries, warehouses, receivers, items, auditRows] = await Promise.all([
       db.from("blockchain_events")
-        .select("id, order_id, event_type, event_data_hash, event_payload, performed_by, delivery_event_id, transaction_hash, block_number, tx_status, created_at")
+        .select("id, order_id, event_type, event_data_hash, event_payload, performed_by, delivery_event_id, transaction_hash, block_number, tx_status, created_at, late_anchor")
         .in("order_id", chunk),
       db.from("delivery_events")
         .select("id, order_id, delivery_id, event_time, location_lat, location_lng, note, image_url, performed_by, idempotency_result, order_statuses!delivery_events_status_id_fkey(code, name)")

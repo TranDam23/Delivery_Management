@@ -193,6 +193,7 @@ export type Database = {
           event_payload: Json | null
           event_type: string
           id: string
+          late_anchor: boolean
           order_id: string
           performed_by: string | null
           previous_hash: string | null
@@ -208,6 +209,7 @@ export type Database = {
           event_payload?: Json | null
           event_type: string
           id?: string
+          late_anchor?: boolean
           order_id: string
           performed_by?: string | null
           previous_hash?: string | null
@@ -223,6 +225,7 @@ export type Database = {
           event_payload?: Json | null
           event_type?: string
           id?: string
+          late_anchor?: boolean
           order_id?: string
           performed_by?: string | null
           previous_hash?: string | null

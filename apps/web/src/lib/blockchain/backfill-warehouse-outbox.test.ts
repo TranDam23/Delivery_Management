@@ -61,15 +61,15 @@ describe("buildBackfillCandidates", () => {
     expect(candidates.map((candidate) => candidate.warehouseEventId)).toEqual(["w-b"]);
   });
 
-  it("không bổ sung mốc cũ hơn mốc đã confirmed vì chain bất biến", () => {
+  it("đánh dấu cần ghi muộn khi đơn đã có mốc muộn hơn lên chain", () => {
     const delivery = { id: "d1", delivery_id: "dl", event_time: "2026-11-17T12:00:00Z", location_lat: null, location_lng: null, note: null, image_url: null, status_code: "DELIVERED", status_name: "Đã giao", chain_event_type: "DELIVERED", performed_by: USER };
     const candidates = buildBackfillCandidates(bundle({
       outbox: [confirmedOutbox("d1")],
       deliveryEvents: [delivery],
       warehouseEvents: [wh("w-a", "INBOUND", "2026-11-17T10:03:00Z"), wh("w-late", "INBOUND", "2026-11-17T13:00:00Z")],
     }));
-    expect(candidates.find((candidate) => candidate.warehouseEventId === "w-a")?.blockedReason).toContain("bất biến");
-    expect(candidates.find((candidate) => candidate.warehouseEventId === "w-late")?.blockedReason).toBeNull();
+    expect(candidates.find((candidate) => candidate.warehouseEventId === "w-a")).toMatchObject({ needsLateAnchor: true, blockedReason: null });
+    expect(candidates.find((candidate) => candidate.warehouseEventId === "w-late")).toMatchObject({ needsLateAnchor: false, blockedReason: null });
   });
 
   it("không bổ sung khi thiếu người thực hiện", () => {

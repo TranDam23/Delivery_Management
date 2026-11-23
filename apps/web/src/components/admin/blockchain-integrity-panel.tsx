@@ -3,6 +3,7 @@
 import { ArrowRight, CheckCircle2, ExternalLink, Search, ShieldAlert, ShieldCheck, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WarehouseOutboxBackfill } from "@/components/admin/blockchain-warehouse-backfill";
+import { BlockchainLateAnchor } from "@/components/admin/blockchain-late-anchor";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
@@ -163,7 +164,10 @@ function RowView({ row }: { row: ReplayRow }): React.JSX.Element {
   return <div className="rounded-dt border border-dt-border p-3 text-[12px]">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="font-medium">{row.label}</p>
-      <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${style.className}`}>{style.label}</span>
+      <div className="flex items-center gap-2">
+        {row.lateAnchor ? <span className="rounded-full border border-dt-border px-2 py-0.5 text-[10px] text-dt-muted">Ghi bổ sung muộn</span> : null}
+        <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${style.className}`}>{style.label}</span>
+      </div>
     </div>
     <div className="mt-2 grid gap-3 md:grid-cols-2">
       <div className="rounded-md bg-dt-panel2 p-2.5">
@@ -254,6 +258,7 @@ export function BlockchainIntegrityPanel(): React.JSX.Element {
   const [replayCode, setReplayCode] = useState("");
   return <div className="space-y-4">
     <WarehouseOutboxBackfill />
+    <BlockchainLateAnchor />
     <IntegrityReport onReplay={(code) => { setReplayCode(code); window.requestAnimationFrame(() => document.getElementById("blockchain-replay")?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
     <div id="blockchain-replay"><OrderReplay code={replayCode} onCodeChange={setReplayCode} /></div>
   </div>;

@@ -23,6 +23,7 @@ export function WarehouseOutboxBackfill(): React.JSX.Element {
   const [plan, setPlan] = useState<BackfillPlan | null>(null);
   const [result, setResult] = useState<BackfillApplyResult | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [allowLate, setAllowLate] = useState(false);
   const [busy, setBusy] = useState<"preview" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,10 +33,11 @@ export function WarehouseOutboxBackfill(): React.JSX.Element {
     if (dryRun) setResult(null);
     try {
       const codes = parseCodes(codesInput);
-      const body = JSON.stringify({ dryRun, ...(codes.length > 0 ? { trackingCodes: codes } : {}) });
+      const body = JSON.stringify({ dryRun, ...(dryRun ? {} : { allowLate }), ...(codes.length > 0 ? { trackingCodes: codes } : {}) });
       if (dryRun) {
         setPlan(await apiFetch<BackfillPlan>("/api/admin/blockchain/backfill-warehouse-outbox", { method: "POST", body }));
         setConfirmed(false);
+        setAllowLate(false);
       } else {
         const applied = await apiFetch<BackfillApplyResult>("/api/admin/blockchain/backfill-warehouse-outbox", { method: "POST", body });
         setResult(applied);
@@ -64,6 +66,7 @@ export function WarehouseOutboxBackfill(): React.JSX.Element {
       <div className="flex flex-wrap items-center gap-4 text-[12px]">
         <span className="text-dt-muted">Đã quét {plan.ordersScanned} đơn</span>
         <span className="inline-flex items-center gap-1 text-dt-green"><CheckCircle2 size={14} /> {plan.addable} sự kiện bổ sung được</span>
+        {plan.lateAddable > 0 ? <span className="inline-flex items-center gap-1 text-dt-yellow"><ShieldAlert size={14} /> {plan.lateAddable} sự kiện cần ghi muộn</span> : null}
         <span className={`inline-flex items-center gap-1 ${plan.blocked > 0 ? "text-dt-yellow" : "text-dt-muted"}`}><ShieldAlert size={14} /> {plan.blocked} sự kiện không nên bổ sung</span>
       </div>
       {plan.candidates.length === 0 ? <p className="text-[12px] text-dt-muted">Không có sự kiện kho nào thiếu Outbox.</p> : null}
@@ -71,15 +74,17 @@ export function WarehouseOutboxBackfill(): React.JSX.Element {
         {plan.candidates.map((candidate) => <div key={candidate.warehouseEventId} className={`rounded-dt border p-3 text-[12px] ${candidate.blockedReason ? "border-dt-yellow/30 bg-dt-yellow/5" : "border-dt-border"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p><span className="font-medium">{eventLabel(candidate.chainEventType)}</span> · <span className="text-dt-yellow">{candidate.trackingCode}</span> <span className="text-[10px] text-dt-muted">· {candidate.warehouseName ?? "Kho"} · {formatDateTime(candidate.eventTime)}</span></p>
-            <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${candidate.blockedReason ? "border-dt-yellow/40 text-dt-yellow" : "border-dt-green/40 bg-dt-green/10 text-dt-green"}`}>{candidate.blockedReason ? "Không bổ sung" : "Bổ sung được"}</span>
+            <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${candidate.blockedReason || candidate.needsLateAnchor ? "border-dt-yellow/40 text-dt-yellow" : "border-dt-green/40 bg-dt-green/10 text-dt-green"}`}>{candidate.blockedReason ? "Không bổ sung" : candidate.needsLateAnchor ? "Cần ghi muộn" : "Bổ sung được"}</span>
           </div>
           {candidate.blockedReason ? <p className="mt-2 text-[11px] leading-5 text-dt-muted">{candidate.blockedReason}</p> : null}
+          {candidate.needsLateAnchor ? <p className="mt-2 text-[11px] leading-5 text-dt-muted">Đơn đã có mốc muộn hơn lên blockchain. Chỉ gửi được nếu cho phép ghi muộn (mốc này sẽ nằm sau các mốc mới hơn trên chain).</p> : null}
         </div>)}
       </div>
 
-      {plan.addable > 0 && !result ? <div className="space-y-2 rounded-md border border-dt-border bg-dt-panel2 p-3">
+      {plan.addable + plan.lateAddable > 0 && !result ? <div className="space-y-2 rounded-md border border-dt-border bg-dt-panel2 p-3">
+        {plan.lateAddable > 0 ? <label className="flex items-start gap-2 text-[11px] leading-5"><input type="checkbox" className="mt-1" checked={allowLate} onChange={(event) => setAllowLate(event.target.checked)} /> Cho phép ghi muộn {plan.lateAddable} sự kiện của đơn đã có mốc muộn hơn lên chain (thứ tự trên chain sẽ khác thứ tự nghiệp vụ).</label> : null}
         <label className="flex items-start gap-2 text-[11px] leading-5"><input type="checkbox" className="mt-1" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> Tôi hiểu các mốc kho cũ này sẽ được ghi lên blockchain vào thời điểm hiện tại (thời gian thật của sự kiện vẫn nằm trong dữ liệu đã băm) và không thể xóa khỏi chain sau khi gửi.</label>
-        <Button onClick={() => void run(false)} disabled={!confirmed || busy !== null}>{busy === "apply" ? "Đang bổ sung..." : `Bổ sung ${plan.addable} sự kiện`}</Button>
+        <Button onClick={() => void run(false)} disabled={!confirmed || busy !== null}>{busy === "apply" ? "Đang bổ sung..." : `Bổ sung ${plan.addable + (allowLate ? plan.lateAddable : 0)} sự kiện`}</Button>
       </div> : null}
     </> : null}
 

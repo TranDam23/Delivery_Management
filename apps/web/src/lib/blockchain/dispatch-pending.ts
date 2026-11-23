@@ -52,6 +52,8 @@ interface BlockchainEventRow {
   transaction_hash: string | null;
   tx_status: string;
   delivery_event_id: string | null;
+  /** Admin cho phép ghi muộn: bỏ qua quy tắc thứ tự, mốc nghiệp vụ cũ được ghi sau các mốc đã lên chain. */
+  late_anchor: boolean;
   delivery_events: BusinessEventReference | BusinessEventReference[] | null;
   orders: {
     tracking_code: string;
@@ -287,7 +289,7 @@ async function loadEvent(
   const { data, error } = await supabase
     .from("blockchain_events")
     .select(
-      "id, order_id, event_type, event_data_hash, event_payload, performed_by, transaction_hash, tx_status, delivery_event_id, delivery_events(id, delivery_id, event_time, idempotency_result), orders(tracking_code, created_at, order_created_outbox_required, order_statuses(code))",
+      "id, order_id, event_type, event_data_hash, event_payload, performed_by, transaction_hash, tx_status, delivery_event_id, late_anchor, delivery_events(id, delivery_id, event_time, idempotency_result), orders(tracking_code, created_at, order_created_outbox_required, order_statuses(code))",
     )
     .eq("id", eventId)
     .maybeSingle();
@@ -759,7 +761,11 @@ async function processPendingBlockchainEvent(
       }
     }
 
-    const laterConfirmedEvent = businessEvents.find((candidate) => {
+    // Ghi muộn: admin đã chấp nhận ghi mốc cũ sau các mốc đã lên chain. Thời gian thật vẫn nằm trong payload đã băm.
+    // Các kiểm tra tính toàn vẹn khác (hash, nguồn dữ liệu, liên kết) vẫn áp dụng đầy đủ.
+    const enforceOrdering = event.late_anchor !== true;
+
+    const laterConfirmedEvent = enforceOrdering ? businessEvents.find((candidate) => {
       const candidateTime = getEventTimeMicros(candidate.eventTime);
       const isAfterTarget = targetBusinessEvent.sourceType === "order"
         ? candidate.sourceType !== "order"
@@ -768,12 +774,12 @@ async function processPendingBlockchainEvent(
         && candidate.blockchainEvent?.tx_status === BlockchainTransactionStatus.CONFIRMED
         && typeof candidate.blockchainEvent.transaction_hash === "string"
         && candidate.blockchainEvent.transaction_hash.trim() !== "";
-    });
+    }) : undefined;
     if (laterConfirmedEvent) {
       return fail("Blockchain event mục tiêu cũ hơn event đã confirmed.", 409);
     }
 
-    const previousEvent = businessEvents.find((candidate) => {
+    const previousEvent = enforceOrdering ? businessEvents.find((candidate) => {
       const candidateTime = getEventTimeMicros(candidate.eventTime);
       const isBeforeTarget = candidate.sourceType === "order"
         ? targetBusinessEvent.sourceType !== "order"
@@ -786,7 +792,7 @@ async function processPendingBlockchainEvent(
           || candidate.blockchainEvent.tx_status !== BlockchainTransactionStatus.CONFIRMED
           || !candidate.blockchainEvent.transaction_hash
         );
-    });
+    }) : undefined;
     if (previousEvent) {
       return fail("Blockchain event trước đó của order chưa confirmed.", 409);
     }

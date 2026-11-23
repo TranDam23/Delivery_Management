@@ -49,6 +49,8 @@ export interface OutboxEvent {
   block_number: number | null;
   tx_status: string;
   created_at: string;
+  /** Admin cho phép ghi muộn nên thứ tự trên chain có thể khác thứ tự nghiệp vụ. */
+  late_anchor?: boolean;
 }
 
 export interface DeliveryEventRow extends LiveDeliveryEvent {
@@ -109,6 +111,8 @@ export interface ReplayRow {
   db: ReplaySide | null;
   chain: { time: string | null; hash: string; transactionHash: string | null; blockNumber: number | null; index: number } | null;
   txStatus: string | null;
+  /** Mốc được ghi bổ sung muộn theo quyết định của admin. */
+  lateAnchor?: boolean;
 }
 
 export interface ReplayResult {
@@ -378,6 +382,7 @@ export function buildReplay(bundle: OrderBundle, chain: ChainEvent[] | null): Re
         }
         : null,
       txStatus: event.tx_status,
+      lateAnchor: event.late_anchor === true,
     });
   }
 
@@ -423,7 +428,8 @@ export function buildReplay(bundle: OrderBundle, chain: ChainEvent[] | null): Re
   rows.sort((a, b) => timeOf(a) - timeOf(b));
 
   // Thứ tự theo thời gian trong database có giống thứ tự ghi trên chain không.
-  const both = rows.filter((row) => row.db?.time && row.chain);
+  // Mốc ghi muộn cố ý nằm sau các mốc đã lên chain trước, nên không tính vào kiểm tra thứ tự.
+  const both = rows.filter((row) => row.db?.time && row.chain && !row.lateAnchor);
   let sequenceMatches: boolean | null = null;
   if (chain && both.length >= 2) {
     const byDb = [...both].sort((a, b) => Date.parse(a.db!.time!) - Date.parse(b.db!.time!)).map((row) => row.chain!.index);
