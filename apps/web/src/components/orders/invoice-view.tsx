@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowLeft, FileText, Mail, Printer, Tag } from "lucide-react";
-import { useEffect, useState } from "react";
+import JsBarcode from "jsbarcode";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/field";
@@ -128,82 +129,118 @@ function routePart(address: string, fromEnd: number): string {
   return parts[parts.length - fromEnd] ?? "—";
 }
 
-/** Phiếu gửi hàng khổ nhỏ, bố cục giống vận đơn TikTok Shop: mã QR + mã vận đơn, tuyến, người nhận, COD nổi bật. */
+/** Mã vạch Code 128 của mã vận đơn (vẽ bằng SVG, co giãn theo chiều rộng phiếu). */
+function Barcode({ value }: { value: string }): React.JSX.Element {
+  const ref = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const svg = ref.current;
+    if (!svg) return;
+    try {
+      JsBarcode(svg, value, { format: "CODE128", displayValue: false, margin: 0, height: 64, width: 2 });
+      const width = svg.getAttribute("width");
+      const height = svg.getAttribute("height");
+      if (width && height) svg.setAttribute("viewBox", `0 0 ${parseFloat(width)} ${parseFloat(height)}`);
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+      svg.setAttribute("preserveAspectRatio", "none");
+    } catch {
+      // Mã không mã hóa được: để trống, vẫn còn QR và mã chữ.
+    }
+  }, [value]);
+  return <svg ref={ref} role="img" aria-label={`Mã vạch ${value}`} className="h-[64px] w-full" />;
+}
+
+/**
+ * Phiếu gửi hàng khổ nhỏ, bố cục giống vận đơn TikTok Shop / J&T: hàng đầu 3 ô, mã vạch, mã phân tuyến lớn,
+ * cột trái thông tin người gửi/nhận, cột phải số kiện + mã QR, hàng dưới khối lượng/nội dung/cước và ô COD.
+ */
 function ShippingLabel({ invoice, qr }: { invoice: InvoiceData; qr: string | null }): React.JSX.Element {
   const totalWeight = invoice.items.reduce((sum, item) => sum + (item.weightKg ?? 0) * item.quantity, 0);
   const itemCount = invoice.items.reduce((sum, item) => sum + item.quantity, 0);
-  const fromWard = routePart(invoice.sender.address, 2);
   const toWard = routePart(invoice.receiver.address, 2);
-  const fromProvince = routePart(invoice.sender.address, 1);
   const toProvince = routePart(invoice.receiver.address, 1);
-  const collect = invoice.codAmount;
+  const fromProvince = routePart(invoice.sender.address, 1);
+  const serviceCode = invoice.serviceLabel.normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).map((word) => word[0] ?? "").join("").toUpperCase();
+  const contents = invoice.items.map((item) => `${item.name}${item.type ? ` (${item.type})` : ""} x${item.quantity}`).join("; ");
+  const cod = invoice.codAmount;
 
   return (
-    <article className="mx-auto w-full max-w-[420px] overflow-hidden rounded-lg border-2 border-gray-900 bg-white text-[12px] text-gray-900 shadow-lg print:max-w-[100mm] print:rounded-none print:shadow-none">
-      <header className="flex items-center justify-between bg-gray-900 px-3 py-2 text-white">
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded bg-dt-yellow text-[11px] font-black text-gray-900">DT</span>
-          <span className="text-sm font-bold tracking-wide">DeliverTrust</span>
+    <article className="mx-auto w-full max-w-[420px] border-2 border-gray-900 bg-white text-[11px] leading-snug text-gray-900 shadow-lg print:max-w-[100mm] print:shadow-none">
+      {/* Hàng đầu: logo | dịch vụ | mã dịch vụ */}
+      <div className="grid grid-cols-[1.1fr_1.4fr_0.8fr] border-b-2 border-gray-900">
+        <div className="flex items-center gap-1.5 border-r-2 border-gray-900 px-2 py-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-gray-900 text-[10px] font-black text-white">DT</span>
+          <span className="text-[13px] font-black">DeliverTrust</span>
         </div>
-        <span className="rounded bg-white px-2 py-0.5 text-[11px] font-bold uppercase text-gray-900">{invoice.serviceLabel}</span>
-      </header>
+        <div className="flex items-center justify-center border-r-2 border-gray-900 px-2 py-2 text-center text-[13px] font-black uppercase italic text-red-600">Giao {invoice.serviceLabel}</div>
+        <div className="flex items-center justify-center py-2 text-[20px] font-black">{serviceCode}</div>
+      </div>
 
-      <section className="flex items-center gap-3 border-b-2 border-dashed border-gray-400 px-3 py-3">
-        <div className="flex h-[112px] w-[112px] shrink-0 items-center justify-center border border-gray-300">
-          {qr
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={qr} alt={`Mã QR của đơn ${invoice.trackingCode}`} className="h-full w-full" />
-            : <span className="px-2 text-center text-[10px] text-gray-500">Không tải được mã QR</span>}
+      {/* Mã vạch + mã vận đơn */}
+      <div className="border-b-2 border-gray-900 px-4 pt-3 text-center">
+        <Barcode value={invoice.trackingCode} />
+        <p className="py-1 font-mono text-[12px] tracking-wide">{invoice.trackingCode}</p>
+      </div>
+
+      {/* Mã phân tuyến lớn (phường/tỉnh đích) */}
+      <div className="border-b-2 border-gray-900 px-2 py-3 text-center">
+        <p className="truncate text-[26px] font-black uppercase leading-none">{toWard}</p>
+        <p className="mt-1 truncate text-[11px] font-semibold uppercase text-gray-600">{fromProvince} → {toProvince}</p>
+      </div>
+
+      {/* Người gửi / người nhận | số kiện + QR */}
+      <div className="grid grid-cols-[1.9fr_1fr] border-b-2 border-gray-900">
+        <div className="border-r-2 border-gray-900">
+          <div className="border-b border-gray-900 px-2 py-2">
+            <p className="text-[10px] text-gray-600">Thông tin người gửi:</p>
+            <p className="font-bold">{invoice.sender.name} · {invoice.sender.phone}</p>
+            <p>{invoice.sender.address}</p>
+          </div>
+          <div className="px-2 py-2">
+            <p className="text-[10px] text-gray-600">Thông tin người nhận:</p>
+            <p className="text-[13px] font-black">{invoice.receiver.name} · {invoice.receiver.phone}</p>
+            <p className="text-[12px] font-semibold">{invoice.receiver.address}</p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="text-[10px] uppercase tracking-wide text-gray-500">Mã vận đơn</p>
-          <p className="break-all font-mono text-[17px] font-black leading-tight">{invoice.trackingCode}</p>
-          <p className="mt-1 text-[10px] text-gray-500">Quét mã QR khi nhập kho, xuất kho và giao hàng</p>
+        <div className="flex flex-col">
+          <div className="flex flex-1 flex-col items-center justify-center border-b border-gray-900 py-1">
+            <span className="text-[10px] text-gray-600">Số lượng</span>
+            <span className="text-[30px] font-black leading-none">{itemCount}</span>
+          </div>
+          <div className="flex items-center justify-center p-1.5">
+            {qr
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={qr} alt={`Mã QR của đơn ${invoice.trackingCode}`} className="h-[92px] w-[92px]" />
+              : <span className="px-1 text-center text-[10px] text-gray-500">Không tải được mã QR</span>}
+          </div>
         </div>
-      </section>
+      </div>
 
-      <section className="flex items-center justify-between gap-2 border-b border-gray-300 bg-gray-100 px-3 py-2">
-        <div className="min-w-0 text-center"><p className="truncate text-[15px] font-black">{fromWard}</p><p className="truncate text-[10px] text-gray-600">{fromProvince}</p></div>
-        <span className="text-lg font-black">→</span>
-        <div className="min-w-0 text-center"><p className="truncate text-[15px] font-black">{toWard}</p><p className="truncate text-[10px] text-gray-600">{toProvince}</p></div>
-      </section>
-
-      <section className="border-b border-gray-300 px-3 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Người nhận</p>
-        <p className="text-[15px] font-bold">{invoice.receiver.name} · {invoice.receiver.phone}</p>
-        <p className="mt-0.5 text-[12px] leading-snug">{invoice.receiver.address}</p>
-      </section>
-
-      <section className="border-b border-gray-300 px-3 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Người gửi</p>
-        <p className="font-semibold">{invoice.sender.name} · {invoice.sender.phone}</p>
-        <p className="text-[11px] leading-snug text-gray-700">{invoice.sender.address}</p>
-      </section>
-
-      <section className="border-b border-gray-300 px-3 py-2">
-        <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-gray-500"><span>Hàng hóa ({itemCount} sản phẩm)</span><span>Khối lượng: {totalWeight > 0 ? `${Math.round(totalWeight * 1000) / 1000} kg` : "—"}</span></div>
-        <ul className="mt-1 space-y-0.5">
-          {invoice.items.map((item, index) => <li key={index} className="flex justify-between gap-2"><span className="truncate">{item.name}{item.type ? ` (${item.type})` : ""}</span><span className="shrink-0">x{item.quantity}</span></li>)}
-        </ul>
-        {invoice.note ? <p className="mt-1 text-[11px] text-gray-700">Ghi chú: {invoice.note}</p> : null}
-      </section>
-
-      <section className="flex items-stretch">
-        <div className="flex-1 border-r border-gray-300 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wide text-gray-500">Phí vận chuyển</p>
-          <p className="font-bold">{formatVnd(invoice.shippingFee)}</p>
-          <p className="text-[10px] text-gray-600">{[invoice.shippingFeePayer, invoice.shippingPaid ? "Đã thanh toán" : "Chưa thanh toán"].filter(Boolean).join(" · ")}</p>
+      {/* Khối lượng, nội dung, cước | COD + chữ ký */}
+      <div className="grid grid-cols-[1.9fr_1fr] border-b-2 border-gray-900">
+        <div className="space-y-1 border-r-2 border-gray-900 px-2 py-2">
+          <p>TL tính phí: <strong>{totalWeight > 0 ? `${Math.round(totalWeight * 1000) / 1000} KG` : "—"}</strong></p>
+          <p>Nội dung hàng hóa: <strong>{contents || "—"}</strong></p>
+          <p>PTTT/Tổng cước phí: <strong>{[invoice.shippingPaymentMethod, formatVnd(invoice.shippingFee)].filter(Boolean).join(" · ")}</strong>{invoice.shippingFeePayer ? ` (${invoice.shippingFeePayer})` : ""}</p>
+          <p>Thanh toán cước: <strong>{invoice.shippingPaid ? "Đã thanh toán" : "Chưa thanh toán"}</strong></p>
         </div>
-        <div className={`flex-1 px-3 py-2 ${collect > 0 ? "bg-gray-900 text-white" : "bg-gray-100"}`}>
-          <p className={`text-[10px] uppercase tracking-wide ${collect > 0 ? "text-gray-300" : "text-gray-500"}`}>Tiền thu hộ COD</p>
-          <p className="text-xl font-black">{collect > 0 ? formatVnd(collect) : "0 đ"}</p>
-          <p className={`text-[10px] ${collect > 0 ? "text-gray-300" : "text-gray-600"}`}>{collect > 0 ? "Thu khi giao hàng" : "Không thu hộ"}</p>
+        <div className="flex flex-col">
+          <div className="border-b border-gray-900 px-2 py-2">
+            <p className="text-[10px] text-gray-600">Tiền thu hộ:</p>
+            <p className="text-[22px] font-black leading-tight">{cod > 0 ? "COD" : "0 đ"}</p>
+            {cod > 0 ? <p className="text-[13px] font-black">{formatVnd(cod)}</p> : <p className="text-[10px] text-gray-600">Không thu hộ</p>}
+          </div>
+          <div className="min-h-[56px] flex-1 px-2 py-2">
+            <p className="text-[10px] text-gray-600">Người nhận ký:</p>
+          </div>
         </div>
-      </section>
+      </div>
 
-      <footer className="border-t-2 border-dashed border-gray-400 px-3 py-2 text-center text-[10px] text-gray-500">
-        Ngày tạo đơn {formatDateTime(invoice.orderCreatedAt)}
-      </footer>
+      {/* Nhận xét */}
+      <div className="min-h-[44px] px-2 py-2">
+        <p><span className="text-gray-600">Nhận xét:</span> {invoice.note ?? ""}</p>
+        <p className="mt-1 text-[9px] text-gray-500">Ngày tạo đơn {formatDateTime(invoice.orderCreatedAt)} · Quét mã QR khi nhập kho, xuất kho và giao hàng.</p>
+      </div>
     </article>
   );
 }
