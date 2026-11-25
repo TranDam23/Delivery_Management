@@ -89,6 +89,7 @@ export type Database = {
           details: Json | null
           detected_at: string
           id: string
+          last_notified_at: string | null
           message: string
           order_id: string | null
           resolved_at: string | null
@@ -102,6 +103,7 @@ export type Database = {
           details?: Json | null
           detected_at?: string
           id?: string
+          last_notified_at?: string | null
           message: string
           order_id?: string | null
           resolved_at?: string | null
@@ -115,6 +117,7 @@ export type Database = {
           details?: Json | null
           detected_at?: string
           id?: string
+          last_notified_at?: string | null
           message?: string
           order_id?: string | null
           resolved_at?: string | null
@@ -2020,6 +2023,10 @@ export type Database = {
           order_id: string | null
           total_count: number
         }[]
+      }
+      renotify_unresolved_alerts: {
+        Args: { p_hours?: number }
+        Returns: number
       }
       search_orders_page_filtered: {
         Args: {

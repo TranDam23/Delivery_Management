@@ -20,7 +20,7 @@ interface AlertItem {
   orders: { tracking_code: string } | { tracking_code: string }[] | null;
 }
 interface AlertsResult { items: AlertItem[]; total: number; page: number; pageSize: number; lastScanAt?: string | null }
-interface ScanResult { scanned: number; late: number; stuck: number; invalidFlow: number; resolved: number }
+interface ScanResult { scanned: number; late: number; stuck: number; invalidFlow: number; resolved: number; renotified?: number }
 
 const TYPE_LABEL: Record<string, string> = {
   DELIVERY_LATE: "Đơn trễ hạn",
@@ -61,7 +61,7 @@ export function AlertsPage({ orderBasePath }: { orderBasePath: string }): React.
     setScanNotice(null);
     try {
       const scan = await apiFetch<ScanResult>("/api/alerts/scan", { method: "POST" });
-      setScanNotice(`Đã quét ${scan.scanned} đơn: ${scan.late} trễ hạn, ${scan.stuck} kẹt trạng thái, ${scan.invalidFlow} luồng bất thường mới; tự đóng ${scan.resolved} cảnh báo.`);
+      setScanNotice(`Đã quét ${scan.scanned} đơn: ${scan.late} trễ hạn, ${scan.stuck} kẹt trạng thái, ${scan.invalidFlow} luồng bất thường mới; tự đóng ${scan.resolved} cảnh báo; nhắc lại ${scan.renotified ?? 0} cảnh báo chưa xử lý.`);
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không quét được cảnh báo");

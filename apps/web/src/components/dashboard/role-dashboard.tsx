@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { DeliveryHomePage } from "@/components/delivery/delivery-home";
+import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { CustomerHome } from "@/components/dashboard/customer-home";
@@ -187,13 +188,15 @@ export function DesktopSidebar({
 }): React.JSX.Element {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  // Giữ nguyên vị trí cuộn của menu khi chuyển trang (mỗi trang dựng lại thanh menu từ đầu).
+  const navScroll = useScrollMemory(`dt-sidebar-scroll:${roleCode}`);
   const content = (
     <>
       <div className="shrink-0 px-5 pb-5 pt-6">
         <Brand />
       </div>
       <div className="mx-5 border-t border-dt-border" />
-      <div className="px-4 pb-4 pt-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-y-contain">
+      <div ref={navScroll.ref} onScroll={navScroll.onScroll} className="px-4 pb-4 pt-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-y-contain">
         <p className="px-3 text-[9px] font-semibold uppercase tracking-[0.16em] text-dt-muted">Không gian làm việc</p>
         <nav className="mt-3 space-y-1" aria-label={`Điều hướng ${ROLE_LABEL[roleCode]}`}>
           {navItems.map((item) => {

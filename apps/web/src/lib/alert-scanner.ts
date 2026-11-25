@@ -17,6 +17,8 @@ export interface AlertScanResult {
   stuck: number;
   invalidFlow: number;
   resolved: number;
+  /** Số cảnh báo chưa giải quyết được nhắc lại trong lần quét này. */
+  renotified: number;
 }
 
 interface ScanOrder {
@@ -53,7 +55,7 @@ async function numberSetting(key: string, fallback: number): Promise<number> {
  */
 export async function scanOperationalAlerts(now = new Date()): Promise<AlertScanResult> {
   const db = getSupabaseServiceClient();
-  const result: AlertScanResult = { scanned: 0, late: 0, stuck: 0, invalidFlow: 0, resolved: 0 };
+  const result: AlertScanResult = { scanned: 0, late: 0, stuck: 0, invalidFlow: 0, resolved: 0, renotified: 0 };
   const stuckHours = await numberSetting("STUCK_STATUS_HOURS", 24);
 
   const { data: orderRows, error } = await db.from("orders")
@@ -170,6 +172,13 @@ export async function scanOperationalAlerts(now = new Date()): Promise<AlertScan
     if (resolveError) throw new Error(resolveError.message);
     result.resolved = resolvedIds.length;
   }
+  // Nhắc lại các cảnh báo vẫn chưa được giải quyết sau mỗi ALERT_RENOTIFY_HOURS giờ (mặc định 12).
+  // Chạy sau bước tự đóng để không nhắc những cảnh báo của đơn đã kết thúc.
+  const renotifyHours = await numberSetting("ALERT_RENOTIFY_HOURS", 12);
+  const { data: renotified, error: renotifyError } = await db.rpc("renotify_unresolved_alerts", { p_hours: renotifyHours });
+  if (renotifyError) throw new Error(renotifyError.message);
+  result.renotified = Number(renotified ?? 0);
+
   await db.from("system_settings").upsert(
     { key: LAST_SCAN_KEY, value: now.toISOString(), description: "Lần quét cảnh báo tự động gần nhất" },
     { onConflict: "key" },

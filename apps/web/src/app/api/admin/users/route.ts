@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
-import { OPERATIONAL_ROLE_CODES, resolveWarehouseAssignment } from "@/lib/admin-user-rules";
+import { OPERATIONAL_ROLE_CODES, PHONE_IN_USE_MESSAGE, isPhoneInUse, resolveWarehouseAssignment } from "@/lib/admin-user-rules";
 import { writeAuditLog } from "@/lib/audit";
 import { getAuthFromRequest, hashPassword } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
@@ -36,6 +36,19 @@ export async function POST(request: NextRequest) {
   const input = parsed.data;
   if (!OPERATIONAL_ROLE_CODES.includes(input.role_code) && input.warehouse_id) {
     return fail("Chỉ tài khoản vận hành mới được gán kho", 400);
+  }
+  // Tài khoản vận hành không có kho thì không làm được việc (báo "chưa được gán kho phụ trách"), nên bắt buộc chọn kho.
+  if (OPERATIONAL_ROLE_CODES.includes(input.role_code) && !input.warehouse_id) {
+    return fail("Vai trò vận hành phải được gán kho phụ trách khi tạo tài khoản", 400);
+  }
+  // Khách hàng cần liên hệ được với nhân viên giao hàng nên số điện thoại là bắt buộc.
+  if (input.role_code === RoleCode.DELIVERY_STAFF && !input.phone) {
+    return fail("Nhân viên giao hàng phải có số điện thoại", 400);
+  }
+  if (input.phone) {
+    const phoneCheck = await isPhoneInUse(input.phone);
+    if (phoneCheck.error) return fail(phoneCheck.error, 500);
+    if (phoneCheck.inUse) return fail(PHONE_IN_USE_MESSAGE, 409);
   }
   const assignment = await resolveWarehouseAssignment(input.role_code, input.warehouse_id ?? null);
   if (assignment.error) return fail(assignment.error, assignment.status);

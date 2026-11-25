@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { MobileNavDrawer } from "@/components/layout/mobile-nav-drawer";
 import { NotificationUnreadBadge } from "@/components/notifications/unread-badge";
+import { useScrollMemory } from "@/lib/use-scroll-memory";
 
 /**
  * Menu khach hang dung chung cho ca luong gui va nhan. Muc nao chua
@@ -26,6 +27,8 @@ const CUSTOMER_NAV: { label: string; href?: string }[] = [
 
 export function CustomerSidebar(): React.JSX.Element {
   const pathname = usePathname();
+  // Giữ nguyên vị trí cuộn của menu khi chuyển trang.
+  const navScroll = useScrollMemory("dt-sidebar-scroll:customer");
 
   const content = (
     <>
@@ -33,7 +36,7 @@ export function CustomerSidebar(): React.JSX.Element {
       <p className="shrink-0 text-[10px] text-dt-muted">Khách hàng</p>
       <div className="my-2 h-px shrink-0 bg-dt-border" />
 
-      <nav className="flex flex-col gap-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-y-contain">
+      <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="flex flex-col gap-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-y-contain">
         {CUSTOMER_NAV.map((item) => {
           const active = item.href ? pathname.startsWith(item.href) : false;
           const content = (

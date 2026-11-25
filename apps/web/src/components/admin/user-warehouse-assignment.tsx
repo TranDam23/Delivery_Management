@@ -194,9 +194,17 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
 
   async function createUser(event: React.FormEvent): Promise<void> {
     event.preventDefault();
-    setCreating(true);
     setError(null);
     setNotice(null);
+    if (OPERATIONAL_ROLES.has(form.role_code) && !form.warehouse_id) {
+      setError("Vui lòng chọn kho phụ trách cho tài khoản vận hành.");
+      return;
+    }
+    if (form.role_code === RoleCode.DELIVERY_STAFF && !form.phone.trim()) {
+      setError("Nhân viên giao hàng phải có số điện thoại.");
+      return;
+    }
+    setCreating(true);
     try {
       await apiFetch("/api/admin/users", {
         method: "POST",
@@ -249,13 +257,13 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
             <TextField label="Họ tên" required value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} />
             <TextField label="Email" type="email" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
             <TextField label="Mật khẩu (tối thiểu 8 ký tự)" type="password" required minLength={8} autoComplete="new-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
-            <TextField label="Số điện thoại" inputMode="numeric" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+            <TextField label="Số điện thoại" inputMode="numeric" required={form.role_code === RoleCode.DELIVERY_STAFF} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
             <SelectField label="Vai trò" value={form.role_code} onChange={(event) => setForm({ ...form, role_code: event.target.value, warehouse_id: "" })}>
               {ROLE_OPTIONS.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
             </SelectField>
             {OPERATIONAL_ROLES.has(form.role_code) ? (
               <WarehouseAssignmentPicker
-                label="Kho phụ trách"
+                label="Kho phụ trách (bắt buộc)"
                 warehouses={warehousesForRole(form.role_code)}
                 value={form.warehouse_id}
                 onChange={(warehouse_id) => setForm({ ...form, warehouse_id })}

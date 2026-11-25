@@ -10,14 +10,15 @@ const navigation = [
   { href: "/tra-cuu", label: "Tra cứu vận đơn" },
   { href: "/gui-hang", label: "Gửi hàng" },
   { href: "/tra-lai-ma", label: "Tra lại mã" },
-  { href: "/#tinh-nang", label: "Tính năng" },
-  { href: "/#cach-hoat-dong", label: "Cách hoạt động" },
-  { href: "/#minh-bach", label: "Blockchain" },
+  { href: "/tinh-nang", label: "Tính năng" },
+  { href: "/cach-hoat-dong", label: "Cách hoạt động" },
+  { href: "/blockchain", label: "Blockchain" },
 ] as const;
 
 function isPublicPath(pathname: string): boolean {
   return pathname === "/" || pathname === "/login" || pathname === "/gui-hang"
     || pathname === "/tra-lai-ma" || pathname === "/tra-cuu" || pathname.startsWith("/tra-cuu/")
+    || pathname === "/tinh-nang" || pathname === "/cach-hoat-dong" || pathname === "/blockchain"
     || pathname === "/terms" || pathname === "/privacy";
 }
 

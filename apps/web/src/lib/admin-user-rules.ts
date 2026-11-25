@@ -4,6 +4,17 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 /** Vai trò vận hành phải gắn với một kho; các vai trò khác thì không. */
 export const OPERATIONAL_ROLE_CODES: readonly string[] = [RoleCode.DISPATCHER, RoleCode.DELIVERY_STAFF, RoleCode.WAREHOUSE_STAFF];
 
+/** Số điện thoại đã thuộc về tài khoản khác chưa (bỏ qua chính tài khoản đang sửa). */
+export async function isPhoneInUse(phone: string, excludeUserId?: string): Promise<{ inUse: boolean; error: string | null }> {
+  let query = getSupabaseServiceClient().from("users").select("id").eq("phone", phone).limit(1);
+  if (excludeUserId) query = query.neq("id", excludeUserId);
+  const { data, error } = await query;
+  if (error) return { inUse: false, error: error.message };
+  return { inUse: (data ?? []).length > 0, error: null };
+}
+
+export const PHONE_IN_USE_MESSAGE = "Số điện thoại này đã được dùng cho tài khoản khác";
+
 export interface WarehouseAssignment {
   province: string | null;
   error: string | null;

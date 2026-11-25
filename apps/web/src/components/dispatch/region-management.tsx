@@ -166,7 +166,6 @@ export function RegionManagementPage(): React.JSX.Element {
   const [areas, setAreas] = useState<Area[]>([]);
   const [canManageProvinces, setCanManageProvinces] = useState(false);
   const [provinceId, setProvinceId] = useState<string | null>(null);
-  const [districtId, setDistrictId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -191,10 +190,8 @@ export function RegionManagementPage(): React.JSX.Element {
   const provinces = useMemo(() => sortByName(areas.filter((area) => area.level === "PROVINCE")), [areas]);
   // Điều phối viên chỉ nhận về đúng một tỉnh nên tự chọn sẵn.
   const activeProvinceId = provinceId ?? (provinces.length === 1 ? provinces[0]?.id ?? null : null);
-  const districts = useMemo(() => sortByName(areas.filter((area) => area.level === "DISTRICT" && area.parent_id === activeProvinceId)), [areas, activeProvinceId]);
-  const activeDistrictId = districtId && districts.some((area) => area.id === districtId) ? districtId : null;
-  // Phường/xã nằm dưới quận/huyện đã chọn; nếu chưa chọn quận thì hiện phường/xã trực thuộc tỉnh (mô hình 2 cấp).
-  const wardParentId = activeDistrictId ?? activeProvinceId;
+  // Địa chỉ 2 cấp: phường/xã trực thuộc tỉnh/thành phố, không có cấp quận/huyện.
+  const wardParentId = activeProvinceId;
   const wards = useMemo(() => sortByName(areas.filter((area) => area.level === "WARD" && area.parent_id === wardParentId)), [areas, wardParentId]);
 
   async function mutate(action: () => Promise<unknown>, success: string): Promise<boolean> {
@@ -238,43 +235,28 @@ export function RegionManagementPage(): React.JSX.Element {
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-5 py-6 md:px-8 md:py-8">
         <PageHeader
           heading="Quản lý khu vực"
-          subtitle="Danh mục tỉnh/thành phố, quận/huyện (nếu có) và phường/xã phục vụ phân loại đơn hàng và mạng kho."
+          subtitle="Danh mục tỉnh/thành phố và phường/xã phục vụ phân loại đơn hàng và mạng kho."
           action={<Button variant="secondary" disabled={loading} onClick={() => void load()}><RefreshCw size={14} /> Tải lại</Button>}
         />
         {error ? <p role="alert" className="rounded-dt border border-dt-red/40 bg-dt-red/10 px-4 py-3 text-[12px] text-red-200">{error}</p> : null}
         {notice ? <p role="status" className="rounded-dt border border-dt-green/30 bg-dt-green/10 px-4 py-3 text-[12px] text-dt-green">{notice}</p> : null}
         <p className="text-[11px] text-dt-muted">
-          Khu vực đang có kho hoặc địa chỉ sử dụng không thể xóa hay đổi tên; hãy chuyển sang &quot;Tạm dừng&quot;. Khu vực tạm dừng không còn xuất hiện khi chọn địa chỉ và không nhận đơn mới; kho mới chỉ đặt được ở khu vực đã có trong danh mục. {canManageProvinces ? "" : "Bạn chỉ quản lý quận/huyện và phường/xã trong tỉnh phụ trách."}
+          Khu vực đang có kho hoặc địa chỉ sử dụng không thể xóa hay đổi tên; hãy chuyển sang &quot;Tạm dừng&quot;. Khu vực tạm dừng không còn xuất hiện khi chọn địa chỉ và không nhận đơn mới; kho mới chỉ đặt được ở khu vực đã có trong danh mục. {canManageProvinces ? "" : "Bạn chỉ quản lý phường/xã trong tỉnh phụ trách."}
         </p>
 
         {loading ? <p className="text-[12px] text-dt-muted">Đang tải...</p> : (
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-2">
             <AreaColumn
               level="PROVINCE"
               items={provinces}
               selectedId={activeProvinceId}
-              onSelect={(id) => { setProvinceId(id); setDistrictId(null); }}
+              onSelect={(id) => setProvinceId(id)}
               canManage={canManageProvinces}
               canAdd
               searchable
               emptyHint="Chưa có tỉnh/thành phố"
               busy={busy}
               onAdd={add("PROVINCE", null)}
-              onRename={rename}
-              onToggle={toggle}
-              onDelete={remove}
-            />
-            <AreaColumn
-              level="DISTRICT"
-              items={districts}
-              selectedId={activeDistrictId}
-              onSelect={(id) => setDistrictId((current) => (current === id ? null : id))}
-              canManage
-              canAdd={Boolean(activeProvinceId)}
-              searchable
-              emptyHint={activeProvinceId ? "Tỉnh này chưa có quận/huyện" : "Chọn một tỉnh/thành phố"}
-              busy={busy}
-              onAdd={add("DISTRICT", activeProvinceId)}
               onRename={rename}
               onToggle={toggle}
               onDelete={remove}

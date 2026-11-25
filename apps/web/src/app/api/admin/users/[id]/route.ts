@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode, UserStatus } from "@delivery/shared";
-import { OPERATIONAL_ROLE_CODES, resolveWarehouseAssignment } from "@/lib/admin-user-rules";
+import { OPERATIONAL_ROLE_CODES, PHONE_IN_USE_MESSAGE, isPhoneInUse, resolveWarehouseAssignment } from "@/lib/admin-user-rules";
 import { writeAuditLog } from "@/lib/audit";
 import { adminUserDetailController } from "@/controllers/admin-user-detail.controller";
 import { getAuthFromRequest } from "@/lib/auth";
@@ -56,6 +56,11 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   if (!currentRole) return fail("Tài khoản chưa có vai trò hợp lệ", 409);
 
   const nextRole: string = input.role_code ?? currentRole;
+  if (input.phone && input.phone !== target.phone) {
+    const phoneCheck = await isPhoneInUse(input.phone, id);
+    if (phoneCheck.error) return fail(phoneCheck.error, 500);
+    if (phoneCheck.inUse) return fail(PHONE_IN_USE_MESSAGE, 409);
+  }
   const nextStatus = input.status ?? target.status;
   if (id === auth.userId && (nextRole !== RoleCode.ADMIN || nextStatus !== UserStatus.ACTIVE)) {
     return fail("Không thể tự hạ quyền hoặc khóa chính tài khoản đang đăng nhập", 400);
