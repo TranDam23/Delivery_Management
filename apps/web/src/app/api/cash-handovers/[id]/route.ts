@@ -11,6 +11,8 @@ interface RouteParams { params: Promise<{ id: string }> }
 const actionSchema = z.object({
   action: z.enum(["confirm", "reject"]),
   note: z.string().trim().max(300).optional(),
+  /** Số tiền nhân viên kho đếm được. Xác nhận thì phải khớp phiếu; từ chối thì ghi lại để thấy sai lệch. */
+  received_amount: z.number().finite().min(0).max(1_000_000_000).optional(),
 });
 
 /**
@@ -35,9 +37,14 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   if (!handover) return fail("Không tìm thấy phiếu nộp tiền", 404);
   if (scope.ids !== null && !scope.ids.includes(handover.warehouse_id)) return fail("Phiếu này không thuộc kho phụ trách của bạn", 403);
   if (handover.status !== "pending") return fail("Phiếu đã được xử lý", 409);
+  const expected = Number(handover.cod_amount) + Number(handover.fee_amount);
+  const received = parsed.data.received_amount;
+  if (parsed.data.action === "confirm" && received !== undefined && Math.round(received) !== Math.round(expected)) {
+    return fail(`Số tiền đếm được (${received.toLocaleString("vi-VN")}đ) không khớp phiếu (${expected.toLocaleString("vi-VN")}đ). Hãy từ chối phiếu và ghi rõ thiếu hoặc dư để shipper lập lại.`, 409);
+  }
 
   const rpcName = parsed.data.action === "confirm" ? "confirm_cash_handover" : "reject_cash_handover";
-  const { error } = await db.rpc(rpcName, { p_id: id, p_user: auth.userId, p_note: parsed.data.note ?? "" });
+  const { error } = await db.rpc(rpcName, { p_id: id, p_user: auth.userId, p_note: parsed.data.note ?? "", p_received: received ?? null });
   if (error) {
     if (error.message.includes("HANDOVER_NOT_PENDING")) return fail("Phiếu đã được xử lý bởi người khác", 409);
     return fail(error.message, 500);
@@ -48,7 +55,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     entityType: "cash_handover",
     entityId: id,
     oldData: { status: "pending" },
-    newData: { status: parsed.data.action === "confirm" ? "confirmed" : "rejected", cod: Number(handover.cod_amount), fee: Number(handover.fee_amount), note: parsed.data.note ?? null },
+    newData: { status: parsed.data.action === "confirm" ? "confirmed" : "rejected", cod: Number(handover.cod_amount), fee: Number(handover.fee_amount), expected, received: received ?? null, difference: received === undefined ? null : received - expected, note: parsed.data.note ?? null },
     request,
   });
   return ok({ id, status: parsed.data.action === "confirm" ? "confirmed" : "rejected" });

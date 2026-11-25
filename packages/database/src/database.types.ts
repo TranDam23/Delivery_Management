@@ -360,6 +360,7 @@ export type Database = {
           fee_amount: number
           id: string
           note: string | null
+          received_amount: number | null
           shipper_id: string
           status: string
           submitted_at: string
@@ -373,6 +374,7 @@ export type Database = {
           fee_amount?: number
           id?: string
           note?: string | null
+          received_amount?: number | null
           shipper_id: string
           status?: string
           submitted_at?: string
@@ -386,6 +388,7 @@ export type Database = {
           fee_amount?: number
           id?: string
           note?: string | null
+          received_amount?: number | null
           shipper_id?: string
           status?: string
           submitted_at?: string
@@ -420,7 +423,12 @@ export type Database = {
           order_id: string
           reconciled_at: string | null
           reconciled_by: string | null
+          remit_account: string | null
+          remit_amount: number | null
+          remit_fee: number
+          remit_method: string | null
           remit_note: string | null
+          remit_reference: string | null
           remitted_at: string | null
           remitted_by: string | null
           status: Database["public"]["Enums"]["cod_transaction_status"]
@@ -436,7 +444,12 @@ export type Database = {
           order_id: string
           reconciled_at?: string | null
           reconciled_by?: string | null
+          remit_account?: string | null
+          remit_amount?: number | null
+          remit_fee?: number
+          remit_method?: string | null
           remit_note?: string | null
+          remit_reference?: string | null
           remitted_at?: string | null
           remitted_by?: string | null
           status?: Database["public"]["Enums"]["cod_transaction_status"]
@@ -452,7 +465,12 @@ export type Database = {
           order_id?: string
           reconciled_at?: string | null
           reconciled_by?: string | null
+          remit_account?: string | null
+          remit_amount?: number | null
+          remit_fee?: number
+          remit_method?: string | null
           remit_note?: string | null
+          remit_reference?: string | null
           remitted_at?: string | null
           remitted_by?: string | null
           status?: Database["public"]["Enums"]["cod_transaction_status"]
@@ -2098,7 +2116,7 @@ export type Database = {
         Returns: Json
       }
       confirm_cash_handover: {
-        Args: { p_id: string; p_note: string; p_user: string }
+        Args: { p_id: string; p_note: string; p_received?: number | null; p_user: string }
         Returns: undefined
       }
       create_cash_handover: {
@@ -2142,7 +2160,7 @@ export type Database = {
         Returns: undefined
       }
       reject_cash_handover: {
-        Args: { p_id: string; p_note: string; p_user: string }
+        Args: { p_id: string; p_note: string; p_received?: number | null; p_user: string }
         Returns: undefined
       }
       reset_password_with_token: {

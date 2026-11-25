@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Download, Printer, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OrderStatusCode, type Paginated } from "@delivery/shared";
 import { PageHeader } from "@/components/layout/page-header";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
+import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { addressText, formatDateTime, formatVnd, relationValue, statusClass, statusLabel, type OrderListItem } from "@/lib/order-ui";
 
 const STATUS_OPTIONS = Object.values(OrderStatusCode);
@@ -24,6 +25,7 @@ export function StaffOrdersPage({ basePath, heading, subtitle }: { basePath: str
   const [toDate, setToDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const pageSize = 20;
   const requestIdRef = useRef(0);
   const initialLoadRef = useRef(false);
@@ -64,10 +66,27 @@ export function StaffOrdersPage({ basePath, heading, subtitle }: { basePath: str
     return () => clearTimeout(timer);
   }, [load]);
 
+  async function exportOrders(): Promise<void> {
+    setExporting(true);
+    setError(null);
+    const query = new URLSearchParams();
+    if (status) query.set("status", status);
+    if (search.trim()) query.set("q", search.trim());
+    if (fromDate) query.set("from", fromDate);
+    if (toDate) query.set("to", toDate);
+    try {
+      await downloadAuthenticatedFile(`/api/orders/export?${query.toString()}`, "don-hang.csv");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Không xuất được danh sách đơn hàng");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return <div className="mx-auto max-w-[1440px] px-5 py-6 md:px-8 md:py-8">
-    <PageHeader heading={heading} subtitle={subtitle} action={<Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? "animate-spin" : undefined} /> Làm mới</Button>} />
-    <Card className="mt-5">
+    <PageHeader heading={heading} subtitle={subtitle} action={<div className="flex flex-wrap gap-2 print:hidden"><Button variant="secondary" onClick={() => void exportOrders()} disabled={exporting || total === 0}><Download size={14} /> {exporting ? "Đang xuất..." : "Xuất Excel (.csv)"}</Button><Button variant="secondary" onClick={() => window.print()}><Printer size={14} /> In / lưu PDF</Button><Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? "animate-spin" : undefined} /> Làm mới</Button></div>} />
+    <Card className="mt-5 print:hidden">
       <div className="grid gap-3 md:grid-cols-5">
         <TextField label="Tìm mã, tên hoặc số điện thoại" value={search} maxLength={100} placeholder="Mã vận đơn hoặc liên hệ" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
         <SelectField label="Trạng thái" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>

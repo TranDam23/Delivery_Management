@@ -83,6 +83,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Cảnh báo", icon: AlertTriangle, href: "/dashboard/admin/alerts" },
   { label: "Gợi ý AI", icon: Sparkles, href: "/dashboard/admin/ai-insights" },
   { label: "Nhật ký thao tác", icon: FileCheck2, href: "/dashboard/admin/audit-logs" },
+  { label: "Cấu hình hệ thống", icon: Settings, href: "/dashboard/admin/settings" },
   { label: "Thông báo", icon: Bell, href: "/dashboard/admin/notifications" },
   { label: "Hồ sơ cá nhân", icon: Settings, href: "/dashboard/admin/account" },
 ];
@@ -253,7 +254,7 @@ export function DesktopSidebar({
 
   return (
     <>
-      <aside className="hidden w-[246px] shrink-0 flex-col border-r border-dt-border bg-dt-side lg:sticky lg:top-0 lg:flex lg:h-dvh lg:self-start lg:overflow-hidden">
+      <aside className="hidden w-[246px] shrink-0 flex-col border-r border-dt-border bg-dt-side print:!hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:self-start lg:overflow-hidden">
         {content}
       </aside>
       <MobileNavDrawer brand={<Brand />}>{content}</MobileNavDrawer>

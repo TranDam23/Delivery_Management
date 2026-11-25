@@ -1,11 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { HANDOVER_STATUS_LABEL, type HandoverItem, type HandoverSummary } from "@/lib/cash-handover";
+import { Button } from "@/components/ui/button";
+import { TextField } from "@/components/ui/field";
+import { Modal } from "@/components/ui/modal";
+import { HANDOVER_STATUS_LABEL, type HandoverItem, type HandoverSummary, type ShipperHolding } from "@/lib/cash-handover";
 import { apiFetch } from "@/lib/api-client";
 import { formatDateTime, formatVnd } from "@/lib/order-ui";
 
-interface HandoverResult { pending: HandoverItem[]; handovers: HandoverSummary[] }
+interface HandoverResult { pending: HandoverItem[]; handovers: HandoverSummary[]; holdings?: ShipperHolding[]; deadlineHours?: number }
+
+function hoursSince(iso: string | null | undefined): number {
+  return iso ? Math.floor((Date.now() - Date.parse(iso)) / (60 * 60 * 1000)) : 0;
+}
 
 const KIND_LABEL: Record<HandoverItem["kind"], string> = { cod: "COD", shipping_fee: "Phí vận chuyển" };
 const STATUS_TONE: Record<HandoverSummary["status"], string> = {
@@ -32,6 +39,10 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Nhân viên kho đếm tiền trước khi xác nhận phiếu: nhập số đếm được để đối chiếu với phiếu.
+  const [counting, setCounting] = useState<HandoverSummary | null>(null);
+  const [countedText, setCountedText] = useState("");
+  const [countNote, setCountNote] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,15 +79,23 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
       const reason = window.prompt("Lý do từ chối phiếu (ví dụ: nộp thiếu tiền):", "");
       if (!reason?.trim()) return;
       note = reason.trim();
-    } else if (!window.confirm(`Xác nhận đã nhận đủ ${formatVnd(handover.codAmount + handover.feeAmount)} từ ${handover.shipperName}?`)) {
+    } else {
+      setCounting(handover);
+      setCountedText("");
+      setCountNote("");
       return;
     }
+    await submitDecision(handover, action, note, undefined);
+  }
+
+  async function submitDecision(handover: HandoverSummary, action: "confirm" | "reject", note: string | undefined, received: number | undefined): Promise<void> {
     setBusyId(handover.id);
     setError(null);
     setNotice(null);
     try {
-      await apiFetch(`/api/cash-handovers/${handover.id}`, { method: "PATCH", body: JSON.stringify({ action, note }) });
+      await apiFetch(`/api/cash-handovers/${handover.id}`, { method: "PATCH", body: JSON.stringify({ action, note, received_amount: received }) });
       setNotice(action === "confirm" ? "Đã xác nhận nhận tiền." : "Đã từ chối phiếu; shipper sẽ lập phiếu lại.");
+      setCounting(null);
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không xử lý được phiếu");
@@ -102,12 +121,42 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
       <p className="font-medium">Tiền mặt đã thu, chưa nộp</p>
       {(result?.pending.length ?? 0) === 0 ? <p className="mt-2 text-sm text-dt-muted">{loading ? "Đang tải…" : "Không có khoản nào cần nộp."}</p> : <>
         <p className="mt-2 text-sm">COD <strong className="text-dt-yellow">{formatVnd(pendingCod)}</strong> + phí vận chuyển <strong className="text-dt-yellow">{formatVnd(pendingFee)}</strong> = <strong className="text-dt-yellow">{formatVnd(pendingCod + pendingFee)}</strong></p>
+        {(() => {
+          const deadline = result?.deadlineHours ?? 24;
+          const oldest = (result?.pending ?? []).filter((item) => item.collectedAt).map((item) => item.collectedAt as string).sort()[0];
+          const held = hoursSince(oldest);
+          if (!oldest) return null;
+          return held >= deadline
+            ? <p role="alert" className="mt-3 rounded-md border border-dt-red/40 bg-dt-red/10 px-3 py-2 text-xs text-red-200">Khoản COD cũ nhất đã giữ {held} giờ, quá hạn nộp ({deadline} giờ). Hãy nộp tiền về bưu cục ngay.</p>
+            : <p className="mt-3 text-xs text-dt-muted">Hạn nộp COD: {deadline} giờ kể từ lúc thu. Khoản cũ nhất đã giữ {held} giờ.</p>;
+        })()}
         <ItemList items={result?.pending ?? []} />
         <button type="button" disabled={busyId === "new"} onClick={() => void submitHandover()} className="mt-4 w-full rounded-dt bg-dt-yellow px-4 py-3 text-sm font-medium text-dt-bg disabled:opacity-50">Lập phiếu nộp {formatVnd(pendingCod + pendingFee)}</button>
       </>}
     </section> : <div className="flex flex-wrap gap-2">
       {FILTERS.map(([value, label]) => <button key={value} type="button" onClick={() => setFilter(value)} className={`rounded-full px-3 py-1.5 text-xs ${filter === value ? "bg-dt-yellow text-dt-bg" : "bg-dt-panel2 text-dt-muted hover:text-dt-text"}`}>{label}</button>)}
     </div>}
+
+    {mode === "staff" ? <section className="rounded-dt border border-dt-border bg-dt-panel p-4">
+      <p className="font-medium">Shipper đang giữ tiền chưa nộp</p>
+      <p className="mt-1 text-xs text-dt-muted">Tiền mặt COD và cước thu bằng tiền mặt shipper đã thu nhưng chưa lập phiếu nộp. Dùng để chuẩn bị kiểm đếm và nhắc shipper nộp đúng hạn ({result?.deadlineHours ?? 24} giờ kể từ lúc thu).</p>
+      {(result?.holdings?.length ?? 0) === 0 ? <p className="mt-3 text-sm text-dt-muted">{loading ? "Đang tải…" : "Không có shipper nào đang giữ tiền chưa nộp."}</p> : <ul className="mt-3 divide-y divide-dt-border/70">
+        {result?.holdings?.map((holding) => {
+          const held = hoursSince(holding.oldestCollectedAt);
+          const overdue = holding.oldestCollectedAt !== null && held >= (result?.deadlineHours ?? 24);
+          return <li key={holding.shipperId} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <div>
+              <p className="font-medium">{holding.shipperName}</p>
+              <p className="text-xs text-dt-muted">{holding.itemCount} khoản · COD {formatVnd(holding.codAmount)} · Cước tiền mặt {formatVnd(holding.feeAmount)}</p>
+            </div>
+            <div className="text-right">
+              <p className="font-semibold text-dt-yellow">{formatVnd(holding.codAmount + holding.feeAmount)}</p>
+              {holding.oldestCollectedAt ? <p className={`text-[11px] ${overdue ? "text-red-300" : "text-dt-muted"}`}>{overdue ? `Quá hạn · giữ ${held} giờ` : `Giữ ${held} giờ`}</p> : null}
+            </div>
+          </li>;
+        })}
+      </ul>}
+    </section> : null}
 
     <section className="space-y-3">
       <p className="font-medium">{mode === "shipper" ? "Lịch sử phiếu nộp" : "Danh sách phiếu"}</p>
@@ -118,6 +167,11 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
             <p className="font-medium">{formatVnd(handover.codAmount + handover.feeAmount)} <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] ${STATUS_TONE[handover.status]}`}>{HANDOVER_STATUS_LABEL[handover.status]}</span></p>
             <p className="mt-1 text-xs text-dt-muted">{handover.shipperName} → {handover.warehouseName} · {formatDateTime(handover.submittedAt)}</p>
             <p className="text-xs text-dt-muted">COD {formatVnd(handover.codAmount)} · Phí vận chuyển {formatVnd(handover.feeAmount)}</p>
+            {handover.receivedAmount !== null ? (() => {
+              const expected = handover.codAmount + handover.feeAmount;
+              const diff = handover.receivedAmount - expected;
+              return <p className={`mt-1 text-xs ${diff === 0 ? "text-dt-muted" : "text-red-300"}`}>Bưu cục đếm được {formatVnd(handover.receivedAmount)}{diff === 0 ? " (khớp phiếu)" : ` · ${diff < 0 ? "thiếu" : "dư"} ${formatVnd(Math.abs(diff))} so với phiếu`}</p>;
+            })() : null}
             {handover.note ? <p className="mt-1 text-xs text-dt-muted">Ghi chú: {handover.note}</p> : null}
           </div>
           {mode === "staff" && handover.status === "pending" ? <div className="flex gap-2">
@@ -128,5 +182,33 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
         <ItemList items={handover.items} />
       </article>)}
     </section>
+
+    {counting ? (() => {
+      const expected = counting.codAmount + counting.feeAmount;
+      const counted = Number(countedText.replace(/[^\d]/g, ""));
+      const entered = countedText.trim() !== "";
+      const diff = counted - expected;
+      const matches = entered && diff === 0;
+      return <Modal
+        title={`Kiểm đếm tiền từ ${counting.shipperName}`}
+        description="Đếm tiền shipper nộp rồi nhập số tiền thực nhận. Chỉ xác nhận được khi khớp với phiếu; nếu lệch hãy từ chối kèm số đếm được để ghi nhận thiếu/dư."
+        onClose={() => setCounting(null)}
+        footer={<>
+          <Button variant="secondary" onClick={() => setCounting(null)} disabled={busyId === counting.id}>Đóng</Button>
+          {entered && !matches ? <Button variant="secondary" disabled={busyId === counting.id} onClick={() => void submitDecision(counting, "reject", `Đếm được ${formatVnd(counted)}, ${diff < 0 ? "thiếu" : "dư"} ${formatVnd(Math.abs(diff))} so với phiếu ${formatVnd(expected)}.${countNote.trim() ? ` ${countNote.trim()}` : ""}`, counted)}>Từ chối: {diff < 0 ? "thiếu" : "dư"} {formatVnd(Math.abs(diff))}</Button> : null}
+          <Button disabled={!matches || busyId === counting.id} onClick={() => void submitDecision(counting, "confirm", countNote.trim() || undefined, counted)}>{busyId === counting.id ? "Đang lưu..." : "Xác nhận đã nhận đủ"}</Button>
+        </>}
+      >
+        <div className="space-y-3">
+          <div className="rounded-md bg-dt-panel2 p-3 text-xs leading-6">
+            <p>Số tiền theo phiếu: <strong className="text-dt-yellow">{formatVnd(expected)}</strong></p>
+            <p className="text-dt-muted">COD {formatVnd(counting.codAmount)} · Cước vận chuyển tiền mặt {formatVnd(counting.feeAmount)}</p>
+          </div>
+          <TextField label="Số tiền đếm được (đ)" inputMode="numeric" value={countedText} onChange={(event) => setCountedText(event.target.value)} autoFocus />
+          {entered ? <p role="status" className={`text-xs ${matches ? "text-dt-green" : "text-red-300"}`}>{matches ? "Khớp với phiếu." : `Lệch ${diff < 0 ? "thiếu" : "dư"} ${formatVnd(Math.abs(diff))} so với phiếu.`}</p> : null}
+          <TextField label="Ghi chú" value={countNote} onChange={(event) => setCountNote(event.target.value)} />
+        </div>
+      </Modal>;
+    })() : null}
   </div>;
 }

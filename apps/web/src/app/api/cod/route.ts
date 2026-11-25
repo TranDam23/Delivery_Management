@@ -7,7 +7,8 @@ import { ok, fail } from "@/lib/api-response";
 import { checkOrderViewAccess } from "@/lib/order-access";
 import { scopedOrderIds } from "@/lib/order-scope";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
-import type { CodListItem, CodState } from "@/lib/cod";
+import { codStateLabel, computeCodFee, REMIT_METHOD_LABEL, type CodListItem, type CodState, type RemitMethod } from "@/lib/cod";
+import { csvResponse, exportFilename, toCsv } from "@/lib/csv";
 
 interface CodOrderRow {
   id: string;
@@ -27,7 +28,17 @@ interface CodTransactionRow {
   reconciled_by: string | null;
   remitted_at: string | null;
   handed_over_at: string | null;
+  remit_method: string | null;
+  remit_reference: string | null;
+  remit_account: string | null;
+  remit_fee: number | null;
+  remit_amount: number | null;
 }
+
+const TRANSACTION_COLUMNS = "order_id, amount, status, collected_at, reconciled_at, collected_by, reconciled_by, remitted_at, handed_over_at, remit_method, remit_reference, remit_account, remit_fee, remit_amount";
+const FILTERS = ["all", "pending", "collected", "reconciled", "void"];
+/** Đơn đã hoàn hoặc hủy mà chưa từng thu COD thì không còn khoản COD nào cần thu. */
+const NO_COLLECTION_STATUSES: string[] = [OrderStatusCode.RETURNING, OrderStatusCode.RETURNED, OrderStatusCode.CANCELLED];
 
 function indexUniqueTransactions(rows: CodTransactionRow[]) {
   const byOrder = new Map<string, CodTransactionRow>();
@@ -38,25 +49,97 @@ function indexUniqueTransactions(rows: CodTransactionRow[]) {
   return { map: byOrder, error: null };
 }
 
-const actionSchema = z.object({
-  orderId: z.string().uuid(),
-  /** reconcile: đối chiếu tiền đã thu; remit: đã chuyển trả tiền COD cho người gửi (sau đối soát). */
-  action: z.enum(["reconcile", "remit"]).default("reconcile"),
-  note: z.string().trim().max(300).optional(),
-});
+function deriveState(transaction: CodTransactionRow | undefined, orderStatus: string): CodState {
+  if (transaction) return transaction.status as CodState;
+  return NO_COLLECTION_STATUSES.includes(orderStatus) ? "void" : "pending";
+}
+
+function toItem(order: CodOrderRow, transaction: CodTransactionRow | undefined): CodListItem {
+  const orderStatus = order.order_statuses?.code ?? "";
+  return {
+    id: order.id,
+    trackingCode: order.tracking_code,
+    senderName: order.sender?.name ?? "—",
+    amount: Number(order.cod_amount),
+    orderStatus,
+    codStatus: deriveState(transaction, orderStatus),
+    collectedAt: transaction?.collected_at ?? null,
+    reconciledAt: transaction?.reconciled_at ?? null,
+    collectedBy: transaction?.collected_by ?? null,
+    reconciledBy: transaction?.reconciled_by ?? null,
+    remittedAt: transaction?.remitted_at ?? null,
+    handedOverAt: transaction?.handed_over_at ?? null,
+    remitMethod: (transaction?.remit_method ?? null) as RemitMethod | null,
+    remitReference: transaction?.remit_reference ?? null,
+    remitAccount: transaction?.remit_account ?? null,
+    remitFee: Number(transaction?.remit_fee ?? 0),
+    remitAmount: transaction?.remit_amount === null || transaction?.remit_amount === undefined ? null : Number(transaction.remit_amount),
+  };
+}
+
+const actionSchema = z.discriminatedUnion("action", [
+  z.object({
+    orderId: z.string().uuid(),
+    /** reconcile: đối chiếu tiền đã thu. */
+    action: z.literal("reconcile"),
+    note: z.string().trim().max(300).optional(),
+  }),
+  z.object({
+    orderId: z.string().uuid(),
+    /** remit: đã chuyển trả tiền COD cho người gửi (sau đối soát), kèm chứng từ. */
+    action: z.literal("remit"),
+    method: z.enum(["bank_transfer", "cash", "other"]),
+    reference: z.string().trim().max(100).optional(),
+    account: z.string().trim().max(200).optional(),
+    note: z.string().trim().max(300).optional(),
+  }),
+]);
+
+function formatLocal(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
+}
+
+function codCsv(items: CodListItem[]): string {
+  return toCsv(
+    ["Mã vận đơn", "Người gửi", "COD phải thu (đ)", "Trạng thái", "Thời gian thu", "Thời gian bưu cục nhận tiền", "Thời gian đối soát", "Thời gian chuyển trả", "Hình thức chuyển trả", "Mã giao dịch", "Phí dịch vụ COD (đ)", "Thực chuyển cho người gửi (đ)"],
+    items.map((item) => [
+      item.trackingCode,
+      item.senderName,
+      item.amount,
+      codStateLabel(item.codStatus, item.remittedAt, item.handedOverAt, item.orderStatus),
+      formatLocal(item.collectedAt),
+      formatLocal(item.handedOverAt),
+      formatLocal(item.reconciledAt),
+      formatLocal(item.remittedAt),
+      item.remitMethod ? REMIT_METHOD_LABEL[item.remitMethod] : "",
+      item.remitReference ?? "",
+      item.remittedAt ? item.remitFee : "",
+      item.remitAmount ?? "",
+    ]),
+  );
+}
+
+async function numberSetting(db: ReturnType<typeof getSupabaseServiceClient>, key: string, fallback: number): Promise<number> {
+  const { data } = await db.from("system_settings").select("value").eq("key", key).maybeSingle();
+  const value = Number(data?.value);
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
+}
 
 export async function GET(request: NextRequest) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);
   if (auth.roleCode !== RoleCode.ADMIN && auth.roleCode !== RoleCode.DISPATCHER && auth.roleCode !== RoleCode.CUSTOMER && auth.roleCode !== RoleCode.DELIVERY_STAFF) return fail("Forbidden", 403);
   const page = Math.max(1, Math.min(10000, Number(request.nextUrl.searchParams.get("page")) || 1));
-  const pageSize = 20;
+  // export=1: xuất toàn bộ (tối đa 5000 đơn) theo bộ lọc hiện tại ra tệp CSV thay vì phân trang.
+  const exporting = request.nextUrl.searchParams.get("export") === "1";
+  const pageSize = exporting ? 5000 : 20;
   const statusFilter = request.nextUrl.searchParams.get("status") ?? "all";
-  if (!["all", "pending", "collected", "reconciled"].includes(statusFilter)) return fail("Trạng thái COD không hợp lệ", 400);
+  if (!FILTERS.includes(statusFilter)) return fail("Trạng thái COD không hợp lệ", 400);
   const scope = await scopedOrderIds(auth);
   if (scope.error) return fail(scope.error, scope.status ?? (scope.error === "Forbidden" ? 403 : 500));
   if (scope.ids !== null && !scope.ids.length) return ok({ items: [], total: 0, page, pageSize });
   const db = getSupabaseServiceClient();
+  const feeConfig = { feePercent: await numberSetting(db, "COD_FEE_PERCENT", 0), feeMin: await numberSetting(db, "COD_FEE_MIN", 0) };
   if (statusFilter !== "all") {
     const batchSize = 1000;
     const matchingOrders: CodOrderRow[] = [];
@@ -78,16 +161,16 @@ export async function GET(request: NextRequest) {
 
       const { data: transactionRows, error: transactionError } = await db
         .from("cod_transactions")
-        .select("order_id, amount, status, collected_at, reconciled_at, collected_by, reconciled_by, remitted_at, handed_over_at")
+        .select(TRANSACTION_COLUMNS)
         .in("order_id", orders.map((order) => order.id));
       if (transactionError) return fail(transactionError.message, 500);
-      const indexed = indexUniqueTransactions((transactionRows ?? []) as CodTransactionRow[]);
+      const indexed = indexUniqueTransactions((transactionRows ?? []) as unknown as CodTransactionRow[]);
       if (indexed.error) return fail(indexed.error, 500);
       const byOrder = indexed.map!;
 
       for (const order of orders) {
         const transaction = byOrder.get(order.id);
-        if ((transaction?.status ?? "pending") !== statusFilter) continue;
+        if (deriveState(transaction, order.order_statuses?.code ?? "") !== statusFilter) continue;
         if (total >= (page - 1) * pageSize && matchingOrders.length < pageSize) {
           matchingOrders.push(order);
           if (transaction) matchingTransactions.set(order.id, transaction);
@@ -97,24 +180,9 @@ export async function GET(request: NextRequest) {
       if (orders.length < batchSize) break;
     }
 
-    const items: CodListItem[] = matchingOrders.map((order) => {
-      const transaction = matchingTransactions.get(order.id);
-      return {
-        id: order.id,
-        trackingCode: order.tracking_code,
-        senderName: order.sender?.name ?? "—",
-        amount: Number(order.cod_amount),
-        orderStatus: order.order_statuses?.code ?? "",
-        codStatus: (transaction?.status ?? "pending") as CodState,
-        collectedAt: transaction?.collected_at ?? null,
-        reconciledAt: transaction?.reconciled_at ?? null,
-        collectedBy: transaction?.collected_by ?? null,
-        reconciledBy: transaction?.reconciled_by ?? null,
-        remittedAt: transaction?.remitted_at ?? null,
-        handedOverAt: transaction?.handed_over_at ?? null,
-      };
-    });
-    return ok({ items, total, page, pageSize });
+    const filteredItems = matchingOrders.map((order) => toItem(order, matchingTransactions.get(order.id)));
+    if (exporting) return csvResponse(exportFilename("cod"), codCsv(filteredItems));
+    return ok({ items: filteredItems, total, page, pageSize, ...feeConfig });
   }
 
   let query = db.from("orders").select("id, tracking_code, cod_amount, order_statuses(code), sender:contacts!orders_sender_id_fkey(name)", { count: "exact" })
@@ -124,60 +192,72 @@ export async function GET(request: NextRequest) {
   if (error) return fail(error.message, 500);
   const ids = (orders ?? []).map((row) => row.id);
   const { data: transactions, error: transactionError } = ids.length
-    ? await db.from("cod_transactions").select("order_id, amount, status, collected_at, reconciled_at, collected_by, reconciled_by, remitted_at, handed_over_at").in("order_id", ids)
+    ? await db.from("cod_transactions").select(TRANSACTION_COLUMNS).in("order_id", ids)
     : { data: [], error: null };
   if (transactionError) return fail(transactionError.message, 500);
-  const indexed = indexUniqueTransactions((transactions ?? []) as CodTransactionRow[]);
+  const indexed = indexUniqueTransactions((transactions ?? []) as unknown as CodTransactionRow[]);
   if (indexed.error) return fail(indexed.error, 500);
   const byOrder = indexed.map!;
-  const items: CodListItem[] = (orders ?? []).map((order) => {
-    const transaction = byOrder.get(order.id);
-    return {
-      id: order.id,
-      trackingCode: order.tracking_code,
-      senderName: order.sender?.name ?? "—",
-      amount: Number(order.cod_amount),
-      orderStatus: order.order_statuses?.code ?? "",
-      codStatus: (transaction?.status ?? "pending") as CodState,
-      collectedAt: transaction?.collected_at ?? null,
-      reconciledAt: transaction?.reconciled_at ?? null,
-      collectedBy: transaction?.collected_by ?? null,
-      reconciledBy: transaction?.reconciled_by ?? null,
-      remittedAt: transaction?.remitted_at ?? null,
-      handedOverAt: transaction?.handed_over_at ?? null,
-    };
-  });
-  return ok({ items, total: count ?? 0, page, pageSize });
+  const items: CodListItem[] = ((orders ?? []) as unknown as CodOrderRow[]).map((order) => toItem(order, byOrder.get(order.id)));
+  if (exporting) return csvResponse(exportFilename("cod"), codCsv(items));
+  return ok({ items, total: count ?? 0, page, pageSize, ...feeConfig });
 }
 
-/** Chỉ xác nhận số tiền đã thu khớp với đơn; không đồng nghĩa đã chuyển trả người gửi. */
+/** Đối soát: chỉ xác nhận số tiền đã thu khớp với đơn. Chuyển trả: ghi nhận đã trả tiền cho người gửi kèm chứng từ. */
 export async function POST(request: NextRequest) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);
   if (auth.roleCode !== RoleCode.ADMIN && auth.roleCode !== RoleCode.DISPATCHER) return fail("Forbidden", 403);
-  const parsed = actionSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return fail("Mã đơn không hợp lệ", 400);
+  const rawBody = await request.json().catch(() => null) as Record<string, unknown> | null;
+  // Bản cũ của giao diện không gửi "action" cho thao tác đối soát.
+  const parsed = actionSchema.safeParse(rawBody && rawBody.action === undefined ? { ...rawBody, action: "reconcile" } : rawBody);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ", 400);
+  const input = parsed.data;
   const db = getSupabaseServiceClient();
-  const access = await checkOrderViewAccess(db, auth, parsed.data.orderId);
+  const access = await checkOrderViewAccess(db, auth, input.orderId);
   if (!access.allowed) return fail(access.error, access.status);
   const { data: order, error: orderError } = await db.from("orders")
-    .select("id, cod_amount, order_statuses(code)").eq("id", parsed.data.orderId).maybeSingle();
+    .select("id, cod_amount, order_statuses(code)").eq("id", input.orderId).maybeSingle();
   if (orderError) return fail(orderError.message, 500);
   if (!order || Number(order.cod_amount) <= 0) return fail("Đơn không có COD", 409);
-  if (parsed.data.action === "remit") {
+
+  if (input.action === "remit") {
+    if (input.method === "bank_transfer" && !input.reference) return fail("Chuyển khoản phải ghi mã giao dịch ngân hàng để đối chiếu", 400);
+    const { data: current, error: currentError } = await db.from("cod_transactions")
+      .select("amount").eq("order_id", input.orderId).eq("status", CodTransactionStatus.RECONCILED).is("remitted_at", null).maybeSingle();
+    if (currentError) return fail(currentError.message, 500);
+    if (!current) return fail("Chỉ chuyển trả được khoản COD đã đối soát và chưa chuyển trả", 409);
+
+    const amount = Number(current.amount);
+    const fee = computeCodFee(amount, await numberSetting(db, "COD_FEE_PERCENT", 0), await numberSetting(db, "COD_FEE_MIN", 0));
+    const net = amount - fee;
     const { data: remitted, error: remitError } = await db.from("cod_transactions")
-      .update({ remitted_at: new Date().toISOString(), remitted_by: auth.userId, remit_note: parsed.data.note ?? null })
-      .eq("order_id", parsed.data.orderId).eq("status", CodTransactionStatus.RECONCILED).is("remitted_at", null)
+      .update({
+        remitted_at: new Date().toISOString(),
+        remitted_by: auth.userId,
+        remit_note: input.note ?? null,
+        remit_method: input.method,
+        remit_reference: input.reference ?? null,
+        remit_account: input.account ?? null,
+        remit_fee: fee,
+        remit_amount: net,
+      })
+      .eq("order_id", input.orderId).eq("status", CodTransactionStatus.RECONCILED).is("remitted_at", null)
       .select("id, amount").maybeSingle();
     if (remitError) return fail(remitError.message, 500);
-    if (!remitted) return fail("Chỉ chuyển trả được khoản COD đã đối soát và chưa chuyển trả", 409);
-    await writeAuditLog({ userId: auth.userId, action: "COD_REMITTED", entityType: "order", entityId: parsed.data.orderId, newData: { amount: Number(remitted.amount), note: parsed.data.note ?? null }, request });
-    return ok({ orderId: parsed.data.orderId, remitted: true });
+    if (!remitted) return fail("Khoản COD vừa được chuyển trả bởi người khác. Hãy làm mới danh sách.", 409);
+    await writeAuditLog({
+      userId: auth.userId, action: "COD_REMITTED", entityType: "order", entityId: input.orderId,
+      newData: { amount, fee, net, method: input.method, reference: input.reference ?? null, account: input.account ?? null, note: input.note ?? null },
+      request,
+    });
+    return ok({ orderId: input.orderId, remitted: true, amount, fee, net });
   }
+
   if (order.order_statuses?.code !== OrderStatusCode.DELIVERED) return fail("Chỉ đối soát đơn đã giao thành công", 409);
   const { data: transaction, error: transactionError } = await db.from("cod_transactions")
     .select("id, amount, status, collected_by, collected_at, handed_over_at")
-    .eq("order_id", parsed.data.orderId).maybeSingle();
+    .eq("order_id", input.orderId).maybeSingle();
   if (transactionError) return fail(transactionError.message, 500);
   if (!transaction || transaction.status !== CodTransactionStatus.COLLECTED || !transaction.collected_by || !transaction.collected_at) {
     return fail("Đơn chưa được ghi nhận thu COD hoặc đã đối soát", 409);
@@ -191,7 +271,7 @@ export async function POST(request: NextRequest) {
   if (deliveredStatusError) return fail(deliveredStatusError.message, 500);
   if (!deliveredStatus) return fail("Thiếu trạng thái giao thành công", 500);
   const { data: proof, error: proofError } = await db.from("delivery_events").select("id")
-    .eq("order_id", parsed.data.orderId).eq("status_id", deliveredStatus.id).not("image_url", "is", null).limit(1).maybeSingle();
+    .eq("order_id", input.orderId).eq("status_id", deliveredStatus.id).not("image_url", "is", null).limit(1).maybeSingle();
   if (proofError) return fail(proofError.message, 500);
   if (!proof) return fail("Chưa có ảnh xác thực giao hàng", 409);
   const { data: reconciled, error: updateError } = await db.from("cod_transactions")
@@ -200,6 +280,6 @@ export async function POST(request: NextRequest) {
     .select("id").maybeSingle();
   if (updateError) return fail(updateError.message, 500);
   if (!reconciled) return fail("COD đã được đối soát bởi người khác. Hãy làm mới danh sách.", 409);
-  await writeAuditLog({ userId: auth.userId, action: "COD_RECONCILED", entityType: "order", entityId: parsed.data.orderId, oldData: { status: CodTransactionStatus.COLLECTED }, newData: { status: CodTransactionStatus.RECONCILED, amount: Number(transaction.amount) }, request });
-  return ok({ orderId: parsed.data.orderId, status: CodTransactionStatus.RECONCILED });
+  await writeAuditLog({ userId: auth.userId, action: "COD_RECONCILED", entityType: "order", entityId: input.orderId, oldData: { status: CodTransactionStatus.COLLECTED }, newData: { status: CodTransactionStatus.RECONCILED, amount: Number(transaction.amount) }, request });
+  return ok({ orderId: input.orderId, status: CodTransactionStatus.RECONCILED });
 }

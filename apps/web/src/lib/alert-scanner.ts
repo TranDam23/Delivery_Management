@@ -9,6 +9,8 @@ export const ALERT_TYPE = {
   LATE: "DELIVERY_LATE",
   STUCK: "STUCK_STATUS",
   INVALID_FLOW: "INVALID_STATUS_FLOW",
+  /** Shipper giữ tiền COD đã thu quá hạn mà chưa nộp về bưu cục. */
+  CASH_OVERDUE: "CASH_OVERDUE",
 } as const;
 
 export interface AlertScanResult {
@@ -16,6 +18,8 @@ export interface AlertScanResult {
   late: number;
   stuck: number;
   invalidFlow: number;
+  /** Cảnh báo tiền COD quá hạn nộp mới sinh ra. */
+  cashOverdue: number;
   resolved: number;
   /** Số cảnh báo chưa giải quyết được nhắc lại trong lần quét này. */
   renotified: number;
@@ -55,7 +59,7 @@ async function numberSetting(key: string, fallback: number): Promise<number> {
  */
 export async function scanOperationalAlerts(now = new Date()): Promise<AlertScanResult> {
   const db = getSupabaseServiceClient();
-  const result: AlertScanResult = { scanned: 0, late: 0, stuck: 0, invalidFlow: 0, resolved: 0, renotified: 0 };
+  const result: AlertScanResult = { scanned: 0, late: 0, stuck: 0, invalidFlow: 0, cashOverdue: 0, resolved: 0, renotified: 0 };
   const stuckHours = await numberSetting("STUCK_STATUS_HOURS", 24);
 
   const { data: orderRows, error } = await db.from("orders")
@@ -139,6 +143,27 @@ export async function scanOperationalAlerts(now = new Date()): Promise<AlertScan
     if (!finished && FINAL_STATUS_CODES.includes(code)) finishedAt.set(event.order_id, { code, time: event.event_time });
   }
 
+  // 4) Shipper giữ tiền COD đã thu quá hạn nộp về bưu cục (đơn đã giao nên không nằm trong danh sách đơn chưa kết thúc ở trên).
+  const cashDeadlineHours = await numberSetting("CASH_HANDOVER_DEADLINE_HOURS", 24);
+  const cashDueBefore = new Date(now.getTime() - cashDeadlineHours * 60 * 60 * 1000).toISOString();
+  const { data: overdueRows, error: overdueError } = await db.from("cod_transactions")
+    .select("order_id, amount, collected_at, orders(tracking_code), shipper:users!cod_transactions_collected_by_fkey(full_name)")
+    .eq("status", "collected").is("handed_over_at", null).lt("collected_at", cashDueBefore)
+    .order("collected_at", { ascending: true }).limit(500);
+  if (overdueError) throw new Error(overdueError.message);
+  for (const row of (overdueRows ?? []) as unknown as Array<{ order_id: string; amount: number; collected_at: string; orders: { tracking_code: string } | { tracking_code: string }[] | null; shipper: { full_name: string } | { full_name: string }[] | null }>) {
+    const tracking = relationValue(row.orders)?.tracking_code ?? row.order_id;
+    const shipperName = relationValue(row.shipper)?.full_name ?? "Shipper";
+    const hours = Math.floor((now.getTime() - Date.parse(row.collected_at)) / (60 * 60 * 1000));
+    wanted.push({
+      order_id: row.order_id,
+      alert_type: ALERT_TYPE.CASH_OVERDUE,
+      title: `Đơn ${tracking}: chưa nộp tiền COD`,
+      message: `${shipperName} đã thu COD ${Number(row.amount).toLocaleString("vi-VN")}đ của đơn ${tracking} từ ${new Date(row.collected_at).toLocaleString("vi-VN")} nhưng chưa nộp về bưu cục (quá hạn ${hours} giờ, hạn nộp ${cashDeadlineHours} giờ).`,
+      details: { collectedAt: row.collected_at, amount: Number(row.amount), thresholdHours: cashDeadlineHours },
+    });
+  }
+
   // Bỏ cảnh báo đã tồn tại (còn mở) rồi ghi các cảnh báo mới.
   const existing = new Set<string>();
   for (const group of chunk(Array.from(new Set(wanted.map((alert) => alert.order_id))), 150)) {
@@ -156,6 +181,7 @@ export async function scanOperationalAlerts(now = new Date()): Promise<AlertScan
     }
     if (alert.alert_type === ALERT_TYPE.LATE) result.late += 1;
     else if (alert.alert_type === ALERT_TYPE.STUCK) result.stuck += 1;
+    else if (alert.alert_type === ALERT_TYPE.CASH_OVERDUE) result.cashOverdue += 1;
     else result.invalidFlow += 1;
   }
 
@@ -172,6 +198,23 @@ export async function scanOperationalAlerts(now = new Date()): Promise<AlertScan
     if (resolveError) throw new Error(resolveError.message);
     result.resolved = resolvedIds.length;
   }
+  // Tự đóng cảnh báo tiền COD quá hạn khi bưu cục đã xác nhận nhận tiền.
+  const { data: openCash, error: openCashError } = await db.from("alerts")
+    .select("id, order_id").eq("alert_type", ALERT_TYPE.CASH_OVERDUE).in("status", ["open", "acknowledged"]).not("order_id", "is", null).limit(500);
+  if (openCashError) throw new Error(openCashError.message);
+  if ((openCash ?? []).length > 0) {
+    const { data: settled, error: settledError } = await db.from("cod_transactions")
+      .select("order_id").in("order_id", (openCash ?? []).map((row) => row.order_id as string)).not("handed_over_at", "is", null);
+    if (settledError) throw new Error(settledError.message);
+    const settledOrders = new Set((settled ?? []).map((row) => row.order_id));
+    const settledAlertIds = (openCash ?? []).filter((row) => settledOrders.has(row.order_id as string)).map((row) => row.id);
+    if (settledAlertIds.length > 0) {
+      const { error: settleError } = await db.from("alerts").update({ status: "resolved", resolved_at: now.toISOString() }).in("id", settledAlertIds);
+      if (settleError) throw new Error(settleError.message);
+      result.resolved += settledAlertIds.length;
+    }
+  }
+
   // Nhắc lại các cảnh báo vẫn chưa được giải quyết sau mỗi ALERT_RENOTIFY_HOURS giờ (mặc định 12).
   // Chạy sau bước tự đóng để không nhắc những cảnh báo của đơn đã kết thúc.
   const renotifyHours = await numberSetting("ALERT_RENOTIFY_HOURS", 12);

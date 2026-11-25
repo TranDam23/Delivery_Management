@@ -7,6 +7,18 @@ export interface HandoverItem {
   trackingCode: string;
   kind: "cod" | "shipping_fee";
   amount: number;
+  /** Lúc shipper thu khoản COD này (chỉ có với khoản COD chưa nộp); dùng để biết đã quá hạn nộp chưa. */
+  collectedAt?: string | null;
+}
+
+/** Tiền mặt một shipper đang giữ, chưa nộp về bưu cục (nhân viên kho dùng để chuẩn bị kiểm đếm và nhắc nộp). */
+export interface ShipperHolding {
+  shipperId: string;
+  shipperName: string;
+  codAmount: number;
+  feeAmount: number;
+  itemCount: number;
+  oldestCollectedAt: string | null;
 }
 
 export interface HandoverSummary {
@@ -17,6 +29,8 @@ export interface HandoverSummary {
   submittedAt: string;
   confirmedAt: string | null;
   note: string | null;
+  /** Số tiền nhân viên kho đếm được khi xử lý phiếu (null nếu phiếu cũ hoặc chưa xử lý). */
+  receivedAmount: number | null;
   shipperName: string;
   warehouseName: string;
   items: HandoverItem[];

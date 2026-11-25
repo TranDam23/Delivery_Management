@@ -37,7 +37,7 @@ export function MobileNavDrawer({
   }, [open]);
 
   return (
-    <div className="h-[65px] lg:hidden">
+    <div className="h-[65px] lg:hidden print:hidden">
       <div className="fixed inset-x-0 top-0 z-40 flex min-h-[65px] items-center justify-between gap-3 border-b border-dt-border bg-dt-side px-4 py-3">
         {brand}
         <button
