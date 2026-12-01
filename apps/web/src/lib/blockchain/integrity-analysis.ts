@@ -1,5 +1,6 @@
 import { BlockchainEventType, BlockchainTransactionStatus, OrderStatusCode } from "@delivery/shared";
 import { hashEventPayload } from "@/lib/blockchain/event-payload";
+import { warehouseChainTypeToAnchor } from "@/lib/blockchain/anchored-events";
 import {
   compareDeliveryEvent,
   compareOrderCreated,
@@ -191,10 +192,9 @@ export function chainEventIdFromUuid(uuid: string): string {
   return `0x${uuid.replace(/-/g, "").toLowerCase().padStart(64, "0")}`;
 }
 
+/** Mốc kho chưa neo chỉ được coi là "thiếu" khi hệ thống đang neo mốc kho. */
 function warehouseChainType(row: WarehouseEventRow): string | null {
-  if (row.event_type === "INBOUND") return BlockchainEventType.IN_WAREHOUSE;
-  if (row.event_type === "OUTBOUND" && row.leg_type === "TRANSFER") return BlockchainEventType.IN_TRANSIT;
-  return null;
+  return warehouseChainTypeToAnchor(row);
 }
 
 const EVENT_LABEL: Record<string, string> = {

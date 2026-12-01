@@ -11,6 +11,7 @@ import {
 } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";
+import { warehouseChainTypeToAnchor } from "@/lib/blockchain/anchored-events";
 import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
 import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
 import { getUserWarehouseId } from "@/lib/dispatcher-scope";
@@ -102,10 +103,9 @@ function orderStatusForEvent(leg: ShipmentLegRow, eventType: string): string | n
 }
 
 function blockchainEventFor(leg: ShipmentLegRow, eventType: string): BlockchainEventType | null {
-  if (eventType === WarehouseEventType.INBOUND) return BlockchainEventType.IN_WAREHOUSE;
-  if (leg.leg_type === ShipmentLegType.TRANSFER) return BlockchainEventType.IN_TRANSIT;
+  // Mặc định không neo nhập/xuất kho (xem anchored-events.ts); các mốc chính được neo ở nơi khác.
   // Xuất kho chặng giao cuối được ghi chain ở mốc DELIVERING do shipper xác nhận.
-  return null;
+  return warehouseChainTypeToAnchor({ event_type: eventType, leg_type: leg.leg_type }) as BlockchainEventType | null;
 }
 
 /** POST /api/shipment-routes/legs/:id/events — ghi nhận nhập kho/xuất kho cho một chặng. */

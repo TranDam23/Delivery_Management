@@ -21,6 +21,7 @@ import {
   isBlockchainWriteEnabled,
   type DispatchBlockchainEventOutcome,
 } from "@/lib/blockchain/queue-event";
+import { isWarehouseAnchoringEnabled } from "@/lib/blockchain/anchored-events";
 import { preflightBlockchainWrite } from "@/lib/blockchain/provider";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
@@ -658,6 +659,15 @@ async function processPendingBlockchainEvent(
       ) {
         if (!warehouseLeg || warehouseLeg.order_id !== event.order_id || !eventType) {
           return fail("Warehouse event thiếu liên kết shipment leg hợp lệ.", 409);
+        }
+        // Khi không neo mốc kho, chỉ giữ các mốc kho đã có Outbox đã confirmed (hoặc chính event đang dispatch)
+        // để các mốc kho chưa bao giờ được neo không chặn thứ tự của những event khác.
+        if (!isWarehouseAnchoringEnabled()) {
+          const warehouseOutbox = blockchainByWarehouseEventId.get(warehouseEvent.id);
+          const keep = warehouseOutbox
+            && (warehouseOutbox.id === event.id
+              || warehouseOutbox.tx_status === BlockchainTransactionStatus.CONFIRMED);
+          if (!keep) continue;
         }
         businessEvents.push({
           sourceId: warehouseEvent.id,

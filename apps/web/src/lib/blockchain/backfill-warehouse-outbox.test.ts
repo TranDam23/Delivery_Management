@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashEventPayload } from "./event-payload";
 import { buildBackfillCandidates, buildWarehousePayload, chainTypeForWarehouseEvent } from "./backfill-warehouse-outbox";
 import { analyzeOrder, type OrderBundle, type OutboxEvent, type WarehouseEventRow } from "./integrity-analysis";
@@ -32,6 +32,25 @@ function confirmedOutbox(deliveryEventId: string): OutboxEvent {
   };
 }
 
+describe("khi không neo mốc kho (mặc định)", () => {
+  it("không loại nào của kho được ghi lên chain và không có ứng viên bổ sung", () => {
+    expect(chainTypeForWarehouseEvent({ event_type: "INBOUND", leg_type: "TRANSFER" })).toBeNull();
+    expect(chainTypeForWarehouseEvent({ event_type: "OUTBOUND", leg_type: "TRANSFER" })).toBeNull();
+    expect(buildBackfillCandidates(bundle({ warehouseEvents: [wh("w-a", "INBOUND", "2026-11-17T10:03:00Z")] }))).toEqual([]);
+  });
+
+  it("quét integrity không báo mốc kho thiếu trên chain", () => {
+    expect(analyzeOrder(bundle({ warehouseEvents: [wh("w-a", "INBOUND", "2026-11-17T10:03:00Z")] }), null)).toEqual([]);
+  });
+});
+
+describe("khi BLOCKCHAIN_ANCHOR_WAREHOUSE_EVENTS=true", () => {
+  beforeEach(() => { vi.stubEnv("BLOCKCHAIN_ANCHOR_WAREHOUSE_EVENTS", "true"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+  warehouseAnchoringTests();
+});
+
+function warehouseAnchoringTests(): void {
 describe("chainTypeForWarehouseEvent", () => {
   it("chỉ nhập kho và xuất kho trung chuyển được ghi lên chain", () => {
     expect(chainTypeForWarehouseEvent({ event_type: "INBOUND", leg_type: "TRANSFER" })).toBe("IN_WAREHOUSE");
@@ -100,3 +119,4 @@ describe("buildWarehousePayload", () => {
     expect(analyzeOrder(bundle({ outbox: [event], warehouseEvents: [row] }), null)).toEqual([]);
   });
 });
+}

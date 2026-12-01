@@ -1,4 +1,5 @@
-import { BlockchainEventType, BlockchainTransactionStatus } from "@delivery/shared";
+import { BlockchainTransactionStatus } from "@delivery/shared";
+import { warehouseChainTypeToAnchor } from "@/lib/blockchain/anchored-events";
 import { parseInstant } from "@/lib/blockchain/integrity-compare";
 import type { OrderBundle, WarehouseEventRow } from "@/lib/blockchain/integrity-analysis";
 
@@ -26,9 +27,7 @@ export interface BackfillCandidate {
 
 /** Loại sự kiện Blockchain tương ứng với một lần nhập/xuất kho; null nếu thao tác này không được ghi lên chain. */
 export function chainTypeForWarehouseEvent(row: Pick<WarehouseEventRow, "event_type" | "leg_type">): string | null {
-  if (row.event_type === "INBOUND") return BlockchainEventType.IN_WAREHOUSE;
-  if (row.event_type === "OUTBOUND" && row.leg_type === "TRANSFER") return BlockchainEventType.IN_TRANSIT;
-  return null;
+  return warehouseChainTypeToAnchor(row);
 }
 
 /** Payload giống hệt payload mà API nhập/xuất kho ghi, để bộ kiểm tra điều kiện gửi và báo cáo toàn vẹn chấp nhận. */
