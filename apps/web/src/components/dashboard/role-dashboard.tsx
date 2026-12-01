@@ -81,6 +81,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Tài khoản nhận tiền", icon: Landmark, href: "/dashboard/admin/payment-accounts" },
   { label: "Thống kê", icon: BarChart3, href: "/dashboard/admin/stats" },
   { label: "Cảnh báo", icon: AlertTriangle, href: "/dashboard/admin/alerts" },
+  { label: "Ý kiến khách hàng", icon: Bell, href: "/dashboard/admin/feedback" },
   { label: "Gợi ý AI", icon: Sparkles, href: "/dashboard/admin/ai-insights" },
   { label: "Nhật ký thao tác", icon: FileCheck2, href: "/dashboard/admin/audit-logs" },
   { label: "Cấu hình hệ thống", icon: Settings, href: "/dashboard/admin/settings" },

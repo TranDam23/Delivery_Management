@@ -889,6 +889,8 @@ export type Database = {
       }
       order_feedback: {
         Row: {
+          author_role: string | null
+          category: string | null
           created_at: string
           id: string
           kind: string
@@ -898,6 +900,8 @@ export type Database = {
           verified_auth_user_id: string
         }
         Insert: {
+          author_role?: string | null
+          category?: string | null
           created_at?: string
           id?: string
           kind: string
@@ -907,6 +911,8 @@ export type Database = {
           verified_auth_user_id: string
         }
         Update: {
+          author_role?: string | null
+          category?: string | null
           created_at?: string
           id?: string
           kind?: string
