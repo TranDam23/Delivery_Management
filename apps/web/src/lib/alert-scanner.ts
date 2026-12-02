@@ -1,6 +1,7 @@
 import { OrderStatusCode } from "@delivery/shared";
 import { relationValue } from "@/lib/order-ui";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
+import { runIntegrityPass } from "@/lib/integrity-incidents";
 import { estimateDeliveryDate, routeZone, type ZoneWarehouse } from "@/lib/tracking-estimate";
 
 const LAST_SCAN_KEY = "ALERT_LAST_SCAN";
@@ -23,6 +24,8 @@ export interface AlertScanResult {
   resolved: number;
   /** Số cảnh báo chưa giải quyết được nhắc lại trong lần quét này. */
   renotified: number;
+  /** Số đơn được kiểm tra toàn vẹn dữ liệu (chỉ database) trong lần quét này, và số sự cố mới/mở lại/đã hoàn tác. */
+  integrity: { scanned: number; created: number; reopened: number; reverted: number } | null;
 }
 
 interface ScanOrder {
@@ -59,7 +62,7 @@ async function numberSetting(key: string, fallback: number): Promise<number> {
  */
 export async function scanOperationalAlerts(now = new Date()): Promise<AlertScanResult> {
   const db = getSupabaseServiceClient();
-  const result: AlertScanResult = { scanned: 0, late: 0, stuck: 0, invalidFlow: 0, cashOverdue: 0, resolved: 0, renotified: 0 };
+  const result: AlertScanResult = { scanned: 0, late: 0, stuck: 0, invalidFlow: 0, cashOverdue: 0, resolved: 0, renotified: 0, integrity: null };
   const stuckHours = await numberSetting("STUCK_STATUS_HOURS", 24);
 
   const { data: orderRows, error } = await db.from("orders")
@@ -221,6 +224,14 @@ export async function scanOperationalAlerts(now = new Date()): Promise<AlertScan
   const { data: renotified, error: renotifyError } = await db.rpc("renotify_unresolved_alerts", { p_hours: renotifyHours });
   if (renotifyError) throw new Error(renotifyError.message);
   result.renotified = Number(renotified ?? 0);
+
+  // Kiểm tra toàn vẹn dữ liệu định kỳ (chỉ đọc database): bắt việc sửa dữ liệu trực tiếp rồi sửa lại giữa các lần Admin quét thủ công.
+  // Lỗi ở bước này (ví dụ chưa chạy migration) không làm hỏng việc quét cảnh báo.
+  try {
+    result.integrity = await runIntegrityPass(40);
+  } catch (integrityError) {
+    console.error("Quét toàn vẹn định kỳ thất bại", integrityError instanceof Error ? integrityError.message : integrityError);
+  }
 
   await db.from("system_settings").upsert(
     { key: LAST_SCAN_KEY, value: now.toISOString(), description: "Lần quét cảnh báo tự động gần nhất" },

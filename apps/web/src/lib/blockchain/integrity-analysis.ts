@@ -27,6 +27,26 @@ export type FindingCode =
   | "STATUS_MISMATCH"
   | "NOT_ANCHORED";
 
+/** Điều chỉnh dữ liệu đã được duyệt và áp dụng (data_corrections.status = applied). */
+export interface AppliedCorrection {
+  id: string;
+  target_table: string;
+  target_id: string;
+  /** Tên cột của bảng nguồn đã được điều chỉnh, ví dụ cod_amount, status_code, note. */
+  fields: string[];
+  applied_at: string | null;
+}
+
+/** Cột điều chỉnh -> tên trường dùng trong bản chụp đã neo (để biết chênh lệch nào đã có điều chỉnh hợp lệ giải thích). */
+const CORRECTION_FIELD_TO_SNAPSHOT_FIELD: Record<string, string> = {
+  cod_amount: "codAmount",
+  total_fee: "totalFee",
+  note: "note",
+  event_time: "eventTime",
+  package_condition: "packageCondition",
+  actual_weight_kg: "actualWeightKg",
+};
+
 export interface IntegrityFinding {
   orderId: string;
   trackingCode: string;
@@ -38,6 +58,8 @@ export interface IntegrityFinding {
   diffs: FieldDiff[];
   /** Có audit log ORDER_UPDATED nên thay đổi nhiều khả năng là sửa đơn hợp lệ qua ứng dụng. */
   auditExplained: boolean;
+  /** Mã điều chỉnh dữ liệu hợp lệ (có lý do và người duyệt) giải thích được chênh lệch này. */
+  explainedByCorrection?: string | null;
 }
 
 export interface OutboxEvent {
@@ -86,6 +108,8 @@ export interface OrderBundle {
   receiverDeliveries: ReceiverDeliveryRow[];
   /** Số audit log ORDER_UPDATED của đơn và thời điểm gần nhất. */
   orderUpdateAudits: { count: number; lastAt: string | null };
+  /** Các điều chỉnh dữ liệu đã áp dụng cho đơn (nếu có). */
+  corrections?: AppliedCorrection[];
 }
 
 export interface ChainEvent {
@@ -277,6 +301,30 @@ function matchSource(bundle: OrderBundle, event: OutboxEvent): SourceMatch {
   return { kind: "other", diffs: [], sourceMissing: false, dbSide: { time: event.created_at, summary: reason ? `Ghi nhận: ${reason}` : "Ghi nhận trong Outbox" } };
 }
 
+/** Tìm điều chỉnh hợp lệ đã giải thích toàn bộ chênh lệch của một mốc (đúng bảng, đúng dòng, đúng các trường). */
+function findCoveringCorrection(
+  bundle: OrderBundle,
+  kind: SourceMatch["kind"],
+  event: OutboxEvent,
+  diffs: FieldDiff[],
+): AppliedCorrection | undefined {
+  const corrections = bundle.corrections ?? [];
+  if (corrections.length === 0 || diffs.length === 0) return undefined;
+  const payload = isRecord(event.event_payload) ? event.event_payload : {};
+  let table: string | null = null;
+  let targetId: string | null = null;
+  if (kind === "order") { table = "orders"; targetId = bundle.order.id; }
+  else if (kind === "delivery") { table = "delivery_events"; targetId = event.delivery_event_id; }
+  else if (kind === "warehouse") { table = "warehouse_events"; targetId = typeof payload.warehouseEventId === "string" ? payload.warehouseEventId : null; }
+  if (!table || !targetId) return undefined;
+  const wanted = targetId.toLowerCase();
+  return corrections.find((correction) => {
+    if (correction.target_table !== table || correction.target_id.toLowerCase() !== wanted) return false;
+    const covered = new Set(correction.fields.map((field) => CORRECTION_FIELD_TO_SNAPSHOT_FIELD[field]).filter(Boolean));
+    return diffs.every((diff) => covered.has(diff.field));
+  });
+}
+
 /** Phát hiện bất thường của một đơn. `chain` null nghĩa là bỏ qua bước đối chiếu với blockchain. */
 export function analyzeOrder(bundle: OrderBundle, chain: ChainEvent[] | null): IntegrityFinding[] {
   const findings: IntegrityFinding[] = [];
@@ -310,12 +358,15 @@ export function analyzeOrder(bundle: OrderBundle, chain: ChainEvent[] | null): I
       });
     } else if (source.diffs.length > 0) {
       const explained = source.kind === "order" && auditExplained;
+      const correction = findCoveringCorrection(bundle, source.kind, event, source.diffs);
       add({
-        code: "DATA_CHANGED", severity: explained ? "warning" : "critical", eventId: event.id, eventType: event.event_type,
-        message: explained
-          ? `Dữ liệu ${eventLabel(event.event_type)} khác với lúc ghi lên chain, có audit log sửa đơn qua ứng dụng.`
-          : `Dữ liệu ${eventLabel(event.event_type)} trong database đã khác với bản chụp đã neo lên chain.`,
-        diffs: source.diffs, auditExplained: explained,
+        code: "DATA_CHANGED", severity: explained || correction ? "warning" : "critical", eventId: event.id, eventType: event.event_type,
+        message: correction
+          ? `Dữ liệu ${eventLabel(event.event_type)} đã được điều chỉnh hợp lệ (điều chỉnh ${correction.id.slice(0, 8)}), khác với bản chụp lúc neo.`
+          : explained
+            ? `Dữ liệu ${eventLabel(event.event_type)} khác với lúc ghi lên chain, có audit log sửa đơn qua ứng dụng.`
+            : `Dữ liệu ${eventLabel(event.event_type)} trong database đã khác với bản chụp đã neo lên chain.`,
+        diffs: source.diffs, auditExplained: explained, explainedByCorrection: correction?.id ?? null,
       });
     }
 
@@ -370,10 +421,12 @@ export function analyzeOrder(bundle: OrderBundle, chain: ChainEvent[] | null): I
   // 5b) Trạng thái hiện tại mâu thuẫn với các mốc đã neo (ví dụ sửa trạng thái trực tiếp trong database).
   const statusCheck = checkStatusConsistency(order.status_code, anchoredEventTypes(bundle, chain));
   if (statusCheck.level === "suspicious") {
+    const statusCorrection = (bundle.corrections ?? []).find((item) => item.target_table === "orders" && item.target_id === order.id && item.fields.includes("status_code"));
     add({
-      code: "STATUS_MISMATCH", severity: "critical", eventId: null, eventType: null,
-      message: statusCheck.message,
+      code: "STATUS_MISMATCH", severity: statusCorrection ? "warning" : "critical", eventId: null, eventType: null,
+      message: statusCorrection ? `${statusCheck.message} Trạng thái này đã được điều chỉnh hợp lệ (điều chỉnh ${statusCorrection.id.slice(0, 8)}).` : statusCheck.message,
       diffs: [{ field: "status", snapshot: "Theo các mốc đã neo trên blockchain", current: order.status_code }],
+      explainedByCorrection: statusCorrection?.id ?? null,
     });
   }
 

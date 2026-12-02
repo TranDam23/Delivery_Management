@@ -79,6 +79,8 @@ export const BlockchainEventType = {
   /** Người nhận xác nhận đã nhận hàng trên hệ thống. */
   RECEIVER_CONFIRMED: "RECEIVER_CONFIRMED",
   CANCELLED: "CANCELLED",
+  /** Admin điều chỉnh dữ liệu đã ghi nhận, kèm lý do và người duyệt. */
+  DATA_CORRECTED: "DATA_CORRECTED",
 } as const;
 export type BlockchainEventType = (typeof BlockchainEventType)[keyof typeof BlockchainEventType];
 
