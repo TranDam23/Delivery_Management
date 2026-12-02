@@ -2,6 +2,7 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getBlockchainReadOnlyContract } from "@/lib/blockchain/provider";
 import { relationValue } from "@/lib/order-ui";
 import type {
+  AppliedCorrection,
   ChainEvent,
   DeliveryEventRow,
   OrderBundle,
@@ -66,6 +67,7 @@ export async function loadOrderBundles(db: ServiceClient, orders: OrderRowForBun
   const receiverRows: Array<ReceiverDeliveryRow & { order_id: string }> = [];
   const itemRows: Array<LiveOrderItem & { order_id: string }> = [];
   const audits = new Map<string, { count: number; lastAt: string | null }>();
+  const correctionRows: Array<AppliedCorrection & { order_id: string }> = [];
 
   for (const chunk of chunked(ids)) {
     const [events, deliveries, warehouses, receivers, items, auditRows] = await Promise.all([
@@ -84,6 +86,14 @@ export async function loadOrderBundles(db: ServiceClient, orders: OrderRowForBun
     ]);
     for (const result of [events, deliveries, warehouses, receivers, items, auditRows]) {
       if (result.error) throw new Error(result.error.message);
+    }
+    // Bảng điều chỉnh có thể chưa tồn tại nếu chưa chạy migration: bỏ qua thay vì làm hỏng lượt quét.
+    const applied = await (db as unknown as { from: (table: string) => { select: (columns: string) => { eq: (column: string, value: string) => { in: (column: string, values: string[]) => Promise<{ data: Array<{ id: string; order_id: string; target_table: string; target_id: string; field_changes: Record<string, unknown>; applied_at: string | null }> | null; error: { message: string } | null }> } } } })
+      .from("data_corrections").select("id, order_id, target_table, target_id, field_changes, applied_at").eq("status", "applied").in("order_id", chunk);
+    if (!applied.error) {
+      for (const row of applied.data ?? []) {
+        correctionRows.push({ id: row.id, order_id: row.order_id, target_table: row.target_table, target_id: row.target_id, fields: Object.keys(row.field_changes ?? {}), applied_at: row.applied_at });
+      }
     }
 
     for (const row of events.data ?? []) outbox.push(row as unknown as OutboxEvent & { order_id: string });
@@ -182,6 +192,7 @@ export async function loadOrderBundles(db: ServiceClient, orders: OrderRowForBun
       warehouseEvents: warehouseByOrder.get(order.id) ?? [],
       receiverDeliveries: receiverByOrder.get(order.id) ?? [],
       orderUpdateAudits: audits.get(order.id) ?? { count: 0, lastAt: null },
+      corrections: correctionRows.filter((row) => row.order_id === order.id).map(({ order_id: _orderId, ...correction }) => correction),
     });
   }
   return bundles;

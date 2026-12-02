@@ -4,6 +4,7 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { analyzeOrder, type ChainEvent, type IntegrityFinding } from "@/lib/blockchain/integrity-analysis";
+import { syncIncidents, type IncidentSyncResult } from "@/lib/integrity-incidents";
 import { fetchChainEvents, loadOrderBundles, ORDER_COLUMNS, type OrderRowForBundle } from "@/lib/blockchain/integrity-data";
 
 /** Mỗi lượt quét đọc blockchain cho từng đơn nên cần thời gian. */
@@ -20,6 +21,8 @@ interface ScanResult {
   chainChecked: boolean;
   chainErrors: number;
   findings: IntegrityFinding[];
+  /** Kết quả ghi vào sổ sự cố bền vững (null nếu không ghi được). */
+  incidents: IncidentSyncResult | null;
 }
 
 async function mapWithConcurrency<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
@@ -99,7 +102,18 @@ export async function GET(request: NextRequest) {
     if (bundle) findings.push(...analyzeOrder(bundle, chainByOrder.get(order.id) ?? null));
   }
 
-  const result: ScanResult = { scanned: page.length, nextCursor, done, chainChecked: withChain, chainErrors, findings };
+  // Ghi bất thường vào sổ sự cố bền vững: sửa lại dữ liệu sau đó không làm mất vết. Lỗi ghi sổ không làm hỏng lượt quét.
+  let incidents: IncidentSyncResult | null = null;
+  if (params.get("persist") !== "0") {
+    try {
+      const chainChecked = new Set(page.filter((order) => chainByOrder.get(order.id)).map((order) => order.id));
+      incidents = await syncIncidents(findings, page.map((order) => order.id), chainChecked);
+    } catch (syncError) {
+      console.error("Integrity scan: saving incidents failed", { message: syncError instanceof Error ? syncError.message : "unknown" });
+    }
+  }
+
+  const result: ScanResult = { scanned: page.length, nextCursor, done, chainChecked: withChain, chainErrors, findings, incidents };
   const response = ok(result);
   response.headers.set("Cache-Control", "no-store");
   return response;
