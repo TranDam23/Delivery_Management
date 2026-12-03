@@ -35,9 +35,6 @@ export function PublicInfoPage({
           </div>
         </div>
       </section>
-      <footer className="border-t border-dt-border">
-        <div className="mx-auto max-w-[1040px] px-5 py-6 text-[10px] text-dt-muted md:px-8">© 2026 DeliverTrust · Deliver. Track. Verify.</div>
-      </footer>
     </main>
   );
 }

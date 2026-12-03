@@ -71,7 +71,7 @@ export function PublicFooter(): React.JSX.Element {
       <div className="border-t border-dt-border">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-3 px-5 py-5 text-[10px] text-dt-muted sm:flex-row sm:items-center sm:justify-between md:px-8">
           <p>© 2026 DeliverTrust · Sản phẩm của khóa luận tốt nghiệp.</p>
-          <a href="#gioi-thieu" className="inline-flex items-center gap-1 transition-colors hover:text-dt-yellow">Lên đầu trang <ArrowUp size={12} /></a>
+          <a href="#" className="inline-flex items-center gap-1 transition-colors hover:text-dt-yellow">Lên đầu trang <ArrowUp size={12} /></a>
         </div>
       </div>
     </footer>

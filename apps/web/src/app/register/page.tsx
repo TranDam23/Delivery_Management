@@ -424,12 +424,6 @@ export default function RegisterPage(): React.JSX.Element {
         </section>
       </section>
 
-      <footer className="relative border-t border-dt-border px-4 py-4 text-[9px] text-dt-muted sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-[1240px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span>© 2026 DeliverTrust · Giao nhận minh bạch và có thể xác minh</span>
-          <span><Link href="/privacy" className="hover:text-dt-yellow">Chính sách bảo mật</Link> · Hỗ trợ kỹ thuật</span>
-        </div>
-      </footer>
     </main>
   );
 }

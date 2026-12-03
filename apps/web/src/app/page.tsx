@@ -10,7 +10,6 @@ import {
   Truck,
 } from "lucide-react";
 import Link from "next/link";
-import { PublicFooter } from "@/components/layout/public-footer";
 import { ScrollReveal } from "@/components/layout/scroll-reveal";
 import { PublicTrackingForm } from "@/components/orders/public-tracking-form";
 
@@ -103,7 +102,6 @@ export default function HomePage(): React.JSX.Element {
         <ScrollReveal><div className="grid gap-3 sm:grid-cols-2"><div className="dt-lift rounded-dt border border-dt-border bg-dt-panel p-5 sm:col-span-2"><div className="flex items-center gap-3"><ShieldCheck className="text-dt-green" size={20} /><p className="text-sm font-semibold">Lịch sử có thể đối chiếu</p></div><p className="mt-3 text-xs leading-5 text-dt-muted">Mã vận đơn và các mốc sự kiện được ghi nhận để hỗ trợ việc đối chiếu hành trình.</p></div><div className="dt-lift rounded-dt border border-dt-border bg-dt-panel p-5"><Truck className="text-dt-yellow" size={19} /><p className="mt-4 text-sm font-semibold">Theo dõi hành trình</p><p className="mt-2 text-xs leading-5 text-dt-muted">Xem các trạng thái giao nhận được ghi nhận cho vận đơn.</p></div><div className="dt-lift rounded-dt border border-dt-border bg-dt-panel p-5"><Lock className="text-sky-300" size={19} /><p className="mt-4 text-sm font-semibold">Riêng tư theo quyền</p><p className="mt-2 text-xs leading-5 text-dt-muted">Trang tra cứu công khai không hiển thị thông tin liên hệ hoặc địa chỉ chi tiết.</p></div></div></ScrollReveal>
       </section>
 
-      <PublicFooter />
     </main>
   );
 }
