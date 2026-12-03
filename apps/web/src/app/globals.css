@@ -46,3 +46,51 @@ input:-webkit-autofill:focus {
     background: #fff !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Hiệu ứng trang công khai. Tất cả tắt khi người dùng yêu cầu giảm chuyển động.
+ * ------------------------------------------------------------------------- */
+@keyframes dt-fade-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dt-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -22px, 0); }
+}
+@keyframes dt-shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+@keyframes dt-pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(59, 179, 99, 0.6); }
+  100% { box-shadow: 0 0 0 8px rgba(59, 179, 99, 0); }
+}
+
+.dt-fade-up { animation: dt-fade-up 0.7s ease-out both; }
+.dt-float { animation: dt-float 9s ease-in-out infinite; }
+.dt-pulse { animation: dt-pulse-ring 1.8s ease-out infinite; }
+.dt-shimmer-line {
+  background: linear-gradient(90deg, transparent, var(--dt-yellow), transparent);
+  background-size: 200% 100%;
+  animation: dt-shimmer 6s linear infinite;
+}
+.dt-lift { transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease; }
+.dt-lift:hover {
+  transform: translateY(-4px);
+  border-color: rgba(223, 179, 41, 0.5);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+.dt-underline {
+  background: linear-gradient(var(--dt-yellow), var(--dt-yellow)) left bottom / 0 1px no-repeat;
+  transition: background-size 0.25s ease, color 0.25s ease;
+  padding-bottom: 2px;
+}
+.dt-underline:hover { background-size: 100% 1px; }
+.dt-reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.dt-reveal-in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dt-fade-up, .dt-float, .dt-pulse, .dt-shimmer-line { animation: none; }
+  .dt-lift, .dt-lift:hover { transition: none; transform: none; }
+}
