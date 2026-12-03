@@ -1,6 +1,7 @@
 import { RoleCode, type AuthTokenPayload } from "@delivery/shared";
 import type { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { checkOrderViewAccess } from "@/lib/order-access";
+import { isOrderLocked } from "@/lib/order-lock";
 import { relationValue } from "@/lib/order-ui";
 
 type ServiceClient = ReturnType<typeof getSupabaseServiceClient>;
@@ -53,6 +54,9 @@ export async function checkOrderModifyAccess(
   if (auth.roleCode === RoleCode.CUSTOMER) {
     if (order.sender_user_id !== auth.userId) {
       return { allowed: false, error: "Chỉ người tạo đơn mới được sửa hoặc hủy đơn này.", status: 403 };
+    }
+    if (await isOrderLocked(orderId)) {
+      return { allowed: false, error: "Đơn đang bị khóa do quá hạn giao nên chưa sửa hoặc hủy được. Vui lòng liên hệ tổng đài hoặc điều phối viên.", status: 409 };
     }
   } else if (auth.roleCode === RoleCode.DISPATCHER) {
     const access = await checkOrderViewAccess(supabase, auth, orderId);

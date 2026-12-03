@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { BlockchainEventType, BlockchainTransactionStatus, RoleCode } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
+import { isOrderLocked, ORDER_LOCKED_MESSAGE } from "@/lib/order-lock";
 import { getAuthFromRequest } from "@/lib/auth";
 import { materializeDeliveryEventOutbox } from "@/lib/blockchain/queue-event";
 import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
@@ -178,6 +179,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const requestHash = createHash("sha256").update(JSON.stringify(normalizedRequest)).digest("hex");
 
   const supabase = getSupabaseServiceClient();
+  // Đơn bị khóa do quá hạn: không bắt đầu giao hay báo giao thành công (vẫn được báo giao thất bại để mang hàng về kho).
+  if (input.status_code === BlockchainEventType.DELIVERING || input.status_code === BlockchainEventType.DELIVERED) {
+    const { data: target } = await supabase.from("deliveries").select("order_id, shipment_legs(is_return)").eq("id", normalizedDeliveryId).maybeSingle();
+    const leg = target ? (Array.isArray(target.shipment_legs) ? target.shipment_legs[0] : target.shipment_legs) : null;
+    if (target && !leg?.is_return && await isOrderLocked(target.order_id)) return fail(ORDER_LOCKED_MESSAGE, 409);
+  }
   const { data, error } = await supabase.rpc("record_delivery_event_atomic", {
     p_delivery_id: normalizedDeliveryId,
     p_actor_id: normalizedActorId,

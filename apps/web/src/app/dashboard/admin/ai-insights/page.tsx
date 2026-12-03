@@ -4,5 +4,5 @@ import { RolePageShell } from "@/components/dashboard/role-dashboard";
 import { AiDeliveryInsights } from "@/components/dispatch/ai-delivery-insights";
 
 export default function AdminAiInsightsPage(): React.JSX.Element {
-  return <AuthGuard allowedRole={RoleCode.ADMIN}><RolePageShell roleCode={RoleCode.ADMIN} activeLabel="Gợi ý AI"><AiDeliveryInsights orderBasePath="/dashboard/admin/orders" /></RolePageShell></AuthGuard>;
+  return <AuthGuard allowedRole={RoleCode.ADMIN}><RolePageShell roleCode={RoleCode.ADMIN} activeLabel="Gợi ý AI"><AiDeliveryInsights orderBasePath="/dashboard/admin/orders" canWarn escalationPath="/dashboard/admin/escalations" /></RolePageShell></AuthGuard>;
 }

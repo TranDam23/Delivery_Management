@@ -84,6 +84,8 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Cảnh báo", icon: AlertTriangle, href: "/dashboard/admin/alerts" },
   { label: "Ý kiến khách hàng", icon: Bell, href: "/dashboard/admin/feedback" },
   { label: "Gợi ý AI", icon: Sparkles, href: "/dashboard/admin/ai-insights" },
+  { label: "Cảnh báo đỏ", icon: AlertTriangle, href: "/dashboard/admin/escalations" },
+  { label: "Đơn bị khóa", icon: AlertTriangle, href: "/dashboard/admin/locked-orders" },
   { label: "Nhật ký thao tác", icon: FileCheck2, href: "/dashboard/admin/audit-logs" },
   { label: "Cấu hình hệ thống", icon: Settings, href: "/dashboard/admin/settings" },
   { label: "Thông báo", icon: Bell, href: "/dashboard/admin/notifications" },
@@ -109,6 +111,8 @@ export const DISPATCHER_NAV: NavItem[] = [
   { label: "Cảnh báo", icon: AlertTriangle, href: "/dashboard/dispatcher/alerts" },
   { label: "Điều chỉnh dữ liệu", icon: FileCheck2, href: "/dashboard/dispatcher/corrections" },
   { label: "Gợi ý AI", icon: Sparkles, href: "/dashboard/dispatcher/ai-insights" },
+  { label: "Yêu cầu xử lý", icon: AlertTriangle, href: "/dashboard/dispatcher/escalations" },
+  { label: "Đơn bị khóa", icon: AlertTriangle, href: "/dashboard/dispatcher/locked-orders" },
   { label: "Thông báo", icon: Bell, href: "/dashboard/dispatcher/notifications" },
   { label: "Tài khoản", icon: Settings, href: "/dashboard/dispatcher/account" },
 ];

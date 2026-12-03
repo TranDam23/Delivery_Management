@@ -27,6 +27,7 @@ const TYPE_LABEL: Record<string, string> = {
   STUCK_STATUS: "Kẹt trạng thái",
   INVALID_STATUS_FLOW: "Luồng trạng thái bất thường",
   CASH_OVERDUE: "Chưa nộp tiền COD",
+  NO_SHIPPER: "Kho thiếu shipper",
   DATA_TAMPER: "Dữ liệu bị thay đổi bất thường",
   PACKAGE_DAMAGED: "Hàng hư hỏng",
   CUSTOMER_COMPLAINT: "Khiếu nại",

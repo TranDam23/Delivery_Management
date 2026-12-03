@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { OrderStatusCode, RoleCode, ShipmentLegStatusCode, ShipmentLegType } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
+import { isOrderLocked, ORDER_LOCKED_MESSAGE } from "@/lib/order-lock";
 import { fail, ok } from "@/lib/api-response";
 import { getUserOperationalScope, warehouseBelongsToScope } from "@/lib/dispatcher-scope";
 import { checkLegAssignable } from "@/lib/shipment-leg-rules";
@@ -67,6 +68,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   if (!leg) return fail("Không tìm thấy chặng vận chuyển", 404);
   const assignmentLeg = leg as AssignmentLeg & { assigned_staff_id: string | null };
   const previousStaffId = assignmentLeg.assigned_staff_id;
+  if (!assignmentLeg.is_return && await isOrderLocked(assignmentLeg.order_id)) return fail(ORDER_LOCKED_MESSAGE, 409);
   const assignable = await checkLegAssignable(supabase, assignmentLeg);
   if (assignable.error) return fail(assignable.error, assignable.status);
 

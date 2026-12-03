@@ -7,6 +7,7 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { ok, fail } from "@/lib/api-response";
 import { checkOrderViewAccess } from "@/lib/order-access";
 import { buildOrderProgress } from "@/lib/order-progress";
+import { getOrderLockInfo } from "@/lib/order-lock";
 import { relationValue } from "@/lib/order-ui";
 import { writeAuditLog } from "@/lib/audit";
 import { checkOrderModifyAccess, mapOrderModifyError } from "@/lib/order-modify-access";
@@ -142,12 +143,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   const publicOrder: Omit<typeof order, "sender_user_id"> & { sender_user_id?: string | null } = { ...order };
   delete publicOrder.sender_user_id;
 
-  return ok({ order: publicOrder, canModify, events: events ?? [], warehouseEvents: warehouseEvents ?? [], receiverConfirmation, canConfirmReceipt, codTransaction, viewerRole: auth.roleCode, isCustomerParticipant, progress: progressResult.progress });
+  return ok({ order: publicOrder, canModify, events: events ?? [], warehouseEvents: warehouseEvents ?? [], receiverConfirmation, canConfirmReceipt, codTransaction, viewerRole: auth.roleCode, isCustomerParticipant, progress: progressResult.progress, deliveryLock: await getOrderLockInfo(orderId) });
 }
 
 const patchOrderSchema = z.object({
   note: z.string().trim().max(1000).nullable().optional(),
-  receiver_phone: z.string().trim().regex(/^0d{9}$/, "Số điện thoại phải có 10 chữ số và bắt đầu bằng 0").optional(),
+  receiver_phone: z.string().trim().regex(/^0\d{9}$/, "Số điện thoại phải có 10 chữ số và bắt đầu bằng 0").optional(),
   cod_amount: z.number().finite().nonnegative().max(999999999999.99)
     .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001, "COD tối đa hai chữ số thập phân").optional(),
   service_type: z.enum(["standard", "express", "same_day"]).optional(),

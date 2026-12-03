@@ -9,6 +9,8 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 const STATUSES = new Set(["open", "acknowledged", "resolved", "dismissed"]);
 
 /** GET /api/alerts — cảnh báo vận hành trong phạm vi của Admin/điều phối viên. */
+export const maxDuration = 60;
+
 export async function GET(request: NextRequest) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);

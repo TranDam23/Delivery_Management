@@ -26,9 +26,14 @@ import type { OrderProgress } from "@/lib/order-progress-types";
 import { OrderModifyActions } from "@/components/orders/order-modify-actions";
 import { CustomerFeedback } from "@/components/orders/customer-feedback";
 import { OrderProgressCard } from "@/components/orders/order-progress-card";
+import type { OrderLockInfo } from "@/lib/order-lock";
+import { ReceiptConfirmation } from "@/components/orders/receipt-confirmation";
 
 interface OrderDetailResponse {
   progress?: OrderProgress | null;
+  deliveryLock?: OrderLockInfo | null;
+  canConfirmReceipt?: boolean;
+  receiverConfirmation?: { confirmedAt: string | null };
   order: OrderDetail;
   events: OrderEvent[];
   warehouseEvents: Array<{
@@ -126,6 +131,16 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
         <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-dt-yellow text-dt-bg"><PackageIcon /></span><div><p className="text-[11px] uppercase tracking-wide text-dt-muted">Trạng thái hiện tại</p><p className="mt-1 text-lg font-semibold">{statusLabel(order.order_statuses)}</p><p className="mt-1 text-[11px] text-dt-muted">Dịch vụ: {order.service_type}</p></div></div>
         <div className="flex flex-wrap items-center justify-end gap-2"><Link href={`/orders/track/${encodeURIComponent(order.tracking_code)}`} className={buttonClassName("secondary")}><Truck size={14} /> Xem hành trình và phản hồi</Link><Link href={`/orders/${encodeURIComponent(order.id)}/invoice`} className={buttonClassName("secondary")}><Printer size={14} /> Hóa đơn</Link><Button onClick={() => void loadQr()} disabled={loadingQr}><QrCode size={14} />{loadingQr ? "Đang tạo QR..." : "Hiện QR"}</Button>{result.canModify ? <OrderModifyActions order={order} statusCode={relationValue(order.order_statuses)?.code ?? null} receiverPhone={deliveryAddress?.phone ?? receiver?.phone ?? ""} onChanged={() => void loadOrder()} /> : null}</div>
       </section>
+
+      {result.deliveryLock ? <p role="alert" className={`rounded-dt border px-4 py-3 text-[12px] ${result.deliveryLock.state === "locked" ? "border-dt-red/50 bg-dt-red/15 text-red-200" : "border-dt-yellow/40 bg-dt-yellow/10 text-dt-yellow"}`}>
+        {result.deliveryLock.state === "locked"
+          ? `Đơn đã bị khóa do quá hạn giao (hạn ${new Date(result.deliveryLock.dueAt).toLocaleString("vi-VN")}). Tạm dừng phân công và giao hàng cho tới khi được mở khóa.`
+          : `Đơn đã quá hạn giao (hạn ${new Date(result.deliveryLock.dueAt).toLocaleString("vi-VN")})${result.deliveryLock.lockDueAt ? `, sẽ bị khóa lúc ${new Date(result.deliveryLock.lockDueAt).toLocaleString("vi-VN")} nếu chưa giao.` : "."}`}
+      </p> : null}
+
+      {result.canConfirmReceipt && relationValue(order.order_statuses)?.code === OrderStatusCode.DELIVERED
+        ? <ReceiptConfirmation orderId={order.id} confirmedAt={result.receiverConfirmation?.confirmedAt ?? null} onConfirmed={() => void loadOrder()} />
+        : null}
 
       <OrderProgressCard progress={result.progress} />
 

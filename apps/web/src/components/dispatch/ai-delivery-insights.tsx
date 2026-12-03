@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Clock3, Lightbulb, RefreshCw, Sparkles, Truck } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BellRing, Clock3, Lightbulb, RefreshCw, Siren, Sparkles, Truck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api-client";
+import { escalationBadgeText, type EscalationBadge } from "@/lib/dispatch-escalations";
 import { formatDateTime, statusClass } from "@/lib/order-ui";
 import type { AiStatus, RiskReport } from "@/lib/ai/delivery-risk";
 import type { LastMileState, RiskLevel } from "@/lib/ai/delivery-risk-rules";
@@ -59,12 +60,18 @@ function Metric({ label, value, tone, onClick, active }: { label: string; value:
  * Gợi ý AI cho điều phối: dự đoán nguy cơ giao trễ, tiến độ chặng giao cuối và thứ tự nên xử lý.
  * Trang chỉ đọc; không có thao tác nào làm đổi đơn hay phân công.
  */
-export function AiDeliveryInsights({ orderBasePath }: { orderBasePath: string }): React.JSX.Element {
+export function AiDeliveryInsights({ orderBasePath, canWarn = false, escalationPath }: { orderBasePath: string; canWarn?: boolean; escalationPath: string }): React.JSX.Element {
   const [report, setReport] = useState<ReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const requestRef = useRef(0);
+  // Số lần đã cảnh báo điều phối viên của từng đơn đang hiển thị.
+  const [badges, setBadges] = useState<Record<string, EscalationBadge>>({});
+  const [warningLimit, setWarningLimit] = useState(3);
+  const [warningId, setWarningId] = useState<string | null>(null);
+  const [warnNotice, setWarnNotice] = useState<string | null>(null);
+  const [warnError, setWarnError] = useState<string | null>(null);
 
   const load = useCallback(async (refresh: boolean) => {
     const requestId = ++requestRef.current;
@@ -81,6 +88,38 @@ export function AiDeliveryInsights({ orderBasePath }: { orderBasePath: string })
   }, []);
   useEffect(() => { void load(false); }, [load]);
 
+  const loadBadges = useCallback(async (orderIds: string[]) => {
+    if (orderIds.length === 0) { setBadges({}); return; }
+    try {
+      const result = await apiFetch<{ badges: Record<string, EscalationBadge>; limit: number }>(`/api/dispatch-escalations?orderIds=${orderIds.slice(0, 100).join(",")}`);
+      setBadges(result.badges);
+      setWarningLimit(result.limit);
+    } catch (caught) {
+      setWarnError(caught instanceof Error ? caught.message : "Không tải được số lần cảnh báo.");
+    }
+  }, []);
+  useEffect(() => { void loadBadges((report?.items ?? []).map((item) => item.orderId)); }, [report, loadBadges]);
+
+  async function warn(orderId: string, trackingCode: string): Promise<void> {
+    const current = badges[orderId]?.warnCount ?? 0;
+    const note = window.prompt(`Gửi cảnh báo lần ${current + 1} cho điều phối viên về đơn ${trackingCode}. Ghi chú (không bắt buộc):`, "");
+    if (note === null) return;
+    setWarningId(orderId);
+    setWarnError(null);
+    setWarnNotice(null);
+    try {
+      const result = await apiFetch<{ warnCount: number; limit: number; status: string; dispatchers: number }>("/api/dispatch-escalations", { method: "POST", body: JSON.stringify({ orderId, note: note.trim() || undefined }) });
+      setWarnNotice(result.status === "red"
+        ? `Đơn ${trackingCode} đã bị cảnh báo ${result.warnCount} lần mà chưa giải quyết: chuyển thành CẢNH BÁO ĐỎ, xem ở menu Cảnh báo đỏ.`
+        : `Đã cảnh báo điều phối viên về đơn ${trackingCode} (lần ${result.warnCount}/${result.limit}).${result.dispatchers === 0 ? " Đơn chưa có điều phối viên phụ trách nên thông báo được gửi cho Admin." : ""}`);
+      await loadBadges((report?.items ?? []).map((item) => item.orderId));
+    } catch (caught) {
+      setWarnError(caught instanceof Error ? caught.message : "Không gửi được cảnh báo.");
+    } finally {
+      setWarningId(null);
+    }
+  }
+
   const items = (report?.items ?? []).filter((item) => filter === "all" || item.riskLevel === filter);
 
   return <div className="mx-auto max-w-[1100px] px-5 py-6 md:px-8 md:py-8">
@@ -91,6 +130,8 @@ export function AiDeliveryInsights({ orderBasePath }: { orderBasePath: string })
     />
 
     {error ? <p role="alert" className="mt-4 rounded-dt border border-dt-red/40 bg-dt-red/10 px-4 py-3 text-[12px] text-red-200">{error}</p> : null}
+    {warnError ? <p role="alert" className="mt-4 rounded-dt border border-dt-red/40 bg-dt-red/10 px-4 py-3 text-[12px] text-red-200">{warnError}</p> : null}
+    {warnNotice ? <p role="status" className="mt-4 rounded-dt border border-dt-green/30 bg-dt-green/10 px-4 py-3 text-[12px] text-dt-green">{warnNotice}</p> : null}
 
     {report && report.aiStatus !== "ok" ? <div className="mt-4 flex items-start gap-3 rounded-dt border border-dt-yellow/30 bg-dt-yellow/5 px-4 py-3 text-[12px] text-dt-muted">
       <AlertTriangle size={16} className="mt-0.5 shrink-0 text-dt-yellow" />
@@ -115,7 +156,7 @@ export function AiDeliveryInsights({ orderBasePath }: { orderBasePath: string })
 
       <div className="mt-5 space-y-3">
         {!loading && items.length === 0 ? <Card><p className="text-[12px] text-dt-muted">{report.totals.scanned === 0 ? "Hiện không có đơn nào đang vận chuyển trong phạm vi của bạn." : "Không có đơn nào ở mức này."}</p></Card> : null}
-        {items.map((item, index) => <Card key={item.orderId}>
+        {items.map((item, index) => <Card key={item.orderId} className={badges[item.orderId]?.status === "red" ? "border-dt-red/60 bg-dt-red/10" : undefined}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-dt-panel2 text-[12px] font-semibold text-dt-muted">{item.priorityRank ?? index + 1}</span>
@@ -152,6 +193,16 @@ export function AiDeliveryInsights({ orderBasePath }: { orderBasePath: string })
                 : <p className="mt-2 text-[12px] text-dt-muted">Chưa cần can thiệp.</p>}
             </div>
           </div>
+
+          {canWarn || badges[item.orderId] ? <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dt-border pt-3">
+            {badges[item.orderId]
+              ? <span className={`inline-flex items-center gap-1 text-[12px] font-medium ${badges[item.orderId]!.status === "red" ? "text-red-300" : "text-dt-yellow"}`}>{badges[item.orderId]!.status === "red" ? <Siren size={14} /> : <BellRing size={14} />}{escalationBadgeText(badges[item.orderId]!, warningLimit)}</span>
+              : <span className="text-[11px] text-dt-muted">Chưa cảnh báo lần nào.</span>}
+            <div className="flex gap-2">
+              {badges[item.orderId] ? <Link href={escalationPath} className="rounded-md border border-dt-border px-3 py-2 text-[12px] text-dt-muted hover:text-dt-text">{canWarn ? "Xem cảnh báo" : "Báo đã xử lý"}</Link> : null}
+              {canWarn ? <Button variant="secondary" disabled={warningId !== null} onClick={() => void warn(item.orderId, item.trackingCode)}><BellRing size={14} /> {warningId === item.orderId ? "Đang gửi..." : "Cảnh báo điều phối viên"}</Button> : null}
+            </div>
+          </div> : null}
         </Card>)}
       </div>
       {report.totals.scanned > report.items.length && filter === "all" ? <p className="mt-3 text-[11px] text-dt-muted">Hiển thị {report.items.length} đơn cần chú ý nhất trong {report.totals.scanned} đơn đang vận chuyển.</p> : null}
