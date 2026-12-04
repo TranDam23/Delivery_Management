@@ -16,6 +16,11 @@ interface RouteParams {
 
 const bodySchema = z.object({
   to: z.string().trim().toLowerCase().email("Email nhận hóa đơn không hợp lệ.").max(254),
+  // PDF do trình duyệt tạo từ phiếu/hóa đơn đang xem. Giới hạn kích thước để nằm trong giới hạn của máy chủ.
+  attachment: z.object({
+    kind: z.enum(["invoice", "label"]),
+    contentBase64: z.string().max(4_000_000, "Tệp PDF quá lớn để đính kèm.").regex(/^[A-Za-z0-9+/]+={0,2}$/, "Tệp đính kèm không hợp lệ."),
+  }).strict().optional(),
 }).strict();
 
 /**
@@ -43,6 +48,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const access = await checkOrderViewAccess(supabase, auth, orderId);
   if (!access.allowed) return fail(access.error, access.status);
 
+  // Tệp đính kèm do trình duyệt gửi lên nên khách hàng chỉ được đính kèm khi gửi cho chính mình,
+  // tránh lợi dụng hệ thống để gửi tệp tùy ý tới người khác.
+  let attachmentSkipped = false;
+  let attachmentAllowed = auth.roleCode !== RoleCode.CUSTOMER;
+
   if (auth.roleCode === RoleCode.CUSTOMER) {
     const [{ data: account }, { data: order }] = await Promise.all([
       supabase.from("users").select("email").eq("id", auth.userId).maybeSingle(),
@@ -55,6 +65,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const allowed = [account?.email, sender?.email, receiver?.email]
       .filter((value): value is string => Boolean(value))
       .map((value) => value.trim().toLowerCase());
+    attachmentAllowed = account?.email?.trim().toLowerCase() === recipient;
     if (!allowed.includes(recipient)) {
       return fail("Chỉ gửi được hóa đơn về email tài khoản của bạn hoặc email người gửi/người nhận của đơn này.", 403);
     }
@@ -75,6 +86,20 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   }
   if (!invoice) return fail("Không tìm thấy đơn hàng.", 404);
 
+  let attachments: Array<{ filename: string; content: Buffer; contentType: string }> | undefined;
+  const attachment = parsed.data.attachment;
+  if (attachment) {
+    if (!attachmentAllowed) {
+      attachmentSkipped = true;
+    } else {
+      const content = Buffer.from(attachment.contentBase64, "base64");
+      if (content.subarray(0, 5).toString("ascii") !== "%PDF-") return fail("Tệp đính kèm không phải PDF.", 400);
+      // Tên tệp do máy chủ đặt, không lấy từ trình duyệt.
+      const prefix = attachment.kind === "label" ? "phieu-gui" : "hoa-don";
+      attachments = [{ filename: `${prefix}-${invoice.trackingCode}.pdf`, content, contentType: "application/pdf" }];
+    }
+  }
+
   const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
   const trackingUrl = appUrl ? `${appUrl}/tra-cuu/${encodeURIComponent(invoice.trackingCode)}` : null;
   try {
@@ -83,6 +108,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       subject: invoiceEmailSubject(invoice),
       html: renderInvoiceEmailHtml(invoice, trackingUrl),
       text: renderInvoiceEmailText(invoice, trackingUrl),
+      attachments,
     });
   } catch (error) {
     console.error("Sending invoice email failed", { orderId, error: error instanceof Error ? error.message : error });
@@ -94,8 +120,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     action: "INVOICE_EMAILED",
     entityType: "order",
     entityId: orderId,
-    newData: { to: recipient, invoiceNumber: invoice.invoiceNumber },
+    newData: { to: recipient, invoiceNumber: invoice.invoiceNumber, attachment: attachments?.[0]?.filename ?? null },
     request,
   });
-  return ok({ sent: true, to: recipient });
+  return ok({ sent: true, to: recipient, attached: Boolean(attachments), attachmentSkipped });
 }

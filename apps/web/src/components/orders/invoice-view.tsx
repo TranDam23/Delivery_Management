@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
-import { downloadElementAsPdf } from "@/lib/download-pdf";
+import { downloadElementAsPdf, elementAsPdfBase64 } from "@/lib/download-pdf";
 import { formatDateTime, formatVnd } from "@/lib/order-ui";
 import type { InvoiceData } from "@/lib/invoice";
 
@@ -54,6 +54,18 @@ export function InvoiceView({ orderId }: { orderId: string }): React.JSX.Element
       .catch((caught: unknown) => { if (active) setError(caught instanceof Error ? caught.message : "Không tải được hóa đơn."); });
     return () => { active = false; };
   }, [orderId]);
+
+  /** PDF của phiếu/hóa đơn đang xem, để đính kèm email. Tạo lỗi thì vẫn gửi email không kèm tệp. */
+  async function buildAttachment(): Promise<{ kind: View; contentBase64: string } | undefined> {
+    const element = documentRef.current?.firstElementChild;
+    if (!(element instanceof HTMLElement)) return undefined;
+    try {
+      return { kind: view, contentBase64: await elementAsPdfBase64(element, view === "label" ? "label" : "a4") };
+    } catch (caught) {
+      console.error(caught);
+      return undefined;
+    }
+  }
 
   async function saveToDevice(): Promise<void> {
     const element = documentRef.current?.firstElementChild;
@@ -143,7 +155,7 @@ export function InvoiceView({ orderId }: { orderId: string }): React.JSX.Element
       </article>}
       </div>
 
-      {emailOpen ? <EmailDialog orderId={orderId} onClose={() => setEmailOpen(false)} onSent={(to) => { setEmailOpen(false); setNotice(`Đã gửi hóa đơn tới ${to}.`); }} /> : null}
+      {emailOpen ? <EmailDialog orderId={orderId} documentName={view === "label" ? "phiếu gửi hàng" : "hóa đơn"} buildAttachment={buildAttachment} onClose={() => setEmailOpen(false)} onSent={(message) => { setEmailOpen(false); setNotice(message); }} /> : null}
     </main>
   );
 }
@@ -281,7 +293,8 @@ function Party({ title, party }: { title: string; party: InvoiceData["sender"] }
   );
 }
 
-function EmailDialog({ orderId, onClose, onSent }: { orderId: string; onClose: () => void; onSent: (to: string) => void }): React.JSX.Element {
+function EmailDialog({ orderId, documentName, buildAttachment, onClose, onSent }: { orderId: string; documentName: string; buildAttachment: () => Promise<{ kind: View; contentBase64: string } | undefined>; onClose: () => void; onSent: (message: string) => void }): React.JSX.Element {
+  const [attach, setAttach] = useState(true);
   const [to, setTo] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -292,8 +305,13 @@ function EmailDialog({ orderId, onClose, onSent }: { orderId: string; onClose: (
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { setError("Vui lòng nhập email hợp lệ."); return; }
     setSending(true);
     try {
-      await apiFetch(`/api/orders/${encodeURIComponent(orderId)}/invoice/email`, { method: "POST", body: JSON.stringify({ to: address }) });
-      onSent(address);
+      const attachment = attach ? await buildAttachment() : undefined;
+      const result = await apiFetch<{ attached: boolean; attachmentSkipped: boolean }>(`/api/orders/${encodeURIComponent(orderId)}/invoice/email`, { method: "POST", body: JSON.stringify({ to: address, attachment }) });
+      onSent(result.attached
+        ? `Đã gửi hóa đơn kèm tệp PDF ${documentName} tới ${address}.`
+        : result.attachmentSkipped
+          ? `Đã gửi hóa đơn tới ${address}, không kèm tệp: chỉ đính kèm được khi gửi về email tài khoản của bạn.`
+          : attach ? `Đã gửi hóa đơn tới ${address}, nhưng không tạo được tệp PDF để đính kèm.` : `Đã gửi hóa đơn tới ${address}.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không gửi được email.");
     } finally {
@@ -310,6 +328,7 @@ function EmailDialog({ orderId, onClose, onSent }: { orderId: string; onClose: (
     >
       <div className="space-y-3">
         <TextField label="Email nhận hóa đơn" type="email" value={to} onChange={(event) => setTo(event.target.value)} autoFocus />
+        <label className="flex items-center gap-2 text-[12px] text-dt-muted"><input type="checkbox" checked={attach} onChange={(event) => setAttach(event.target.checked)} /> Đính kèm tệp PDF {documentName} đang xem</label>
         {error ? <p className="rounded-md border border-dt-red/40 bg-dt-red/10 px-3 py-2 text-[12px] text-red-200">{error}</p> : null}
       </div>
     </Modal>

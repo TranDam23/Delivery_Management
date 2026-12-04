@@ -13,6 +13,7 @@ export interface MailMessage {
   subject: string;
   html: string;
   text: string;
+  attachments?: Array<{ filename: string; content: Buffer; contentType: string }>;
 }
 
 export async function sendMail(message: MailMessage): Promise<void> {
@@ -31,5 +32,6 @@ export async function sendMail(message: MailMessage): Promise<void> {
     subject: message.subject,
     html: message.html,
     text: message.text,
+    attachments: message.attachments,
   });
 }
