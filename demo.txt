@@ -1,0 +1,8 @@
+dp.hanoi@test.delivertrust.com 123456
+sp.hn.badinh@test.delivertrust.com 12345678
+kho.hn.badinh@test.delivertrust.com 12345678
+kho.hn.tinh@test.delivertrust.com 123456
+kho.hn.caugiay@test.delivertrust.com 123456
+dp.hanoi@test.delivertrust.com 123456
+kho.hn.caugiay@test.delivertrust.com 123456
+sp.hn.caugiay@test.delivertrust.com 123456
