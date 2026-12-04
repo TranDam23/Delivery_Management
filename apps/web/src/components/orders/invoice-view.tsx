@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowLeft, FileText, Mail, Printer, Tag } from "lucide-react";
+import { ArrowLeft, Download, FileText, Mail, Printer, Tag } from "lucide-react";
 import JsBarcode from "jsbarcode";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
+import { downloadElementAsPdf } from "@/lib/download-pdf";
 import { formatDateTime, formatVnd } from "@/lib/order-ui";
 import type { InvoiceData } from "@/lib/invoice";
 
@@ -32,6 +33,9 @@ export function InvoiceView({ orderId }: { orderId: string }): React.JSX.Element
   const [emailOpen, setEmailOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [view, setView] = useState<View>("label");
+  const documentRef = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
 
   // Mỗi đơn chỉ có một mã QR (cùng mã dùng khi nhập kho, xuất kho và giao hàng).
@@ -51,6 +55,22 @@ export function InvoiceView({ orderId }: { orderId: string }): React.JSX.Element
     return () => { active = false; };
   }, [orderId]);
 
+  async function saveToDevice(): Promise<void> {
+    const element = documentRef.current?.firstElementChild;
+    if (!(element instanceof HTMLElement) || !data) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const name = view === "label" ? `phieu-gui-${data.invoice.trackingCode}.pdf` : `hoa-don-${data.invoice.invoiceNumber}.pdf`;
+      await downloadElementAsPdf(element, name, view === "label" ? "label" : "a4");
+    } catch (caught) {
+      console.error(caught);
+      setSaveError("Không lưu được tệp PDF. Bạn có thể dùng nút In rồi chọn \"Lưu thành PDF\".");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (error) return <main className="p-6 text-sm text-dt-red">{error}</main>;
   if (!data) return <main className="p-6 text-sm text-dt-muted">Đang tải hóa đơn...</main>;
   const { invoice } = data;
@@ -64,13 +84,17 @@ export function InvoiceView({ orderId }: { orderId: string }): React.JSX.Element
           <Button variant={view === "invoice" ? "primary" : "secondary"} onClick={() => setView("invoice")}><FileText size={14} /> Hóa đơn</Button>
         </div>
         <div className="flex flex-wrap gap-2">
-          {view === "invoice" ? <Button variant="secondary" onClick={() => { setNotice(null); setEmailOpen(true); }} disabled={!data.emailEnabled} title={data.emailEnabled ? undefined : "Hệ thống chưa cấu hình gửi email"}><Mail size={14} /> Gửi email</Button> : null}
+          <Button variant="secondary" onClick={() => void saveToDevice()} disabled={saving}><Download size={14} /> {saving ? "Đang tạo PDF..." : "Lưu về máy (PDF)"}</Button>
+          <Button variant="secondary" onClick={() => { setNotice(null); setEmailOpen(true); }} disabled={!data.emailEnabled} title={data.emailEnabled ? undefined : "Hệ thống chưa cấu hình gửi email"}><Mail size={14} /> Gửi hóa đơn qua email</Button>
           <Button onClick={() => window.print()}><Printer size={14} /> {view === "label" ? "In phiếu gửi hàng" : "In hóa đơn"}</Button>
         </div>
       </div>
-      {view === "invoice" && !data.emailEnabled ? <p className="mx-auto mb-3 max-w-[800px] text-[11px] text-dt-muted print:hidden">Gửi email chưa khả dụng vì máy chủ chưa cấu hình SMTP.</p> : null}
+      {!data.emailEnabled ? <p className="mx-auto mb-3 max-w-[800px] text-[11px] text-dt-muted print:hidden">Gửi email chưa khả dụng vì máy chủ chưa cấu hình SMTP.</p> : null}
       {notice ? <p className="mx-auto mb-3 max-w-[800px] rounded-md border border-dt-green/40 bg-dt-green/10 px-3 py-2 text-[12px] print:hidden">{notice}</p> : null}
 
+      {saveError ? <p role="alert" className="mx-auto mb-3 max-w-[800px] rounded-md border border-dt-red/40 bg-dt-red/10 px-3 py-2 text-[12px] text-red-200 print:hidden">{saveError}</p> : null}
+
+      <div ref={documentRef}>
       {view === "label" ? <ShippingLabel invoice={invoice} qr={qr} /> : <article className="mx-auto max-w-[800px] rounded-lg bg-white p-8 text-[13px] text-gray-900 shadow-lg print:max-w-none print:rounded-none print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-300 pb-4">
           <div>
@@ -117,6 +141,7 @@ export function InvoiceView({ orderId }: { orderId: string }): React.JSX.Element
         {invoice.note ? <p className="mt-4 text-[12px]"><strong>Ghi chú:</strong> {invoice.note}</p> : null}
         <p className="mt-8 border-t border-gray-300 pt-3 text-[11px] text-gray-500">Hóa đơn này do hệ thống DeliverTrust lập tự động, dùng để đối chiếu cước vận chuyển và không có giá trị khấu trừ thuế.</p>
       </article>}
+      </div>
 
       {emailOpen ? <EmailDialog orderId={orderId} onClose={() => setEmailOpen(false)} onSent={(to) => { setEmailOpen(false); setNotice(`Đã gửi hóa đơn tới ${to}.`); }} /> : null}
     </main>
