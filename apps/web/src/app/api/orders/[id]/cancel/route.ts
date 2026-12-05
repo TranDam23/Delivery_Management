@@ -19,7 +19,7 @@ const cancelSchema = z.object({
 
 /**
  * POST /api/orders/:id/cancel — hủy đơn (YeuCau 3.1.3.3 và 3.1.3.6).
- * Chỉ hủy ở CREATED/PENDING_ASSIGNMENT. Đơn đã thu phí vận chuyển phải kèm
+ * Chỉ hủy trước khi lấy hàng (CREATED/PENDING_ASSIGNMENT/ASSIGNED). Đơn đã thu phí vận chuyển phải kèm
  * ghi chú hoàn phí. Database kiểm tra lại toàn bộ điều kiện trong RPC cancel_order.
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {

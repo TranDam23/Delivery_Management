@@ -243,7 +243,7 @@ function CancelOrderDialog({ order, onClose, onDone }: { order: OrderDetail; onC
   return (
     <Modal
       title={`Hủy đơn ${order.tracking_code}`}
-      description="Đơn đã hủy không thể khôi phục. Các chặng vận chuyển chưa chạy sẽ bị hủy theo."
+      description="Chỉ hủy được trước khi shipper lấy hàng. Đơn đã hủy không thể khôi phục; các chặng vận chuyển chưa chạy sẽ bị hủy theo."
       onClose={onClose}
       footer={<><Button variant="secondary" onClick={onClose} disabled={saving}>Giữ đơn</Button><Button variant="danger" onClick={() => void confirm()} disabled={saving}>{saving ? "Đang hủy..." : "Xác nhận hủy đơn"}</Button></>}
     >

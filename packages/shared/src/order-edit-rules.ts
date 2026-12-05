@@ -17,6 +17,8 @@ export type OrderEditLevel = (typeof OrderEditLevel)[keyof typeof OrderEditLevel
 export const CANCELLABLE_ORDER_STATUSES: readonly string[] = [
   OrderStatusCode.CREATED,
   OrderStatusCode.PENDING_ASSIGNMENT,
+  // Đã phân công nhưng shipper chưa lấy hàng.
+  OrderStatusCode.ASSIGNED,
 ];
 
 export function orderEditLevel(statusCode: string | null | undefined): OrderEditLevel {
@@ -48,5 +50,5 @@ export function orderNotCancellableMessage(statusCode: string | null | undefined
   if (statusCode === OrderStatusCode.DELIVERED || statusCode === OrderStatusCode.RETURNED) {
     return "Đơn đã giao hoặc đã hoàn hàng nên không thể hủy.";
   }
-  return "Chỉ hủy được đơn ở trạng thái Đã tạo hoặc Chờ phân công. Đơn đã phân công hoặc đang vận chuyển cần xử lý bằng ngoại lệ vận chuyển hoặc hoàn hàng.";
+  return "Shipper đã lấy hàng nên không thể hủy đơn. Đơn đang vận chuyển cần xử lý bằng ngoại lệ vận chuyển hoặc hoàn hàng.";
 }
