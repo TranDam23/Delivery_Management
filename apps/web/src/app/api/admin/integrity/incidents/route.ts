@@ -7,7 +7,8 @@ import type { IncidentItem } from "@/lib/data-corrections";
 import { relationValue } from "@/lib/order-ui";
 
 const PAGE_SIZE = 20;
-const STATUSES = ["open", "reverted", "acknowledged", "all"];
+/** "unresolved" = mọi sự cố Admin chưa ghi nhận, gồm cả sự cố đã được sửa dữ liệu lại như cũ. */
+const STATUSES = ["unresolved", "open", "reverted", "acknowledged", "all"];
 
 /** GET /api/admin/integrity/incidents — sổ sự cố toàn vẹn dữ liệu (chỉ Admin). Sự cố không bao giờ bị xóa. */
 export async function GET(request: NextRequest) {
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   if (!auth) return fail("Unauthorized", 401);
   if (auth.roleCode !== RoleCode.ADMIN) return fail("Forbidden", 403);
   const page = Math.max(1, Math.min(10000, Number(request.nextUrl.searchParams.get("page")) || 1));
-  const status = request.nextUrl.searchParams.get("status") ?? "open";
+  const status = request.nextUrl.searchParams.get("status") ?? "unresolved";
   if (!STATUSES.includes(status)) return fail("Trạng thái không hợp lệ", 400);
 
   let query = looseDb().from("data_integrity_incidents")
@@ -23,7 +24,8 @@ export async function GET(request: NextRequest) {
       reverted_at, acknowledged_at, acknowledge_note, acknowledger:users!data_integrity_incidents_acknowledged_by_fkey(full_name)`, { count: "exact" })
     .order("last_detected_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-  if (status !== "all") query = query.eq("status", status);
+  if (status === "unresolved") query = query.in("status", ["open", "reverted"]);
+  else if (status !== "all") query = query.eq("status", status);
   const { data, error, count } = await query;
   if (error) return fail(error.message, 500);
 

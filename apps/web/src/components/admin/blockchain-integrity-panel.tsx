@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, CheckCircle2, ExternalLink, Search, ShieldAlert, ShieldCheck, Square } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WarehouseOutboxBackfill } from "@/components/admin/blockchain-warehouse-backfill";
 import { BlockchainLateAnchor } from "@/components/admin/blockchain-late-anchor";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
+import { INCIDENT_STATUS_LABEL, type IncidentItem } from "@/lib/data-corrections";
 import { formatDateTime, formatVnd } from "@/lib/order-ui";
 import { FIELD_LABEL, type FieldDiff } from "@/lib/blockchain/integrity-compare";
 import type { IntegrityFinding, ReplayResult, ReplayRow, ReplayStatus } from "@/lib/blockchain/integrity-analysis";
@@ -95,6 +97,19 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
   const [filter, setFilter] = useState<"all" | "critical" | "warning">("all");
   const [error, setError] = useState<string | null>(null);
   const stopRef = useRef(false);
+  // Sự cố chưa ghi nhận lấy từ sổ bền vững: vẫn hiện dù dữ liệu đã bị sửa lại và lượt quét mới không còn thấy.
+  const [unresolved, setUnresolved] = useState<{ items: IncidentItem[]; total: number } | null>(null);
+  const [unresolvedFailed, setUnresolvedFailed] = useState(false);
+
+  const loadUnresolved = useCallback(async (): Promise<void> => {
+    try {
+      setUnresolved(await apiFetch<{ items: IncidentItem[]; total: number }>("/api/admin/integrity/incidents?status=unresolved"));
+      setUnresolvedFailed(false);
+    } catch {
+      setUnresolvedFailed(true);
+    }
+  }, []);
+  useEffect(() => { void loadUnresolved(); }, [loadUnresolved]);
 
   async function start(): Promise<void> {
     stopRef.current = false;
@@ -123,6 +138,7 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
       setError(caught instanceof Error ? caught.message : "Không quét được dữ liệu.");
     } finally {
       setRunning(false);
+      await loadUnresolved();
     }
   }
 
@@ -144,6 +160,15 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
       </div>
     </div>
 
+    {unresolvedFailed ? <p role="alert" className="rounded-md border border-dt-yellow/30 bg-dt-yellow/5 px-3 py-2 text-[12px] text-dt-yellow">Không tải được sổ sự cố nên chưa biết còn sự cố nào chưa ghi nhận hay không.</p> : null}
+    {unresolved && unresolved.total > 0 ? <div role="alert" className="rounded-dt border border-dt-red/40 bg-dt-red/10 p-3 text-[12px] text-red-200">
+      <p className="flex items-center gap-2 font-semibold"><ShieldAlert size={14} /> Còn {unresolved.total} sự cố toàn vẹn chưa được ghi nhận nguyên nhân</p>
+      <ul className="mt-2 space-y-1 leading-5">
+        {unresolved.items.slice(0, 5).map((item) => <li key={item.id}><button type="button" onClick={() => onReplay(item.trackingCode)} className="font-mono text-dt-yellow hover:underline">{item.trackingCode}</button> · {INCIDENT_STATUS_LABEL[item.status]}: {item.message}</li>)}
+      </ul>
+      <Link href="/dashboard/admin/data-integrity" className="mt-2 inline-flex items-center gap-1 text-dt-yellow hover:underline">Mở sổ sự cố để ghi nhận <ArrowRight size={12} /></Link>
+    </div> : null}
+
     {error ? <p role="alert" className="rounded-md border border-dt-red/40 bg-dt-red/10 px-3 py-2 text-[12px] text-red-200">{error}</p> : null}
 
     {touched ? <>
@@ -153,7 +178,7 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
         <button type="button" onClick={() => setFilter("warning")} className={`rounded-dt border bg-dt-panel2 p-3 text-left ${filter === "warning" ? "border-dt-yellow" : "border-dt-border"}`}><p className="text-[11px] text-dt-muted">Cảnh báo</p><p className={`mt-1 text-xl font-semibold ${warnings > 0 ? "text-dt-yellow" : "text-dt-green"}`}>{warnings}</p></button>
       </div>
       {chainErrors > 0 ? <p className="text-[11px] text-dt-yellow">Không đọc được blockchain cho {chainErrors} đơn nên các đơn đó chỉ được so với bản chụp trong database.</p> : null}
-      {finished && findings.length === 0 && !error ? <p className="flex items-center gap-2 rounded-md border border-dt-green/30 bg-dt-green/5 px-3 py-2 text-[12px] text-dt-green"><CheckCircle2 size={14} /> Không phát hiện bất thường trong {scanned} đơn đã quét.</p> : null}
+      {finished && findings.length === 0 && !error ? <p className="flex items-center gap-2 rounded-md border border-dt-green/30 bg-dt-green/5 px-3 py-2 text-[12px] text-dt-green"><CheckCircle2 size={14} /> {unresolved && unresolved.total > 0 ? `Dữ liệu hiện tại của ${scanned} đơn đã quét không lệch, nhưng vẫn còn sự cố cũ chưa ghi nhận ở trên.` : `Không phát hiện bất thường trong ${scanned} đơn đã quét.`}</p> : null}
       <div className="space-y-2">{shown.map((finding, index) => <FindingCard key={`${finding.orderId}:${finding.code}:${finding.eventId ?? index}`} finding={finding} onReplay={onReplay} />)}</div>
       <p className="text-[10px] leading-4 text-dt-muted">Giới hạn: chỉ phát hiện thay đổi ở dữ liệu nằm trong hash (hàng hóa, COD, phí, mã người gửi/nhận và địa chỉ, ghi chú, ảnh, tọa độ, thời gian, thao tác kho). Nội dung chữ của địa chỉ và số điện thoại chưa nằm trong hash. Sự kiện chưa lên chain chưa có hash bất biến để đối chiếu.</p>
     </> : null}

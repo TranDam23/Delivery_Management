@@ -29,7 +29,7 @@ const FINDING_LABEL: Record<string, string> = {
   CHAIN_EXTRA_EVENT: "Blockchain có sự kiện database không còn",
   STATUS_MISMATCH: "Trạng thái mâu thuẫn với các mốc đã neo",
 };
-const INCIDENT_FILTERS = [["open", "Đang tồn tại"], ["reverted", "Đã hoàn tác"], ["acknowledged", "Đã ghi nhận"], ["all", "Tất cả"]] as const;
+const INCIDENT_FILTERS = [["unresolved", "Chưa ghi nhận"], ["open", "Đang tồn tại"], ["reverted", "Đã hoàn tác"], ["acknowledged", "Đã ghi nhận"], ["all", "Tất cả"]] as const;
 const SOURCE_LABEL: Record<string, string> = { APP: "Qua ứng dụng", CORRECTION: "Điều chỉnh có duyệt" };
 
 function show(value: unknown): string {
@@ -38,7 +38,7 @@ function show(value: unknown): string {
 }
 
 function IncidentsTab(): React.JSX.Element {
-  const [filter, setFilter] = useState<string>("open");
+  const [filter, setFilter] = useState<string>("unresolved");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<IncidentsPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -107,6 +107,7 @@ function IncidentsTab(): React.JSX.Element {
             {item.recurrence > 1 ? ` · tái diễn ${item.recurrence} lần` : ""}
             {item.revertedAt ? ` · dữ liệu được sửa lại như cũ lúc ${formatDateTime(item.revertedAt)}` : ""}
           </p>
+          {item.status === "reverted" ? <p className="mt-2 rounded-md border border-dt-red/40 bg-dt-red/10 px-3 py-2 text-[12px] text-red-200">Dữ liệu đã được sửa lại như cũ nhưng việc can thiệp vẫn cần được làm rõ. Cảnh báo còn mở cho tới khi Admin ghi nhận nguyên nhân.</p> : null}
           {item.acknowledgedAt ? <p className="mt-1 text-[11px] text-dt-muted">Ghi nhận bởi {item.acknowledgedByName ?? "—"} lúc {formatDateTime(item.acknowledgedAt)}: {item.acknowledgeNote}</p> : null}
           {item.status !== "acknowledged" ? <div className="mt-3"><Button variant="secondary" disabled={busyId === item.id} onClick={() => void acknowledge(item)}>Ghi nhận nguyên nhân</Button></div> : null}
         </Card>
