@@ -85,7 +85,7 @@ export function mapOrderModifyError(message: string): { text: string; status: nu
     ["ORDER_NOT_EDITABLE", "Đơn đã vào quá trình vận chuyển nên không thể chỉnh sửa.", 409],
     ["ORDER_EDIT_FIELD_LOCKED", "Đơn đã phân công nên chỉ sửa được ghi chú và số điện thoại người nhận.", 409],
     ["SHIPPING_FEE_LOCKED", "Đơn đã thu phí hoặc đã báo chuyển khoản nên không thể thay đổi phí vận chuyển. Hãy hủy đơn và tạo lại nếu cần đổi hàng hóa hoặc dịch vụ.", 409],
-    ["ORDER_NOT_CANCELLABLE", "Chỉ hủy được đơn ở trạng thái Đã tạo hoặc Chờ phân công.", 409],
+    ["ORDER_NOT_CANCELLABLE", "Chỉ hủy được đơn trước khi shipper lấy hàng.", 409],
     ["ORDER_TRANSPORT_STARTED", "Đơn đã có chặng vận chuyển bắt đầu nên không thể hủy.", 409],
     ["CANCEL_REASON_REQUIRED", "Cần nhập lý do hủy đơn.", 400],
     ["REFUND_NOTE_REQUIRED", "Đơn đã thu phí vận chuyển. Hãy nhập ghi chú hoàn phí để hủy đơn.", 400],

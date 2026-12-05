@@ -35,14 +35,15 @@ describe("orderEditLevel", () => {
 });
 
 describe("canCancelOrderStatus", () => {
-  it("chỉ hủy được ở Đã tạo và Chờ phân công", () => {
+  it("hủy được khi shipper chưa lấy hàng", () => {
+    expect(canCancelOrderStatus(OrderStatusCode.ASSIGNED)).toBe(true);
     expect(canCancelOrderStatus(OrderStatusCode.CREATED)).toBe(true);
     expect(canCancelOrderStatus(OrderStatusCode.PENDING_ASSIGNMENT)).toBe(true);
   });
 
-  it("không hủy được từ lúc phân công trở đi", () => {
+  it("không hủy được từ lúc lấy hàng trở đi", () => {
     for (const status of Object.values(OrderStatusCode)) {
-      if (status === OrderStatusCode.CREATED || status === OrderStatusCode.PENDING_ASSIGNMENT) continue;
+      if (status === OrderStatusCode.CREATED || status === OrderStatusCode.PENDING_ASSIGNMENT || status === OrderStatusCode.ASSIGNED) continue;
       expect(canCancelOrderStatus(status)).toBe(false);
     }
     expect(canCancelOrderStatus(null)).toBe(false);
