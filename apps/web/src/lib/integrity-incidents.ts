@@ -24,12 +24,21 @@ interface ExistingIncident {
   finding_code: string;
   status: "open" | "reverted" | "acknowledged";
   recurrence: number;
+  reverted_at: string | null;
+  diffs: unknown;
+}
+
+/** Dấu vân tay của nội dung lệch, không phụ thuộc thứ tự khóa (jsonb trong database đổi thứ tự khóa). */
+function diffSignature(diffs: unknown): string {
+  const list = Array.isArray(diffs) ? (diffs as Array<Record<string, unknown>>) : [];
+  return JSON.stringify(list.map((diff) => [diff.field ?? null, diff.current ?? null]).map((pair) => JSON.stringify(pair)).sort());
 }
 
 /**
  * Đồng bộ kết quả quét vào sổ sự cố bền vững:
  *  - bất thường mới: ghi sự cố + cảnh báo DATA_TAMPER cho Admin;
  *  - bất thường xuất hiện lại sau khi đã hoàn tác: mở lại (tăng số lần tái diễn) và cảnh báo lại;
+ *  - sự cố đã ghi nhận cũng được mở lại nếu dữ liệu từng trở về đúng rồi lại bị sửa, hoặc bị sửa sang giá trị khác;
  *  - bất thường biến mất (dữ liệu được sửa lại như cũ): chuyển "đã hoàn tác" nhưng KHÔNG xóa, vẫn lưu vết và cảnh báo vẫn mở tới khi Admin ghi nhận.
  * `chainCheckedOrderIds` là tập đơn mà lượt quét đã đối chiếu blockchain thành công.
  */
@@ -45,7 +54,7 @@ export async function syncIncidents(
   const nowIso = now.toISOString();
 
   const { data: existingRows, error } = await db.from("data_integrity_incidents")
-    .select("id, fingerprint, order_id, finding_code, status, recurrence").in("order_id", scannedOrderIds);
+    .select("id, fingerprint, order_id, finding_code, status, recurrence, reverted_at, diffs").in("order_id", scannedOrderIds);
   if (error) throw new Error(error.message);
   const existing = new Map<string, ExistingIncident>(((existingRows ?? []) as ExistingIncident[]).map((row) => [row.fingerprint, row]));
 
@@ -64,9 +73,12 @@ export async function syncIncidents(
       });
       if (insertError && insertError.code !== "23505") throw new Error(insertError.message);
       if (!insertError) { result.created += 1; alertOrders.set(finding.orderId, finding); }
-    } else if (known.status === "reverted") {
+    } else if (known.status === "reverted"
+      // Ghi nhận chỉ đóng lần vi phạm đã xem xét, không cho phép lần sửa sau đó đi qua im lặng.
+      || (known.status === "acknowledged" && (known.reverted_at !== null || diffSignature(known.diffs) !== diffSignature(finding.diffs)))) {
+      // Nội dung ghi nhận cũ vẫn còn trong nhật ký hệ thống (DATA_INCIDENT_ACKNOWLEDGED).
       const { error: updateError } = await db.from("data_integrity_incidents")
-        .update({ ...details, status: "open", recurrence: known.recurrence + 1, reverted_at: null }).eq("id", known.id);
+        .update({ ...details, status: "open", recurrence: known.recurrence + 1, reverted_at: null, acknowledged_by: null, acknowledged_at: null, acknowledge_note: null }).eq("id", known.id);
       if (updateError) throw new Error(updateError.message);
       result.reopened += 1;
       alertOrders.set(finding.orderId, finding);
@@ -82,6 +94,15 @@ export async function syncIncidents(
     if (incident.status !== "open" || current.has(incident.fingerprint)) continue;
     if (CHAIN_DEPENDENT_CODES.has(incident.finding_code) && !chainCheckedOrderIds.has(incident.order_id)) continue;
     revertedIds.push(incident.id);
+  }
+  // Sự cố ghi nhận lúc dữ liệu còn sai, nay đã đúng: đánh dấu thời điểm trở lại đúng để lần sửa sau được phát hiện.
+  const settledIds = [...existing.values()]
+    .filter((incident) => incident.status === "acknowledged" && !incident.reverted_at && !current.has(incident.fingerprint)
+      && !(CHAIN_DEPENDENT_CODES.has(incident.finding_code) && !chainCheckedOrderIds.has(incident.order_id)))
+    .map((incident) => incident.id);
+  if (settledIds.length > 0) {
+    const { error: settleError } = await db.from("data_integrity_incidents").update({ reverted_at: nowIso }).in("id", settledIds);
+    if (settleError) throw new Error(settleError.message);
   }
   if (revertedIds.length > 0) {
     const { error: revertError } = await db.from("data_integrity_incidents").update({ status: "reverted", reverted_at: nowIso }).in("id", revertedIds);
