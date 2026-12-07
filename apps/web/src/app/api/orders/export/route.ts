@@ -4,6 +4,7 @@ import { fail } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";
 import { csvResponse, exportFilename, toCsv } from "@/lib/csv";
 import { getVisibleOrderIds } from "@/lib/order-access";
+import { collectOrderIds } from "@/lib/order-export";
 import { addressText, relationValue, statusLabel } from "@/lib/order-ui";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
@@ -61,20 +62,19 @@ export async function GET(request: NextRequest) {
     return csvResponse(exportFilename("don-hang"), toCsv(headers, []));
   }
 
-  const { data: matching, error: matchingError } = await supabase.rpc("search_orders_page_filtered", {
+  const { ids, error: matchingError } = await collectOrderIds((page, pageSize) => supabase.rpc("search_orders_page_filtered", {
     p_visible_order_ids: visible.ids,
     p_status_code: statusCode || null,
     p_search: searchTerm,
     p_created_from: createdFrom,
     p_created_before: createdBefore,
-    p_page: 1,
-    p_page_size: MAX_EXPORT_ROWS,
-  });
+    p_page: page,
+    p_page_size: pageSize,
+  }), MAX_EXPORT_ROWS);
   if (matchingError) {
     console.error("Searching orders for export failed", { code: matchingError.code, message: matchingError.message });
     return fail("Không thể xuất danh sách đơn hàng.", 500);
   }
-  const ids = (matching ?? []).map((row) => row.order_id).filter((id): id is string => id !== null);
 
   const rows: Array<{ createdAt: string; cells: Array<unknown> }> = [];
   for (let offset = 0; offset < ids.length; offset += DETAIL_BATCH) {

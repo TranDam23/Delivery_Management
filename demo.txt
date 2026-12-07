@@ -6,3 +6,21 @@ kho.hn.caugiay@test.delivertrust.com 123456
 dp.hanoi@test.delivertrust.com 123456
 kho.hn.caugiay@test.delivertrust.com 123456
 sp.hn.caugiay@test.delivertrust.com 123456
+
+blockchain:
+
+begin;
+alter table public.orders disable trigger trg_guard_orders;
+update public.orders
+   set status_id = (select id from public.order_statuses where code = 'CREATED')
+ where tracking_code = 'DH202612010AE43B';
+alter table public.orders enable trigger trg_guard_orders;
+commit;
+
+begin;
+alter table public.orders disable trigger trg_guard_orders;
+update public.orders
+   set status_id = (select id from public.order_statuses where code = 'DELIVERED')
+ where tracking_code = 'DH202612010AE43B';
+alter table public.orders enable trigger trg_guard_orders;
+commit;
