@@ -7,8 +7,8 @@ Do an tot nghiep. Monorepo TypeScript (pnpm workspaces + Turborepo), kien truc M
 ```
 Delivery_Management/
 ├── apps/
-│   ├── web/            Next.js 15 (App Router) — web app + REST API (BE monolithic) cho ca web lan mobile
-│   └── mobile/          React Native (Expo) — app cho nhan vien giao hang (quet QR, cap nhat trang thai)
+│   ├── web/            Next.js 15 (App Router) — web app + REST API (BE monolithic) cho giao dien web (ke ca giao dien nhan vien giao hang tren dien thoai)
+│   └── mobile/          React Native (Expo) — chi la khung thu nghiem, NGOAI pham vi do an (nhan vien giao hang dung giao dien web responsive)
 ├── packages/
 │   ├── shared/          Types, enum, constants dung chung (Order, Delivery, BlockchainEvent, ...)
 │   ├── database/         Supabase migrations (SQL), seed data, Supabase client helpers, generated DB types
@@ -22,10 +22,10 @@ Delivery_Management/
 
 - **Ngon ngu**: TypeScript toan bo (web, mobile, backend, smart contract dung Solidity)
 - **Web + API**: Next.js 15 (App Router, Route Handlers lam REST API) — kien truc Monolithic, deploy 1 khoi
-- **Mobile**: React Native (Expo) — dung chung API voi web
+- **Mobile**: khung React Native (Expo) thu nghiem, chua hoan thien va ngoai pham vi do an; nhan vien giao hang dung giao dien web responsive
 - **Database**: Supabase (PostgreSQL + Auth + Storage + Realtime)
 - **Blockchain**: Solidity smart contract, Hardhat, deploy len Polygon Amoy testnet, tuong tac qua ethers.js
-- **QR Code**: `qrcode` (sinh QR o backend), `expo-camera` (quet QR tren mobile)
+- **QR Code**: `qrcode` (sinh QR o backend), quet QR bang camera trinh duyet tren giao dien web
 - **Monorepo**: pnpm workspaces + Turborepo
 
 ## Yeu cau moi truong

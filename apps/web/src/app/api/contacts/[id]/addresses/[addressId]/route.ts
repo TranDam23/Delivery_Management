@@ -1,10 +1,13 @@
 import type { NextRequest } from "next/server";
+import type { Database } from "@delivery/database";
 import { RoleCode, updateAddressSchema } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthFromRequest } from "@/lib/auth";
 import { ok, fail } from "@/lib/api-response";
 import { addressGeoChanges } from "@/lib/geo";
 import { suspendedAreaError } from "@/lib/area-catalog";
+
+type AddressInsert = Database["public"]["Tables"]["addresses"]["Insert"];
 
 interface RouteParams {
   params: Promise<{ id: string; addressId: string }>;
@@ -99,10 +102,13 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   let updated;
   let currentAddressId = addressId;
   if (copyOnWrite && access.address) {
-    const { id: _id, created_at: _createdAt, updated_at: _updatedAt, ...previous } = access.address as typeof access.address & { updated_at?: string };
+    const insertRow: AddressInsert = { ...access.address, ...changes, ...addressGeoChanges(parsed.data) };
+    delete insertRow.id;
+    delete insertRow.created_at;
+    delete insertRow.updated_at;
     const { data: created, error: createError } = await access.supabase
       .from("addresses")
-      .insert({ ...previous, ...changes, ...addressGeoChanges(parsed.data) })
+      .insert(insertRow)
       .select("*")
       .single();
     if (createError || !created) return fail(createError?.message ?? "Không tạo được địa chỉ mới", 500);

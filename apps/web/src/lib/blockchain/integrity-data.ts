@@ -192,6 +192,8 @@ export async function loadOrderBundles(db: ServiceClient, orders: OrderRowForBun
       warehouseEvents: warehouseByOrder.get(order.id) ?? [],
       receiverDeliveries: receiverByOrder.get(order.id) ?? [],
       orderUpdateAudits: audits.get(order.id) ?? { count: 0, lastAt: null },
+      // order_id chỉ dùng để lọc, không đưa vào dữ liệu trả về.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       corrections: correctionRows.filter((row) => row.order_id === order.id).map(({ order_id: _orderId, ...correction }) => correction),
     });
   }
