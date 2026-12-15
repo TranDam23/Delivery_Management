@@ -63,7 +63,7 @@ const sections: LegalSection[] = [
     id: "don-vi-van-hanh",
     title: "Quyền và nghĩa vụ của đơn vị vận hành",
     paragraphs: [
-      "Đơn vị vận hành dự kiến là [CẦN CẤU HÌNH: tên tổ chức/cá nhân vận hành]. Trong phạm vi hệ thống và quyền quản trị được thiết lập, đơn vị vận hành có thể quản lý tài khoản, phân quyền, cấu hình dịch vụ, bảo trì và xử lý sự cố kỹ thuật.",
+      "Đơn vị vận hành dự kiến là DeliverTrust. Trong phạm vi hệ thống và quyền quản trị được thiết lập, đơn vị vận hành có thể quản lý tài khoản, phân quyền, cấu hình dịch vụ, bảo trì và xử lý sự cố kỹ thuật.",
       "Đơn vị vận hành cần quản lý quyền truy cập phù hợp, thông báo những thay đổi quan trọng khi có thể và tiếp nhận yêu cầu qua đầu mối hỗ trợ được công bố. Nội dung này không khẳng định trước rằng đã có một quy trình hỗ trợ, SLA hoặc biện pháp bảo đảm cụ thể nào ngoài cấu hình thực tế.",
     ],
   },
@@ -79,7 +79,7 @@ const sections: LegalSection[] = [
     id: "tam-ngung-cham-dut",
     title: "Tạm ngừng và chấm dứt sử dụng",
     paragraphs: [
-      "Người dùng có thể ngừng sử dụng dịch vụ và gửi yêu cầu về tài khoản tới [CẦN CẤU HÌNH: email/đầu mối hỗ trợ]. Đơn vị vận hành có thể tạm ngừng quyền truy cập trong phạm vi cần thiết để bảo trì, xử lý sự cố, bảo vệ hệ thống hoặc phản hồi hành vi có dấu hiệu vi phạm; khi phù hợp, sẽ thông báo lý do và cách liên hệ.",
+      "Người dùng có thể ngừng sử dụng dịch vụ và gửi yêu cầu về tài khoản tới damtran2k4@gmail.com. Đơn vị vận hành có thể tạm ngừng quyền truy cập trong phạm vi cần thiết để bảo trì, xử lý sự cố, bảo vệ hệ thống hoặc phản hồi hành vi có dấu hiệu vi phạm; khi phù hợp, sẽ thông báo lý do và cách liên hệ.",
       "Việc chấm dứt quyền truy cập không mặc nhiên xóa các bản ghi nghiệp vụ, nghĩa vụ đang xử lý hoặc dữ liệu đã được ghi lên blockchain. Yêu cầu xử lý dữ liệu được tiếp nhận theo chính sách quyền riêng tư và quy định áp dụng.",
     ],
   },
@@ -101,9 +101,9 @@ const sections: LegalSection[] = [
     id: "lien-he",
     title: "Thông tin liên hệ",
     paragraphs: [
-      "Đơn vị vận hành: [CẦN CẤU HÌNH: tên đơn vị vận hành].",
-      "Email hỗ trợ: [CẦN CẤU HÌNH: địa chỉ email hỗ trợ].",
-      "Địa chỉ liên hệ (nếu áp dụng): [CẦN CẤU HÌNH: địa chỉ liên hệ].",
+      "Đơn vị vận hành: DeliverTrust.",
+      "Email hỗ trợ: damtran2k4@gmail.com.",
+      "Địa chỉ liên hệ (nếu áp dụng): Việt Nam.",
     ],
   },
 ];
@@ -113,7 +113,7 @@ export default function TermsPage(): React.JSX.Element {
     <LegalPage
       title="Điều khoản sử dụng dịch vụ"
       description="Vui lòng đọc các nguyên tắc sử dụng DeliverTrust. Nội dung cần được đơn vị vận hành rà soát và hoàn tất các thông tin chờ cấu hình trước khi công bố áp dụng chính thức."
-      effectiveDate="[CẦN CẤU HÌNH: ngày hiệu lực]"
+      effectiveDate="24/12/2026"
       sections={sections}
     />
   );

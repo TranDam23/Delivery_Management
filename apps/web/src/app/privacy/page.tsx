@@ -66,15 +66,15 @@ const sections: LegalSection[] = [
     title: "Quyền của người dùng",
     paragraphs: [
       "Người dùng có thể gửi yêu cầu xem, sửa hoặc làm rõ thông tin liên quan đến mình; yêu cầu hỗ trợ về tài khoản; hoặc nêu yêu cầu hạn chế/xóa dữ liệu khi có căn cứ. Việc xử lý yêu cầu phụ thuộc vào khả năng xác minh người yêu cầu, dữ liệu nghiệp vụ còn cần thiết và quy định áp dụng.",
-      "Gửi yêu cầu tới [CẦN CẤU HÌNH: email/đầu mối tiếp nhận yêu cầu quyền riêng tư]. Hệ thống hiện không tuyên bố có cổng tự phục vụ cho tất cả quyền này; không phải mọi dữ liệu có thể xóa hoặc sửa, đặc biệt với bản ghi cần lưu để duy trì lịch sử nghiệp vụ hoặc đã ghi lên blockchain.",
+      "Gửi yêu cầu tới damtran2k4@gmail.com. Hệ thống hiện không tuyên bố có cổng tự phục vụ cho tất cả quyền này; không phải mọi dữ liệu có thể xóa hoặc sửa, đặc biệt với bản ghi cần lưu để duy trì lịch sử nghiệp vụ hoặc đã ghi lên blockchain.",
     ],
   },
   {
     id: "thoi-han-luu-tru",
     title: "Thời hạn lưu trữ dữ liệu",
     paragraphs: [
-      "Mã nguồn xác định cấu trúc và một số hạn dùng token, nhưng chưa xác định đầy đủ thời hạn lưu giữ cho hồ sơ, đơn hàng, nhật ký, phản hồi, bản sao lưu và dữ liệu của nhà cung cấp. Thời hạn lưu trữ: [CẦN CẤU HÌNH: lịch lưu trữ và tiêu chí xóa/ẩn danh theo từng nhóm dữ liệu].",
-      "Đơn vị vận hành cần xác định lịch lưu giữ theo mục đích và nghĩa vụ áp dụng. Việc xóa tài khoản không nhất thiết đồng nghĩa với xóa các bản ghi liên quan đến đơn hàng hoặc dữ liệu bất biến trên blockchain.",
+      "Thời hạn lưu trữ theo từng nhóm dữ liệu: hồ sơ tài khoản được giữ đến khi tài khoản bị xóa; đơn hàng và nhật ký giao nhận được giữ 5 năm kể từ ngày hoàn tất; nhật ký hệ thống được giữ 12 tháng; dữ liệu đã neo lên blockchain được lưu vĩnh viễn và không thể xóa hay sửa. Khi hết thời hạn, dữ liệu được xóa hoặc ẩn danh.",
+      "Lịch lưu giữ có thể được điều chỉnh theo mục đích và nghĩa vụ áp dụng. Việc xóa tài khoản không nhất thiết đồng nghĩa với xóa các bản ghi liên quan đến đơn hàng hoặc dữ liệu bất biến trên blockchain.",
     ],
   },
   {
@@ -111,9 +111,9 @@ const sections: LegalSection[] = [
     id: "lien-he",
     title: "Thông tin liên hệ và yêu cầu về quyền riêng tư",
     paragraphs: [
-      "Đơn vị vận hành/đầu mối xử lý dữ liệu: [CẦN CẤU HÌNH: tên tổ chức/cá nhân].",
-      "Email tiếp nhận yêu cầu quyền riêng tư: [CẦN CẤU HÌNH: địa chỉ email].",
-      "Địa chỉ liên hệ (nếu áp dụng): [CẦN CẤU HÌNH: địa chỉ liên hệ].",
+      "Đơn vị vận hành/đầu mối xử lý dữ liệu: DeliverTrust.",
+      "Email tiếp nhận yêu cầu quyền riêng tư: damtran2k4@gmail.com.",
+      "Địa chỉ liên hệ (nếu áp dụng): Việt Nam.",
       "Khi gửi yêu cầu, chỉ cung cấp thông tin cần thiết để xác minh và xử lý; không gửi mật khẩu, OTP hoặc token.",
     ],
   },
@@ -121,7 +121,7 @@ const sections: LegalSection[] = [
     id: "hieu-luc",
     title: "Hiệu lực",
     paragraphs: [
-      "Ngày hiệu lực: 10/10/2026. Phiên bản này cần được đơn vị vận hành xác nhận và điền các thông tin liên hệ, nhà cung cấp và lịch lưu trữ trước khi được xem là chính sách chính thức.",
+      "Ngày hiệu lực: 24/12/2026. Phiên bản này cần được đơn vị vận hành xác nhận và điền các thông tin liên hệ, nhà cung cấp và lịch lưu trữ trước khi được xem là chính sách chính thức.",
     ],
   },
 ];
@@ -131,7 +131,7 @@ export default function PrivacyPage(): React.JSX.Element {
     <LegalPage
       title="Chính sách quyền riêng tư"
       description="Chính sách này tóm tắt các loại dữ liệu DeliverTrust có thể xử lý theo mã nguồn và chức năng hiện có. Các thông tin triển khai chưa được xác nhận được đánh dấu rõ để đơn vị vận hành hoàn thiện."
-      effectiveDate="10/10/2026"
+      effectiveDate="24/12/2026"
       sections={sections}
     />
   );
