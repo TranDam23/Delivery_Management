@@ -89,13 +89,13 @@ export class AuthService {
     const user = await this.authRepository.findUserByEmail(
       input.email.trim().toLowerCase(),
     );
-    if (!user) throw new Error("Invalid email or password");
+    if (!user) throw new Error("Email hoặc mật khẩu không đúng");
     if (user.status !== UserStatus.ACTIVE) {
       throw new Error("Account is not active");
     }
 
     const passwordMatches = await verifyPassword(input.password, user.password_hash);
-    if (!passwordMatches) throw new Error("Invalid email or password");
+    if (!passwordMatches) throw new Error("Email hoặc mật khẩu không đúng");
 
     const roleCode = normalizeRoleCode(user.roleCode);
     if (!roleCode) throw new Error("Account role is invalid");

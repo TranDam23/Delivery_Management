@@ -5,26 +5,26 @@ const phonePattern = /^\+?[0-9\s().-]{9,20}$/;
 
 export const registerSchema = z
   .object({
-    full_name: z.string().trim().min(1, "full_name is required").max(120),
+    full_name: z.string().trim().min(1, "Vui lòng nhập họ và tên").max(120),
     email: z
       .string()
       .trim()
       .toLowerCase()
-      .email("email must be a valid email address")
+      .email("Email không hợp lệ")
       .max(254),
     password: z
       .string()
-      .min(8, "password must be at least 8 characters")
-      .regex(/[A-Z]/, "password must contain an uppercase letter")
-      .regex(/[a-z]/, "password must contain a lowercase letter")
-      .regex(/[0-9]/, "password must contain a number"),
-    confirm_password: z.string().min(1, "confirm_password is required"),
-    otp: z.string().trim().regex(/^\d{6,8}$/, "otp must contain 6 to 8 digits"),
+      .min(8, "Mật khẩu phải có ít nhất 8 ký tự")
+      .regex(/[A-Z]/, "Mật khẩu phải có ít nhất một chữ hoa")
+      .regex(/[a-z]/, "Mật khẩu phải có ít nhất một chữ thường")
+      .regex(/[0-9]/, "Mật khẩu phải có ít nhất một chữ số"),
+    confirm_password: z.string().min(1, "Vui lòng nhập xác nhận mật khẩu"),
+    otp: z.string().trim().regex(/^\d{6,8}$/, "Mã OTP phải gồm 6 đến 8 chữ số"),
     phone: z
       .string()
       .trim()
       .refine((value) => value === "" || phonePattern.test(value), {
-        message: "phone must be a valid phone number",
+        message: "Số điện thoại không hợp lệ",
       })
       .transform((value) => (value === "" ? null : value))
       .nullable()
@@ -36,7 +36,7 @@ export const registerSchema = z
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["confirm_password"],
-        message: "confirm_password must match password",
+        message: "Xác nhận mật khẩu không khớp",
       });
     }
   });
@@ -47,28 +47,28 @@ export const registerOtpSchema = z
       .string()
       .trim()
       .toLowerCase()
-      .email("email must be a valid email address")
+      .email("Email không hợp lệ")
       .max(254),
   })
   .strict();
 
 export const loginSchema = z
   .object({
-    email: z.string().trim().email("email must be a valid email address"),
-    password: z.string().min(1, "password is required"),
+    email: z.string().trim().email("Email không hợp lệ"),
+    password: z.string().min(1, "Vui lòng nhập mật khẩu"),
   })
   .strict();
 
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string().min(1, "currentPassword is required"),
+    currentPassword: z.string().min(1, "Vui lòng nhập mật khẩu hiện tại"),
     newPassword: z
       .string()
-      .min(8, "newPassword must be at least 8 characters")
-      .regex(/[A-Z]/, "newPassword must contain an uppercase letter")
-      .regex(/[a-z]/, "newPassword must contain a lowercase letter")
-      .regex(/[0-9]/, "newPassword must contain a number"),
-    confirmPassword: z.string().min(1, "confirmPassword is required"),
+      .min(8, "Mật khẩu mới phải có ít nhất 8 ký tự")
+      .regex(/[A-Z]/, "Mật khẩu mới phải có ít nhất một chữ hoa")
+      .regex(/[a-z]/, "Mật khẩu mới phải có ít nhất một chữ thường")
+      .regex(/[0-9]/, "Mật khẩu mới phải có ít nhất một chữ số"),
+    confirmPassword: z.string().min(1, "Vui lòng nhập xác nhận mật khẩu mới"),
   })
   .strict();
 
@@ -78,7 +78,7 @@ export const forgotPasswordSchema = z
       .string()
       .trim()
       .toLowerCase()
-      .email("email must be a valid email address")
+      .email("Email không hợp lệ")
       .max(254),
   })
   .strict();
@@ -89,9 +89,9 @@ export const verifyPasswordRecoveryOtpSchema = z
       .string()
       .trim()
       .toLowerCase()
-      .email("email must be a valid email address")
+      .email("Email không hợp lệ")
       .max(254),
-    otp: z.string().trim().regex(/^\d{6,8}$/, "otp must contain 6 to 8 digits"),
+    otp: z.string().trim().regex(/^\d{6,8}$/, "Mã OTP phải gồm 6 đến 8 chữ số"),
   })
   .strict();
 
@@ -99,11 +99,11 @@ export const resetPasswordSchema = z
   .object({
     newPassword: z
       .string()
-      .min(8, "newPassword must be at least 8 characters")
-      .regex(/[A-Z]/, "newPassword must contain an uppercase letter")
-      .regex(/[a-z]/, "newPassword must contain a lowercase letter")
-      .regex(/[0-9]/, "newPassword must contain a number"),
-    confirmPassword: z.string().min(1, "confirmPassword is required"),
+      .min(8, "Mật khẩu mới phải có ít nhất 8 ký tự")
+      .regex(/[A-Z]/, "Mật khẩu mới phải có ít nhất một chữ hoa")
+      .regex(/[a-z]/, "Mật khẩu mới phải có ít nhất một chữ thường")
+      .regex(/[0-9]/, "Mật khẩu mới phải có ít nhất một chữ số"),
+    confirmPassword: z.string().min(1, "Vui lòng nhập xác nhận mật khẩu mới"),
   })
   .strict()
   .superRefine((value, context) => {

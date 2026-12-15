@@ -77,7 +77,7 @@ export async function loginController(input: LoginReqBody) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    if (message === "Invalid email or password") return fail(message, 401);
+    if (message === "Email hoặc mật khẩu không đúng") return fail(message, 401);
     if (message === "Account is not active") return fail(message, 403);
     if (message === "Account role is invalid") return fail(message, 403);
     return fail("Unable to login", 500);
