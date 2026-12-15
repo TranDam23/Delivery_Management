@@ -84,24 +84,57 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
   const makeDefault = parsed.data.is_default === true;
   changes.is_default = makeDefault || access.address?.is_default === true;
-  const { data: updated, error } = await access.supabase
-    .from("addresses")
-    .update({ ...changes, ...addressGeoChanges(parsed.data) })
-    .eq("id", addressId)
-    .select("*")
-    .single();
-  if (error) return fail(error.message, 500);
+
+  // Địa chỉ đã được dùng trong đơn thì không sửa tại chỗ: đơn tham chiếu địa chỉ theo id nên mọi thay đổi
+  // sẽ làm đổi cả lịch sử giao nhận. Thay vào đó tạo bản ghi địa chỉ mới mang nội dung đã sửa và để bản cũ
+  // giữ nguyên cho các đơn đã tạo.
+  const { count: usedInOrders, error: usageError } = await access.supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .or(`pickup_address_id.eq.${addressId},delivery_address_id.eq.${addressId}`);
+  if (usageError) return fail(usageError.message, 500);
+  const contentChanged = Object.keys(parsed.data).some((key) => key !== "is_default");
+  const copyOnWrite = (usedInOrders ?? 0) > 0 && contentChanged && access.address;
+
+  let updated;
+  let currentAddressId = addressId;
+  if (copyOnWrite && access.address) {
+    const { id: _id, created_at: _createdAt, updated_at: _updatedAt, ...previous } = access.address as typeof access.address & { updated_at?: string };
+    const { data: created, error: createError } = await access.supabase
+      .from("addresses")
+      .insert({ ...previous, ...changes, ...addressGeoChanges(parsed.data) })
+      .select("*")
+      .single();
+    if (createError || !created) return fail(createError?.message ?? "Không tạo được địa chỉ mới", 500);
+    updated = created;
+    currentAddressId = created.id;
+    if (access.address.is_default) {
+      const { error: demoteError } = await access.supabase.from("addresses").update({ is_default: false }).eq("id", addressId);
+      if (demoteError) return fail(demoteError.message, 500);
+      const { error: defaultError } = await access.supabase.from("contacts").update({ default_address_id: created.id }).eq("id", id);
+      if (defaultError) return fail(defaultError.message, 500);
+    }
+  } else {
+    const { data, error } = await access.supabase
+      .from("addresses")
+      .update({ ...changes, ...addressGeoChanges(parsed.data) })
+      .eq("id", addressId)
+      .select("*")
+      .single();
+    if (error) return fail(error.message, 500);
+    updated = data;
+  }
 
   if (makeDefault) {
     const { error: clearError } = await access.supabase
       .from("addresses")
       .update({ is_default: false })
       .eq("contact_id", id)
-      .neq("id", addressId);
+      .neq("id", currentAddressId);
     if (clearError) return fail(clearError.message, 500);
     const { error: contactError } = await access.supabase
       .from("contacts")
-      .update({ default_address_id: addressId })
+      .update({ default_address_id: currentAddressId })
       .eq("id", id);
     if (contactError) return fail(contactError.message, 500);
   }

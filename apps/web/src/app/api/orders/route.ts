@@ -16,6 +16,7 @@ import { suspendedAreaError } from "@/lib/area-catalog";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthFromRequest } from "@/lib/auth";
 import { ok, fail } from "@/lib/api-response";
+import { findReceiverUserId } from "@/lib/receiver-account";
 import { selectNearestWarehouse } from "@/lib/shipment-routing";
 import { createAutomaticShipmentRoute } from "@/lib/shipment-route-planner";
 import { fetchActiveCommuneWarehouses } from "@/lib/warehouse-queries";
@@ -238,7 +239,7 @@ export async function POST(request: NextRequest) {
   const contactIds = Array.from(new Set([parsed.data.sender_id, parsed.data.receiver_id]));
   const { data: contactRows, error: contactsError } = await supabase
     .from("contacts")
-    .select("id, user_id, type")
+    .select("id, user_id, type, phone")
     .in("id", contactIds);
   if (contactsError) return fail(contactsError.message, 500);
 
@@ -351,7 +352,7 @@ export async function POST(request: NextRequest) {
     sender_id: parsed.data.sender_id,
     receiver_id: parsed.data.receiver_id,
     sender_user_id: auth.roleCode === RoleCode.CUSTOMER ? auth.userId : null,
-    receiver_user_id: parsed.data.receiver_is_sender ? auth.userId : null,
+    receiver_user_id: parsed.data.receiver_is_sender ? auth.userId : await findReceiverUserId(receiver.phone),
     pickup_address_id: parsed.data.pickup_address_id,
     delivery_address_id: parsed.data.delivery_address_id,
     pickup_warehouse_id: pickupWarehouse.id,
