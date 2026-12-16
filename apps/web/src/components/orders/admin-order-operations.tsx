@@ -9,6 +9,7 @@ import {
   ShipmentLegStatusCode,
   ShipmentLegType,
 } from "@delivery/shared";
+import { MAX_OVERRIDE_REASON, MIN_OVERRIDE_REASON } from "@/lib/admin-override";
 import { apiFetch } from "@/lib/api-client";
 import { formatDateTime, formatVnd } from "@/lib/order-ui";
 import { legStatusLabel, legTypeLabel } from "@/lib/shipment-routing";
@@ -114,6 +115,7 @@ export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onCha
   const [proofUploading, setProofUploading] = useState(false);
   const [codCollected, setCodCollected] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState("");
+  const [overrideReason, setOverrideReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const pendingEventRequestsRef = useRef(new Map<string, string>());
@@ -207,10 +209,15 @@ export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onCha
       setError("Vui lòng xác nhận đã thu đủ COD trước khi hoàn tất giao hàng.");
       return;
     }
+    if (overrideReason.trim().length < MIN_OVERRIDE_REASON) {
+      setError(`Nêu lý do ghi thay, ít nhất ${MIN_OVERRIDE_REASON} ký tự.`);
+      return;
+    }
     setSaving(leg.id);
     setError(null);
     setNotice(null);
     const body = {
+      override_reason: overrideReason.trim(),
       status_code: action,
       expected_attempt_no: leg.attempt_no,
       note: note.trim() || undefined,
@@ -235,6 +242,7 @@ export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onCha
       setProofUrl(null);
       setCodCollected((current) => ({ ...current, [leg.id]: false }));
       setNote("");
+      setOverrideReason("");
       await load();
       onChanged();
     } catch (caught) {
@@ -288,6 +296,7 @@ export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onCha
                   </SelectField>
                   {selectedAction[leg.id] === BlockchainEventType.DELIVERED ? <ProofPhotoInput label="Ảnh bằng chứng" required value={proofUrl} onChange={setProofUrl} onUploadingChange={setProofUploading} /> : null}
                   <TextField label="Ghi chú" required={selectedAction[leg.id] === BlockchainEventType.PICKUP_FAILED} value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} disabled={saving === leg.id} />
+                  <TextField label="Lý do ghi thay" required value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} maxLength={MAX_OVERRIDE_REASON} hint={`Bạn đang ghi thay shipper. Ít nhất ${MIN_OVERRIDE_REASON} ký tự.`} disabled={saving === leg.id} />
                   {selectedAction[leg.id] === BlockchainEventType.DELIVERED && !leg.is_return && (codAmount ?? 0) > 0 ? <label className="flex items-center gap-2 text-[12px] text-dt-muted"><input type="checkbox" checked={codCollected[leg.id] ?? false} onChange={(event) => setCodCollected((current) => ({ ...current, [leg.id]: event.target.checked }))} /> Xác nhận đã thu đủ COD ({formatVnd(codAmount ?? 0)})</label> : null}
                   <div className="flex items-end"><Button onClick={() => void recordStatus(leg)} disabled={saving === leg.id || proofUploading}>{saving === leg.id ? "Đang lưu..." : "Cập nhật trạng thái"}</Button></div>
                 </div>

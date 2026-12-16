@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { BlockchainEventType, BlockchainTransactionStatus, RoleCode } from "@delivery/shared";
+import { checkAdminOverride, markOverrideNote } from "@/lib/admin-override";
+import { writeAuditLog } from "@/lib/audit";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { isOrderLocked, ORDER_LOCKED_MESSAGE } from "@/lib/order-lock";
 import { isOrderAwaitingPayment, ORDER_UNPAID_MESSAGE } from "@/lib/prepayment";
@@ -33,6 +35,8 @@ const scanEventSchema = z.object({
   note: z.string().trim().max(500).optional(),
   image_url: z.string().url().optional(),
   cod_collected: z.boolean().optional(),
+  /** Bắt buộc khi Admin ghi thay shipper. */
+  override_reason: z.string().max(1000).optional(),
 });
 
 /** Kết quả hàm database ghi mốc giao hàng. */
@@ -159,7 +163,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   if (input.cod_collected === true && input.status_code !== BlockchainEventType.DELIVERED) {
     return fail("Chỉ xác nhận thu COD khi giao hàng thành công.", 400);
   }
-  const note = input.note?.trim() || null;
+  const override = checkAdminOverride(auth.roleCode, input.override_reason);
+  if (!override.ok) return fail(override.error, 400);
+  const note = markOverrideNote(input.note?.trim() || null, override.reason);
   const isDelivered = input.status_code === BlockchainEventType.DELIVERED;
   if (
     input.status_code === BlockchainEventType.PICKUP_FAILED
@@ -216,6 +222,17 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   if (!result) {
     console.error("record_delivery_event_atomic returned an invalid result", { deliveryId });
     return fail("Không đọc được kết quả cập nhật giao hàng.", 500);
+  }
+
+  if (override.reason && result.was_created) {
+    await writeAuditLog({
+      userId: auth.userId,
+      action: "ADMIN_OVERRIDE_DELIVERY_EVENT",
+      entityType: "delivery_events",
+      entityId: result.event.id,
+      newData: { order_id: result.event.order_id, status_code: input.status_code, reason: override.reason },
+      request,
+    });
   }
 
   let shouldMaterialize = result.was_created;

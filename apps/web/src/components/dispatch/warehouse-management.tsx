@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { AddressLocationFields } from "@/components/locations/address-location-fields";
+import { MAX_OVERRIDE_REASON, MIN_OVERRIDE_REASON } from "@/lib/admin-override";
 import { apiFetch } from "@/lib/api-client";
 import { useOpsRealtime } from "@/lib/use-ops-realtime";
 import { formatDateTime, STATUS_LABEL, statusClass as orderStatusClass } from "@/lib/order-ui";
@@ -314,6 +315,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [overrideReason, setOverrideReason] = useState("");
 
   /** `silent` dùng cho làm mới tự động: không hiện vòng tải và không xóa dữ liệu đang xem khi lỗi. */
   const loadData = useCallback(async (options?: { silent?: boolean }): Promise<void> => {
@@ -554,6 +556,11 @@ export function WarehouseManagementPage(): React.JSX.Element {
 
   /** Ghi sự kiện kho. */
   async function recordWarehouseEvent(leg: RouteLeg, warehouseId: string, eventType: typeof WarehouseEventType[keyof typeof WarehouseEventType]): Promise<void> {
+    if (overrideReason.trim().length < MIN_OVERRIDE_REASON) {
+      setNotice(null);
+      setError(`Nêu lý do ghi thay, ít nhất ${MIN_OVERRIDE_REASON} ký tự.`);
+      return;
+    }
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -563,11 +570,13 @@ export function WarehouseManagementPage(): React.JSX.Element {
         body: JSON.stringify({
           warehouse_id: warehouseId,
           event_type: eventType,
+          override_reason: overrideReason.trim(),
           // Admin ghi nhận thay kho: mặc định kiện nguyên vẹn, kho sẽ ghi chi tiết khi kiểm thực tế.
           ...(eventType === WarehouseEventType.INBOUND ? { package_condition: PackageCondition.INTACT } : {}),
         }),
       });
       setNotice(`Đã ghi nhận ${eventType === WarehouseEventType.INBOUND ? "nhập kho" : "xuất kho"} cho chặng ${leg.sequence_no}.`);
+      setOverrideReason("");
       await loadData();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không thể ghi nhận sự kiện kho");
@@ -576,21 +585,33 @@ export function WarehouseManagementPage(): React.JSX.Element {
     }
   }
 
-  /** Vẽ nút thao tác của chặng. */
+  /** Ô lý do ghi thay kèm nút nhập/xuất kho (chỉ Admin thấy). */
   function renderLegAction(leg: RouteLeg): React.JSX.Element | null {
+    const button = renderLegButton(leg);
+    if (!button) return null;
+    return (
+      <>
+        <input aria-label={`Lý do ghi thay chặng ${leg.sequence_no}`} placeholder={`Lý do ghi thay kho (ít nhất ${MIN_OVERRIDE_REASON} ký tự)`} value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} maxLength={MAX_OVERRIDE_REASON} disabled={saving} className="h-9 min-w-[260px] rounded-dt border border-dt-border bg-dt-panel px-2 text-[11px] text-dt-text" />
+        {button}
+      </>
+    );
+  }
+
+  /** Vẽ nút thao tác của chặng. */
+  function renderLegButton(leg: RouteLeg): React.JSX.Element | null {
     if (leg.status === ShipmentLegStatusCode.COMPLETED || leg.status === ShipmentLegStatusCode.CANCELLED) return null;
     if (leg.leg_type === ShipmentLegType.PICKUP && leg.status === ShipmentLegStatusCode.IN_PROGRESS && leg.to_warehouse) {
-      return <Button variant="secondary" className="px-3 py-2 text-[11px]" disabled={saving} onClick={() => void recordWarehouseEvent(leg, leg.to_warehouse!.id, WarehouseEventType.INBOUND)}><ScanLine size={13} /> Nhập kho</Button>;
+      return <Button variant="secondary" className="px-3 py-2 text-[11px]" disabled={saving || overrideReason.trim().length < MIN_OVERRIDE_REASON} onClick={() => void recordWarehouseEvent(leg, leg.to_warehouse!.id, WarehouseEventType.INBOUND)}><ScanLine size={13} /> Nhập kho</Button>;
     }
     if (leg.leg_type === ShipmentLegType.LAST_MILE && leg.status === ShipmentLegStatusCode.ASSIGNED && leg.assigned_staff_id && leg.from_warehouse) {
-      return <Button variant="secondary" className="px-3 py-2 text-[11px]" disabled={saving} onClick={() => void recordWarehouseEvent(leg, leg.from_warehouse!.id, WarehouseEventType.OUTBOUND)}><ScanLine size={13} /> Xuất kho</Button>;
+      return <Button variant="secondary" className="px-3 py-2 text-[11px]" disabled={saving || overrideReason.trim().length < MIN_OVERRIDE_REASON} onClick={() => void recordWarehouseEvent(leg, leg.from_warehouse!.id, WarehouseEventType.OUTBOUND)}><ScanLine size={13} /> Xuất kho</Button>;
     }
     if (leg.leg_type === ShipmentLegType.TRANSFER) {
       if (leg.status === ShipmentLegStatusCode.IN_PROGRESS && leg.to_warehouse) {
-        return <Button variant="secondary" className="px-3 py-2 text-[11px]" disabled={saving} onClick={() => void recordWarehouseEvent(leg, leg.to_warehouse!.id, WarehouseEventType.INBOUND)}><ScanLine size={13} /> Nhập kho</Button>;
+        return <Button variant="secondary" className="px-3 py-2 text-[11px]" disabled={saving || overrideReason.trim().length < MIN_OVERRIDE_REASON} onClick={() => void recordWarehouseEvent(leg, leg.to_warehouse!.id, WarehouseEventType.INBOUND)}><ScanLine size={13} /> Nhập kho</Button>;
       }
       if ((leg.status === ShipmentLegStatusCode.PENDING || leg.status === ShipmentLegStatusCode.ASSIGNED) && leg.from_warehouse) {
-        return <Button variant="secondary" className="px-3 py-2 text-[11px]" disabled={saving} onClick={() => void recordWarehouseEvent(leg, leg.from_warehouse!.id, WarehouseEventType.OUTBOUND)}><ScanLine size={13} /> Xuất kho</Button>;
+        return <Button variant="secondary" className="px-3 py-2 text-[11px]" disabled={saving || overrideReason.trim().length < MIN_OVERRIDE_REASON} onClick={() => void recordWarehouseEvent(leg, leg.from_warehouse!.id, WarehouseEventType.OUTBOUND)}><ScanLine size={13} /> Xuất kho</Button>;
       }
     }
     return null;

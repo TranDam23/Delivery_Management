@@ -11,7 +11,9 @@ import {
   ShipmentLegType,
   WarehouseEventType,
 } from "@delivery/shared";
+import { checkAdminOverride, markOverrideNote } from "@/lib/admin-override";
 import { fail, ok } from "@/lib/api-response";
+import { writeAuditLog } from "@/lib/audit";
 import { isOrderLocked, ORDER_LOCKED_MESSAGE } from "@/lib/order-lock";
 import { isOrderAwaitingPayment, ORDER_UNPAID_MESSAGE } from "@/lib/prepayment";
 import { getAuthFromRequest } from "@/lib/auth";
@@ -36,6 +38,8 @@ const warehouseEventSchema = z.object({
   /** Kết quả kiểm hàng, bắt buộc khi nhập kho. */
   package_condition: z.enum([PackageCondition.INTACT, PackageCondition.DAMAGED]).optional(),
   actual_weight_kg: z.number().positive().max(10000).optional(),
+  /** Bắt buộc khi Admin ghi thay nhân viên kho. */
+  override_reason: z.string().max(1000).optional(),
 });
 
 /** Chặng vận chuyển đọc từ database. */
@@ -130,6 +134,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   if (!parsed.success) return fail(parsed.error.message);
   const input = parsed.data;
   const isInbound = input.event_type === WarehouseEventType.INBOUND;
+  const override = checkAdminOverride(auth.roleCode, input.override_reason);
+  if (!override.ok) return fail(override.error, 400);
 
   const supabase = getSupabaseServiceClient();
   const { data: legRaw, error: legError } = await supabase
@@ -197,7 +203,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       performed_by: auth.userId,
       event_time: eventTime,
       attempt_no: attemptNo,
-      note: input.note || null,
+      note: markOverrideNote(input.note || null, override.reason),
       package_condition: isInbound ? input.package_condition ?? null : null,
       actual_weight_kg: isInbound ? input.actual_weight_kg ?? null : null,
     })
@@ -206,6 +212,17 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   if (warehouseEventError) {
     if (warehouseEventError.code === "23505") return fail("Sự kiện kho này đã được ghi nhận", 409);
     return fail(warehouseEventError.message, 500);
+  }
+
+  if (override.reason) {
+    await writeAuditLog({
+      userId: auth.userId,
+      action: "ADMIN_OVERRIDE_WAREHOUSE_EVENT",
+      entityType: "warehouse_events",
+      entityId: warehouseEvent.id,
+      newData: { order_id: leg.order_id, event_type: input.event_type, warehouse_id: input.warehouse_id, reason: override.reason },
+      request,
+    });
   }
 
   // Nhận lại hàng sau giao thất bại không đổi trạng thái chặng: chặng vẫn
