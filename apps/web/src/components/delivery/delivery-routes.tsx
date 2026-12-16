@@ -1,3 +1,5 @@
+// Danh sách chặng và cập nhật trạng thái.
+
 "use client";
 
 import {
@@ -45,6 +47,7 @@ type DriverEventCode =
 
 type SheetKind = "pickup" | "pickupFail" | "deliver" | "deliverFail";
 
+/** Các tab của màn hình. */
 const TABS: Array<{ key: LegBucket; label: string }> = [
   { key: "todo", label: "Cần làm" },
   { key: "waiting", label: "Chờ kho" },
@@ -76,6 +79,7 @@ function currentPosition(): Promise<{ location_lat: number; location_lng: number
   });
 }
 
+/** Màu theo trạng thái. */
 function statusTone(status: string): string {
   if (status === ShipmentLegStatusCode.COMPLETED) return "bg-dt-green/10 text-dt-green";
   if (status === ShipmentLegStatusCode.FAILED || status === ShipmentLegStatusCode.CANCELLED) return "bg-dt-red/10 text-red-300";
@@ -83,10 +87,12 @@ function statusTone(status: string): string {
   return "bg-dt-yellow/10 text-dt-yellow";
 }
 
+/** Kiểm tra chặng giao cuối đã bắt đầu. */
 function lastMileStarted(leg: AssignedLeg): boolean {
   return hasDeliveryStatus(relationValue(leg.deliveries), OrderStatusCode.DELIVERING, leg.started_at);
 }
 
+/** Danh sách chặng và cập nhật trạng thái. */
 export function DeliveryRoutesPage(): React.JSX.Element {
   const [legs, setLegs] = useState<AssignedLeg[]>([]);
   const [tab, setTab] = useState<LegBucket>("todo");
@@ -109,6 +115,7 @@ export function DeliveryRoutesPage(): React.JSX.Element {
   const searchRef = useRef<HTMLInputElement>(null);
   const pendingEventRequestsRef = useRef(new Map<string, { key: string; body: Promise<string> }>());
 
+  /** Xử lý mã QR quét được. */
   const handleQrResult = useCallback(async (value: string): Promise<void> => {
     setCameraOpen(false);
     setScanMode(true);
@@ -165,12 +172,14 @@ export function DeliveryRoutesPage(): React.JSX.Element {
     }
   }, [loadLegs]);
 
+  /** Số lượng theo từng nhóm. */
   const counts = useMemo(() => {
     const result: Record<LegBucket, number> = { todo: 0, waiting: 0, done: 0 };
     legs.forEach((leg) => { result[legBucket(leg)] += 1; });
     return result;
   }, [legs]);
 
+  /** Các chặng đang hiển thị. */
   const visibleLegs = useMemo(() => {
     const code = search.trim().toUpperCase();
     // Khi tìm theo mã vận đơn thì tìm trên mọi tab.
@@ -178,6 +187,7 @@ export function DeliveryRoutesPage(): React.JSX.Element {
     return legs.filter((leg) => legBucket(leg) === tab);
   }, [legs, search, tab]);
 
+  /** Mở bảng trượt. */
   function openSheet(kind: SheetKind, leg: AssignedLeg): void {
     setSheet({ kind, leg });
     setPhotoUrl(null);
@@ -188,8 +198,10 @@ export function DeliveryRoutesPage(): React.JSX.Element {
     setSheetError(null);
   }
 
+  /** Đóng bảng trượt. */
   const closeSheet = useCallback(() => setSheet(null), []);
 
+  /** Gửi một cập nhật trạng thái. */
   async function submitEvent(
     leg: AssignedLeg,
     statusCode: DriverEventCode,
@@ -251,6 +263,7 @@ export function DeliveryRoutesPage(): React.JSX.Element {
     }
   }
 
+  /** Xác nhận đã thu cước. */
   async function confirmFeeCollected(leg: AssignedLeg, orderId: string, amount: number): Promise<void> {
     if (!window.confirm(`Xác nhận đã thu đủ ${formatVnd(amount)} phí vận chuyển bằng tiền mặt? Khoản này phải nộp về bưu cục cùng COD.`)) return;
     setBusyId(leg.id);
@@ -267,6 +280,7 @@ export function DeliveryRoutesPage(): React.JSX.Element {
     }
   }
 
+  /** Xác nhận trên bảng trượt. */
   async function confirmSheet(): Promise<void> {
     if (!sheet) return;
     const { kind, leg } = sheet;
@@ -309,6 +323,7 @@ export function DeliveryRoutesPage(): React.JSX.Element {
     })) setSheet(null);
   }
 
+  /** Vẽ các nút thao tác. */
   function renderActions(leg: AssignedLeg): React.JSX.Element | null {
     const busy = busyId === leg.id;
     const baseButton = "flex min-h-12 items-center justify-center gap-2 rounded-dt px-3 text-[14px] font-semibold disabled:opacity-50";
@@ -340,6 +355,7 @@ export function DeliveryRoutesPage(): React.JSX.Element {
     return null;
   }
 
+  /** Vẽ một chặng. */
   function renderLeg(leg: AssignedLeg): React.JSX.Element {
     const order = relationValue(leg.orders);
     const stop = customerStop(leg);
@@ -403,6 +419,7 @@ export function DeliveryRoutesPage(): React.JSX.Element {
     );
   }
 
+  /** Vẽ bảng trượt. */
   function renderSheet(): React.JSX.Element | null {
     if (!sheet) return null;
     const { kind, leg } = sheet;

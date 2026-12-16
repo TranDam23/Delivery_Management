@@ -1,3 +1,5 @@
+// Menu trượt trên điện thoại.
+
 "use client";
 
 import { Menu, X } from "lucide-react";
@@ -26,6 +28,7 @@ export function MobileNavDrawer({
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    /** Xử lý phím bấm. */
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === "Escape") setOpen(false);
     };

@@ -1,12 +1,16 @@
+// Trang chính sách quyền riêng tư.
+
 import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/legal/legal-page";
 
+/** Tiêu đề và mô tả trang. */
 export const metadata: Metadata = {
   title: "Chính sách quyền riêng tư | DeliverTrust",
   description:
     "Thông tin về dữ liệu được xử lý khi sử dụng hệ thống DeliverTrust.",
 };
 
+/** Các mục nội dung của trang. */
 const sections: LegalSection[] = [
   {
     id: "gioi-thieu",
@@ -126,6 +130,7 @@ const sections: LegalSection[] = [
   },
 ];
 
+/** Trang chính sách quyền riêng tư. */
 export default function PrivacyPage(): React.JSX.Element {
   return (
     <LegalPage

@@ -1,3 +1,5 @@
+// Thẻ hồ sơ shipper.
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -24,6 +26,7 @@ export function ShipperProfileCard({ userId }: { userId: string }): React.JSX.El
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /** Đổ dữ liệu mới vào biểu mẫu. */
   const apply = useCallback((next: ShipperProfile): void => {
     setProfile(next);
     setType(next.shipper_type);
@@ -38,6 +41,7 @@ export function ShipperProfileCard({ userId }: { userId: string }): React.JSX.El
     return () => { active = false; };
   }, [userId, apply]);
 
+  /** Lưu thay đổi. */
   async function save(): Promise<void> {
     const parsedLimit = limit.trim() === "" ? null : Number(limit);
     if (parsedLimit !== null && (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 500)) {

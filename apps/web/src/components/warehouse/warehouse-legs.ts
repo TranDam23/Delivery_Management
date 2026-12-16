@@ -1,3 +1,5 @@
+// Kiểu dữ liệu và hàm xử lý chặng tại kho.
+
 import {
   ShipmentLegStatusCode,
   ShipmentLegType,
@@ -6,6 +8,7 @@ import {
   type Warehouse,
 } from "@delivery/shared";
 
+/** Địa chỉ liên quan. */
 export interface WarehouseAddress {
   recipient_name: string | null;
   phone: string | null;
@@ -15,12 +18,14 @@ export interface WarehouseAddress {
   province: string | null;
 }
 
+/** Mặt hàng của đơn. */
 export interface OrderItem {
   item_name: string;
   quantity: number;
   weight: number | null;
 }
 
+/** Đơn đang qua kho. */
 export interface WarehouseOrder {
   id: string;
   tracking_code: string;
@@ -32,6 +37,7 @@ export interface WarehouseOrder {
   delivery_address: WarehouseAddress | WarehouseAddress[] | null;
 }
 
+/** Thông tin kho. */
 export interface WarehouseSummary {
   id: string;
   code: string;
@@ -43,6 +49,7 @@ export interface WarehouseSummary {
   warehouse_level: string;
 }
 
+/** Sự kiện nhập hoặc xuất kho. */
 export interface WarehouseEvent {
   id: string;
   event_type: string;
@@ -54,6 +61,7 @@ export interface WarehouseEvent {
   performer?: { full_name: string } | { full_name: string }[] | null;
 }
 
+/** Chặng cần xử lý tại kho. */
 export interface WarehouseOperationLeg {
   id: string;
   order_id: string;
@@ -75,6 +83,7 @@ export interface WarehouseOperationLeg {
   warehouse_events: WarehouseEvent[];
 }
 
+/** Dữ liệu API trả về cho màn hình kho. */
 export interface WarehouseOperationsResponse {
   warehouse: Warehouse;
   legs: WarehouseOperationLeg[];
@@ -89,8 +98,10 @@ export interface WarehouseOperationsResponse {
  */
 export type LegState = "INBOUND" | "RETURN_INBOUND" | "OUTBOUND" | "HOLDING" | "INCOMING" | "OTHER";
 
+/** Các trạng thái cần thao tác. */
 export const ACTIONABLE_STATES: readonly LegState[] = ["INBOUND", "RETURN_INBOUND", "OUTBOUND"];
 
+/** Tên kho. */
 export function warehouseName(warehouse: WarehouseSummary | null): string {
   if (!warehouse) return "";
   const level = warehouse.warehouse_level === WarehouseLevelCode.REGIONAL
@@ -99,12 +110,14 @@ export function warehouseName(warehouse: WarehouseSummary | null): string {
   return `${warehouse.code} · ${level} ${warehouse.province}`;
 }
 
+/** Tóm tắt hàng hóa. */
 export function itemSummary(order: WarehouseOrder | null): string {
   const items = order?.order_items ?? [];
   if (items.length === 0) return "Chưa khai báo hàng hóa";
   return items.map((item) => `${item.item_name} ×${item.quantity}`).join(", ");
 }
 
+/** Sự kiện đã được ghi. */
 export function eventRecorded(leg: WarehouseOperationLeg, eventType: WarehouseEventType): boolean {
   return leg.warehouse_events.some((event) =>
     event.event_type === eventType && (event.attempt_no ?? 1) === (leg.attempt_no ?? 1),

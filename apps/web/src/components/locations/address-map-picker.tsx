@@ -1,3 +1,5 @@
+// Chọn vị trí trên bản đồ.
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -45,11 +47,13 @@ interface SearchEntry {
 
 /** Các chuỗi tìm kiếm từ chi tiết đến tổng quát, bỏ qua phần còn trống và các chuỗi trùng nhau. */
 function buildSearchEntries(address: AddressMapQuery | undefined): SearchEntry[] {
+  /** Cắt khoảng trắng. */
   const clean = (part: string | null | undefined): string => (part ?? "").trim();
   const line = clean(address?.line);
   const ward = clean(address?.ward);
   const district = clean(address?.district);
   const province = clean(address?.province);
+  /** Ghép các phần bằng dấu phẩy. */
   const join = (...parts: string[]): string => parts.filter(Boolean).join(", ");
   const candidates: SearchEntry[] = [
     { query: join(line, ward, district, province), coarse: false, note: "Đã ghim theo địa chỉ đã nhập. Hãy kiểm tra và kéo ghim nếu chưa đúng." },
@@ -69,11 +73,13 @@ interface GoogleMapClickEvent {
   latLng?: GoogleLatLng;
 }
 
+/** Kiểu tối thiểu của bản đồ Google. */
 interface GoogleMap {
   addListener(eventName: string, callback: (event: GoogleMapClickEvent) => void): { remove(): void };
   setCenter(position: { lat: number; lng: number }): void;
 }
 
+/** Kiểu tối thiểu của ghim bản đồ. */
 interface GoogleMarker {
   addListener(eventName: string, callback: (event: { latLng?: GoogleLatLng }) => void): { remove(): void };
   setMap(map: GoogleMap | null): void;
@@ -85,6 +91,7 @@ interface GoogleGeocoderResult {
   place_id: string;
 }
 
+/** Kiểu tối thiểu của thư viện Google Maps. */
 interface GoogleMapsApi {
   Map: new (element: HTMLElement, options: Record<string, unknown>) => GoogleMap;
   Marker: new (options: { map: GoogleMap; position: { lat: number; lng: number }; draggable: boolean; title: string }) => GoogleMarker;
@@ -104,8 +111,10 @@ declare global {
 }
 
 const MAP_SCRIPT_ID = "delivertrust-google-maps-js";
+/** Tác vụ tải thư viện bản đồ, chỉ tải một lần. */
 let mapsScriptPromise: Promise<void> | null = null;
 
+/** Tải thư viện Google Maps. */
 function loadGoogleMaps(apiKey: string): Promise<void> {
   if (window.google?.maps) return Promise.resolve();
   if (mapsScriptPromise) return mapsScriptPromise;
@@ -120,10 +129,12 @@ function loadGoogleMaps(apiKey: string): Promise<void> {
       script.defer = true;
     }
 
+    /** Xử lý khi tải xong. */
     const onLoad = () => {
       if (window.google?.maps) resolve();
       else reject(new Error("Google Maps chưa sẵn sàng. Kiểm tra API key và quyền Maps JavaScript API."));
     };
+    /** Xử lý khi có lỗi. */
     const onError = () => reject(new Error("Không tải được Google Maps. Kiểm tra kết nối mạng và API key."));
     script.addEventListener("load", onLoad, { once: true });
     script.addEventListener("error", onError, { once: true });
@@ -136,6 +147,7 @@ function loadGoogleMaps(apiKey: string): Promise<void> {
   return mapsScriptPromise!;
 }
 
+/** Kiểm tra tọa độ hợp lệ. */
 function validCoordinate(value: string, min: number, max: number): number | null {
   if (!value.trim()) return null;
   const parsed = Number(value);
@@ -166,6 +178,7 @@ export function AddressMapPicker({ value, onChange, address }: AddressMapPickerP
   const addressRef = useRef(address);
   addressRef.current = address;
   const lastAddressKeyRef = useRef<string | null>(null);
+  /** Tham chiếu ô tìm kiếm. */
   const searchRef = useRef<() => Promise<void>>(async () => undefined);
   const addressKey = JSON.stringify([address?.line ?? "", address?.ward ?? "", address?.district ?? "", address?.province ?? ""]);
 
@@ -178,6 +191,7 @@ export function AddressMapPicker({ value, onChange, address }: AddressMapPickerP
     if (previous === null || previous === addressKey) return;
     const current = addressRef.current;
     if (!current?.province || !current.ward || (current.line ?? "").trim().length < 3) return;
+    /** Hẹn giờ trì hoãn, tránh gọi liên tục. */
     const timer = setTimeout(() => {
       if (valueRef.current.latitude === null) void searchRef.current();
     }, 1200);
@@ -238,6 +252,7 @@ export function AddressMapPicker({ value, onChange, address }: AddressMapPickerP
         });
         mapRef.current = map;
 
+        /** Chọn một điểm trên bản đồ. */
         const selectPoint = (latitude: number, longitude: number): void => {
           const point = { lat: latitude, lng: longitude };
           setCoordinateError(null);
@@ -353,6 +368,7 @@ export function AddressMapPicker({ value, onChange, address }: AddressMapPickerP
     });
   }
 
+  /** Cập nhật tọa độ. */
   function updateCoordinates(nextLatitude: string, nextLongitude: string): void {
     manualCoordinateEditRef.current = true;
     setLatitudeInput(nextLatitude);

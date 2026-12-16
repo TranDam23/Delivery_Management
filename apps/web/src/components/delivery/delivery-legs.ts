@@ -1,3 +1,5 @@
+// Kiểu dữ liệu và hàm xử lý chặng của shipper.
+
 import {
   ShipmentLegStatusCode,
   ShipmentLegType,
@@ -6,6 +8,7 @@ import {
 } from "@delivery/shared";
 import { relationValue } from "@/lib/order-ui";
 
+/** Địa chỉ trên chặng. */
 export interface StaffAddress {
   recipient_name: string | null;
   phone: string | null;
@@ -15,6 +18,7 @@ export interface StaffAddress {
   province: string | null;
 }
 
+/** Đơn được giao cho shipper. */
 export interface StaffOrder {
   id: string;
   tracking_code: string;
@@ -29,6 +33,7 @@ export interface StaffOrder {
   delivery_address: StaffAddress | StaffAddress[] | null;
 }
 
+/** Kho trên chặng. */
 export interface StaffWarehouse {
   id: string;
   code: string;
@@ -40,12 +45,14 @@ export interface StaffWarehouse {
   warehouse_level: string;
 }
 
+/** Một mốc trạng thái giao hàng. */
 export interface DeliveryStatusEvent {
   event_time: string;
   status_id: string;
   order_statuses: { code: string } | { code: string }[] | null;
 }
 
+/** Phân công giao hàng gắn với chặng. */
 export interface DeliveryLink {
   id: string;
   delivery_staff_id: string;
@@ -53,6 +60,7 @@ export interface DeliveryLink {
   delivery_events: DeliveryStatusEvent[] | null;
 }
 
+/** Chặng được giao cho shipper. */
 export interface AssignedLeg {
   id: string;
   order_id: string;
@@ -95,6 +103,7 @@ export function legBucket(leg: AssignedLeg): LegBucket {
   return "done";
 }
 
+/** Tiêu đề của một chặng. */
 export function legTitle(leg: AssignedLeg): string {
   if (leg.leg_type === ShipmentLegType.PICKUP) return "Lấy hàng";
   return leg.is_return ? "Giao hoàn" : "Giao hàng";
@@ -115,16 +124,19 @@ export function legWarehouse(leg: AssignedLeg): StaffWarehouse | null {
   return relationValue(leg.leg_type === ShipmentLegType.PICKUP ? leg.to_warehouse : leg.from_warehouse);
 }
 
+/** Dòng địa chỉ. */
 export function addressLine(address: StaffAddress | null): string {
   if (!address) return "Chưa có địa chỉ";
   return [address.address_line, address.ward, address.district, address.province].filter(Boolean).join(", ");
 }
 
+/** Đường dẫn chỉ đường. */
 export function directionsUrl(address: StaffAddress | null): string | null {
   if (!address) return null;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addressLine(address))}`;
 }
 
+/** Chặng đã có trạng thái giao này. */
 export function hasDeliveryStatus(delivery: DeliveryLink | null, code: string, since: string | null): boolean {
   return delivery?.delivery_events?.some((event) =>
     relationValue(event.order_statuses)?.code === code
@@ -150,6 +162,7 @@ export function waitingHint(leg: AssignedLeg): string | null {
 
 /** Chặng cần làm trước: đang giao, rồi đi lấy hàng; trong nhóm xếp theo lúc được phân công. */
 export function sortLegs(legs: AssignedLeg[]): AssignedLeg[] {
+  /** Thứ tự ưu tiên để sắp xếp. */
   const rank = (leg: AssignedLeg): number => {
     if (leg.leg_type === ShipmentLegType.LAST_MILE && leg.status === ShipmentLegStatusCode.IN_PROGRESS) return 0;
     if (leg.leg_type === ShipmentLegType.PICKUP && leg.status === ShipmentLegStatusCode.ASSIGNED) return 1;

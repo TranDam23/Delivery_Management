@@ -1,3 +1,5 @@
+// Danh sách đơn.
+
 "use client";
 
 import { ArrowUpRight, Package, PackageCheck, Plus, RefreshCw } from "lucide-react";
@@ -20,8 +22,10 @@ import {
 } from "@/lib/order-ui";
 
 export type OrderDirection = "sent" | "received";
+/** Số dòng mỗi trang. */
 const PAGE_SIZE = 20;
 
+/** Các lựa chọn trạng thái. */
 const STATUS_OPTIONS = [
   { value: OrderStatusCode.CREATED, label: "Đã tạo đơn" },
   { value: OrderStatusCode.PENDING_ASSIGNMENT, label: "Chờ phân công" },
@@ -42,6 +46,7 @@ interface OrderListPageProps {
   direction: OrderDirection;
 }
 
+/** Một dòng trong danh sách đơn. */
 function OrderListRow({ order, direction }: { order: OrderListItem; direction: OrderDirection }): React.JSX.Element {
   const contact = relationValue(direction === "sent" ? order.receiver : order.sender);
   const address = relationValue(direction === "sent" ? order.delivery_address : order.pickup_address);
@@ -82,6 +87,7 @@ function OrderListRow({ order, direction }: { order: OrderListItem; direction: O
   );
 }
 
+/** Danh sách đơn. */
 export function OrderListPage({ direction }: OrderListPageProps): React.JSX.Element {
   const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -96,6 +102,7 @@ export function OrderListPage({ direction }: OrderListPageProps): React.JSX.Elem
   const requestIdRef = useRef(0);
   const initialLoadRef = useRef(false);
 
+  /** Tải danh sách đơn. */
   const loadOrders = useCallback(async (): Promise<void> => {
     const requestId = ++requestIdRef.current;
     setLoading(true);
@@ -140,6 +147,7 @@ export function OrderListPage({ direction }: OrderListPageProps): React.JSX.Elem
       void loadOrders();
       return;
     }
+    /** Hẹn giờ trì hoãn, tránh gọi liên tục. */
     const timer = setTimeout(() => void loadOrders(), 250);
     return () => clearTimeout(timer);
   }, [loadOrders]);

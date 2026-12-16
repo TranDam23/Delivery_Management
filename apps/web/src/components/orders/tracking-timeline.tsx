@@ -1,7 +1,10 @@
+// Dòng thời gian hành trình.
+
 import { CheckCircle2 } from "lucide-react";
 import { Card, CardLabel } from "@/components/ui/card";
 import { formatDateTime, type TrackingTimelineEntry } from "@/lib/order-ui";
 
+/** Dòng thời gian hành trình. */
 export function TrackingTimeline({ entries }: { entries: TrackingTimelineEntry[] }): React.JSX.Element {
   return (
     <Card>

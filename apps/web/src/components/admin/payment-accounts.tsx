@@ -1,3 +1,5 @@
+// Quản lý tài khoản nhận tiền.
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -25,6 +27,7 @@ export function PaymentAccountsManager(): React.JSX.Element {
   const [activate, setActivate] = useState(true);
   const [qrFile, setQrFile] = useState<File | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -38,6 +41,7 @@ export function PaymentAccountsManager(): React.JSX.Element {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  /** Thực hiện thao tác, hiển thị trạng thái đang xử lý và lỗi. */
   async function run(action: () => Promise<unknown>, success: string): Promise<void> {
     setBusy(true);
     setError(null);
@@ -53,6 +57,7 @@ export function PaymentAccountsManager(): React.JSX.Element {
     }
   }
 
+  /** Kiểm tra và gửi biểu mẫu. */
   async function submit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     await run(async () => {

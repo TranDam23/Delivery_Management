@@ -1,3 +1,5 @@
+// Khung các trang giới thiệu.
+
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
@@ -39,6 +41,7 @@ export function PublicInfoPage({
   );
 }
 
+/** Thẻ thông tin. */
 export function InfoCard({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <article className="rounded-dt border border-dt-border bg-dt-panel p-5">
@@ -49,6 +52,7 @@ export function InfoCard({ icon, title, children }: { icon: React.ReactNode; tit
   );
 }
 
+/** Tiêu đề một phần. */
 export function SectionTitle({ title, description }: { title: string; description?: string }): React.JSX.Element {
   return (
     <div className="mb-5 max-w-2xl">

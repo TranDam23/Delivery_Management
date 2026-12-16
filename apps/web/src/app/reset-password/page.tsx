@@ -1,3 +1,5 @@
+// Trang đặt lại mật khẩu.
+
 "use client";
 
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
@@ -11,6 +13,7 @@ interface ResetPasswordResponse {
   error?: string;
 }
 
+/** Trang đặt lại mật khẩu. */
 export default function ResetPasswordPage(): React.JSX.Element {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -20,6 +23,7 @@ export default function ResetPasswordPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  /** Xử lý khi gửi biểu mẫu. */
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);
@@ -30,6 +34,7 @@ export default function ResetPasswordPage(): React.JSX.Element {
       confirmPassword,
     });
     if (!parsed.success) {
+      /** Kiểm tra lỗi có nằm ở ô xác nhận mật khẩu. */
       const mismatch = parsed.error.issues.some((issue) => issue.path[0] === "confirmPassword");
       setError(mismatch ? "Mật khẩu xác nhận không khớp." : "Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường và chữ số.");
       return;

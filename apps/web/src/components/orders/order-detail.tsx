@@ -1,3 +1,5 @@
+// Màn hình chi tiết đơn.
+
 "use client";
 
 import { ArrowLeft, Box, CheckCircle2, Download, MapPin, Printer, QrCode, ShieldCheck, Truck } from "lucide-react";
@@ -55,6 +57,7 @@ interface QrResponse {
   qrDataUrl: string;
 }
 
+/** Màn hình chi tiết đơn. */
 export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: string; backHref?: string }): React.JSX.Element {
   const [result, setResult] = useState<OrderDetailResponse | null>(null);
   const [qr, setQr] = useState<QrResponse | null>(null);
@@ -63,6 +66,7 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
   const [error, setError] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
 
+  /** Tải thông tin đơn. */
   const loadOrder = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
@@ -80,6 +84,7 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
     void loadOrder();
   }, [loadOrder]);
 
+  /** Tải mã QR. */
   async function loadQr(): Promise<void> {
     if (qr) return;
     setLoadingQr(true);
@@ -107,6 +112,7 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
   const deliveryAddress = relationValue(order.delivery_address);
   const pickupWarehouse = relationValue(order.pickup_warehouse);
   const deliveryWarehouse = relationValue(order.delivery_warehouse);
+  /** Dòng thời gian của đơn. */
   const timeline: OrderEvent[] = [
     { id: `created:${order.id}`, event_time: order.created_at, order_statuses: { code: OrderStatusCode.CREATED, name: "Đã tạo đơn" }, note: "Đơn hàng được tạo" },
     ...events.filter((event) => relationValue(event.order_statuses)?.code !== OrderStatusCode.CREATED),
@@ -167,6 +173,7 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
   );
 }
 
+/** Biểu tượng kiện hàng. */
 function PackageIcon(): React.JSX.Element {
   return <Box size={19} />;
 }

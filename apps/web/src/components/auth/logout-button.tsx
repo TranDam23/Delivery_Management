@@ -1,12 +1,16 @@
+// Nút đăng xuất.
+
 "use client";
 
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { clearAuth } from "@/lib/api-client";
 
+/** Nút đăng xuất. */
 export function LogoutButton(): React.JSX.Element {
   const router = useRouter();
 
+  /** Đăng xuất. */
   function handleLogout(): void {
     clearAuth();
     router.replace("/login");

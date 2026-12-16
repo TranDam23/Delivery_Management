@@ -1,3 +1,5 @@
+// Các ô nhập địa chỉ theo địa bàn.
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -27,6 +29,7 @@ interface AddressLocationFieldsProps {
   wrapperClassName?: string;
 }
 
+/** Bổ sung giá trị hiện tại vào danh sách chọn nếu chưa có. */
 function withCurrentValue(options: string[], current: string): string[] {
   if (!current || options.includes(current)) return options;
   return [current, ...options];
@@ -61,14 +64,17 @@ export function AddressLocationFields({
     };
   }, []);
 
+  /** Danh sách tỉnh/thành. */
   const provinces = useMemo(
     () => withCurrentValue(catalog?.provinces ?? [...VIETNAM_PROVINCES], value.province),
     [catalog?.provinces, value.province],
   );
+  /** Danh sách quận/huyện. */
   const districts = useMemo(
     () => withCurrentValue(catalog?.districts[value.province] ?? [], value.district),
     [catalog?.districts, value.district, value.province],
   );
+  /** Danh sách phường/xã theo tỉnh đã chọn. */
   const wards = useMemo(() => {
     const provinceWardMap = catalog?.wards[value.province];
     const districtWards = value.district ? provinceWardMap?.[value.district] : undefined;

@@ -1,3 +1,5 @@
+// Màn hình nhật ký thao tác.
+
 "use client";
 
 import { RefreshCw } from "lucide-react";
@@ -34,6 +36,7 @@ export function AuditLogsPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const requestVersion = useRef(0);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     const version = requestVersion.current + 1;
     requestVersion.current = version;

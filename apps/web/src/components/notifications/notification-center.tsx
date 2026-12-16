@@ -1,3 +1,5 @@
+// Trung tâm thông báo.
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -25,6 +27,7 @@ interface NoticePage {
   pageSize: number;
 }
 
+/** Trang sẽ mở khi bấm thông báo. */
 function destination(role: RoleCode, notice: Notice): string | null {
   if (notice.title === "Người nhận phản ánh đơn hàng" && notice.order_id && (role === "DISPATCHER" || role === "ADMIN")) {
     return `/dashboard/${role === "ADMIN" ? "admin" : "dispatcher"}/complaints/${notice.order_id}`;
@@ -37,6 +40,7 @@ function destination(role: RoleCode, notice: Notice): string | null {
   return null;
 }
 
+/** Trung tâm thông báo. */
 export function NotificationCenter({ role, compact = false }: { role: RoleCode; compact?: boolean }): React.JSX.Element {
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [page, setPage] = useState(1);
@@ -45,6 +49,7 @@ export function NotificationCenter({ role, compact = false }: { role: RoleCode; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Tải lại dữ liệu. */
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -62,7 +67,9 @@ export function NotificationCenter({ role, compact = false }: { role: RoleCode; 
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  /** Đánh dấu đã đọc. */
   async function markRead(id: string): Promise<void> {
+    /** Thông báo cần tìm. */
     const notice = result?.items.find((item) => item.id === id);
     if (!notice || notice.is_read) return;
     setBusy(true);
@@ -77,6 +84,7 @@ export function NotificationCenter({ role, compact = false }: { role: RoleCode; 
     }
   }
 
+  /** Đánh dấu tất cả đã đọc. */
   async function markAll(): Promise<void> {
     setBusy(true);
     setError(null);

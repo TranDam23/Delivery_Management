@@ -1,3 +1,5 @@
+// Khách gửi đánh giá, khiếu nại.
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -24,6 +26,7 @@ export function CustomerFeedback({ orderId }: { orderId: string }): React.JSX.El
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     try { setState(await apiFetch<FeedbackState>(`/api/orders/${encodeURIComponent(orderId)}/feedback`)); }
     catch { setState(null); }
@@ -32,8 +35,10 @@ export function CustomerFeedback({ orderId }: { orderId: string }): React.JSX.El
 
   if (!state) return null;
   if (!state.canSubmit && state.feedback.length === 0) return null;
+  /** Đã gửi hay chưa. */
   const submitted = state.feedback.some((item) => item.kind === kind);
 
+  /** Kiểm tra và gửi biểu mẫu. */
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setBusy(true);
     try {

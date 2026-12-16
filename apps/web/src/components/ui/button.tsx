@@ -1,3 +1,5 @@
+// Nút bấm dùng chung.
+
 import clsx from "clsx";
 
 export type ButtonVariant = "primary" | "secondary" | "danger";
@@ -23,6 +25,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
 }
 
+/** Nút bấm dùng chung. */
 export function Button({
   variant = "primary",
   className,

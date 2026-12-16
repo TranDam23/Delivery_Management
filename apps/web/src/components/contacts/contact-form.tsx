@@ -1,3 +1,5 @@
+// Biểu mẫu liên hệ.
+
 "use client";
 
 import { ArrowLeft } from "lucide-react";
@@ -31,6 +33,7 @@ const INITIAL_FORM: ContactFormState = {
   type: ContactType.BOTH,
 };
 
+/** Biểu mẫu liên hệ. */
 export function ContactFormPage({ contactId }: { contactId?: string }): React.JSX.Element {
   const router = useRouter();
   const editing = Boolean(contactId);
@@ -43,6 +46,7 @@ export function ContactFormPage({ contactId }: { contactId?: string }): React.JS
     if (!contactId) return;
     const id = contactId;
     let mounted = true;
+    /** Tải một liên hệ. */
     async function loadContact(): Promise<void> {
       try {
         const contact = await apiFetch<ContactWithDefaultAddress>(`/api/contacts/${encodeURIComponent(id)}`);
@@ -60,11 +64,13 @@ export function ContactFormPage({ contactId }: { contactId?: string }): React.JS
     };
   }, [contactId]);
 
+  /** Cập nhật một giá trị trên biểu mẫu. */
   function update(field: keyof ContactFormState, value: string): void {
     setForm((current) => ({ ...current, [field]: field === "type" ? (value as ContactType) : value }));
     setError(null);
   }
 
+  /** Xử lý khi gửi biểu mẫu. */
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const parsed = (editing ? updateContactSchema : createContactSchema).safeParse(form);

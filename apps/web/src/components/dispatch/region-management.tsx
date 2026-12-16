@@ -1,3 +1,5 @@
+// Quản lý địa bàn.
+
 "use client";
 
 import { Check, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
@@ -29,6 +31,7 @@ const LEVEL_LABEL: Record<AreaLevel, string> = {
   WARD: "Phường / Xã",
 };
 
+/** Sắp xếp theo tên. */
 function sortByName(items: Area[]): Area[] {
   return [...items].sort((left, right) => left.name.localeCompare(right.name, "vi"));
 }
@@ -49,6 +52,7 @@ interface ColumnProps {
   onDelete: (area: Area) => void;
 }
 
+/** Một cột địa bàn. */
 function AreaColumn(props: ColumnProps): React.JSX.Element {
   const { level, items, selectedId, onSelect, canManage, canAdd, emptyHint, searchable, busy } = props;
   const [query, setQuery] = useState("");
@@ -56,17 +60,20 @@ function AreaColumn(props: ColumnProps): React.JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
 
+  /** Danh sách sau khi tìm kiếm. */
   const visible = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase("vi-VN");
     return keyword ? items.filter((item) => item.name.toLocaleLowerCase("vi-VN").includes(keyword)) : items;
   }, [items, query]);
 
+  /** Gửi việc thêm mới. */
   async function submitAdd(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (!newName.trim()) return;
     if (await props.onAdd(newName)) setNewName("");
   }
 
+  /** Gửi việc đổi tên. */
   async function submitRename(area: Area): Promise<void> {
     if (await props.onRename(area, editName)) setEditingId(null);
   }
@@ -162,6 +169,7 @@ function AreaColumn(props: ColumnProps): React.JSX.Element {
   );
 }
 
+/** Quản lý địa bàn. */
 export function RegionManagementPage(): React.JSX.Element {
   const [areas, setAreas] = useState<Area[]>([]);
   const [canManageProvinces, setCanManageProvinces] = useState(false);
@@ -171,6 +179,7 @@ export function RegionManagementPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
@@ -187,13 +196,16 @@ export function RegionManagementPage(): React.JSX.Element {
 
   useEffect(() => { void load(); }, [load]);
 
+  /** Danh sách tỉnh/thành. */
   const provinces = useMemo(() => sortByName(areas.filter((area) => area.level === "PROVINCE")), [areas]);
   // Điều phối viên chỉ nhận về đúng một tỉnh nên tự chọn sẵn.
   const activeProvinceId = provinceId ?? (provinces.length === 1 ? provinces[0]?.id ?? null : null);
   // Địa chỉ 2 cấp: phường/xã trực thuộc tỉnh/thành phố, không có cấp quận/huyện.
   const wardParentId = activeProvinceId;
+  /** Danh sách phường/xã theo tỉnh đã chọn. */
   const wards = useMemo(() => sortByName(areas.filter((area) => area.level === "WARD" && area.parent_id === wardParentId)), [areas, wardParentId]);
 
+  /** Gọi API thay đổi dữ liệu rồi tải lại. */
   async function mutate(action: () => Promise<unknown>, success: string): Promise<boolean> {
     setBusy(true);
     setError(null);
@@ -211,12 +223,15 @@ export function RegionManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Thêm một địa bàn. */
   const add = (level: AreaLevel, parentId: string | null) => (name: string): Promise<boolean> =>
     mutate(() => apiFetch("/api/regions", { method: "POST", body: JSON.stringify({ level, name, parent_id: parentId }) }), "Đã thêm khu vực.");
+  /** Đổi tên. */
   const rename = (area: Area, name: string): Promise<boolean> =>
     name.trim() === area.name
       ? Promise.resolve(true)
       : mutate(() => apiFetch(`/api/regions/${area.id}`, { method: "PATCH", body: JSON.stringify({ name }) }), "Đã đổi tên khu vực.");
+  /** Bật hoặc tắt. */
   const toggle = (area: Area): void => {
     if (area.status === "active" && area.warehouse_count > 0
       && !window.confirm(`"${area.name}" đang có ${area.warehouse_count} kho. Tạm dừng khu vực sẽ không còn cho chọn khu vực này khi nhập địa chỉ và không nhận đơn mới lấy/giao tại đây. Tiếp tục?`)) return;
@@ -225,6 +240,7 @@ export function RegionManagementPage(): React.JSX.Element {
       area.status === "active" ? "Đã tạm dừng khu vực." : "Đã kích hoạt khu vực.",
     );
   };
+  /** Xóa một mục. */
   const remove = (area: Area): void => {
     if (!window.confirm(`Xóa "${area.name}"? Thao tác này không thể hoàn tác.`)) return;
     void mutate(() => apiFetch(`/api/regions/${area.id}`, { method: "DELETE" }), "Đã xóa khu vực.");

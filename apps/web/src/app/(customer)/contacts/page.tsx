@@ -1,3 +1,5 @@
+// Trang sổ liên hệ của khách hàng.
+
 "use client";
 
 import { LoaderCircle, Pencil, Trash2 } from "lucide-react";
@@ -10,6 +12,7 @@ import { buttonClassName } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError, apiFetch } from "@/lib/api-client";
 
+/** Định dạng ngày. */
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString("vi-VN", {
     day: "2-digit",
@@ -18,6 +21,7 @@ function formatDate(value: string): string {
   });
 }
 
+/** Trang sổ liên hệ của khách hàng. */
 export default function ContactListPage(): React.JSX.Element {
   const [contacts, setContacts] = useState<ContactWithDefaultAddress[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,6 +29,7 @@ export default function ContactListPage(): React.JSX.Element {
   const [needLogin, setNeedLogin] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  /** Tải danh sách liên hệ. */
   const loadContacts = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -48,6 +53,7 @@ export default function ContactListPage(): React.JSX.Element {
     void loadContacts();
   }, [loadContacts]);
 
+  /** Xử lý xóa. */
   async function handleDelete(contact: ContactWithDefaultAddress): Promise<void> {
     if (!window.confirm(`Bạn có chắc muốn xóa liên hệ "${contact.name}" không?`)) return;
 

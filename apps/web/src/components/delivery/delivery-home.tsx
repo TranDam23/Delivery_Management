@@ -1,3 +1,5 @@
+// Màn hình chính của shipper.
+
 "use client";
 
 import { Navigation, Phone, Route, Truck } from "lucide-react";
@@ -18,12 +20,14 @@ import {
 } from "./delivery-legs";
 import { DeliveryMobileShell } from "./mobile-shell";
 
+/** Nhãn ca làm việc. */
 function shiftLabel(now: Date): string {
   const hour = now.getHours();
   const shift = hour < 12 ? "Ca sáng" : hour < 18 ? "Ca chiều" : "Ca tối";
   return `${shift} · ${now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
+/** Có phải hôm nay. */
 function isToday(value: string | null): boolean {
   if (!value) return false;
   return new Date(value).toDateString() === new Date().toDateString();
@@ -36,6 +40,7 @@ export function DeliveryHomePage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState<Date | null>(null);
 
+  /** Tải danh sách chặng. */
   const loadLegs = useCallback((silent: boolean): Promise<void> => apiFetch<AssignedLeg[]>("/api/shipment-routes/my-legs")
     .then((data) => { setLegs(sortLegs(data)); setNow(new Date()); })
     .catch((caught: unknown) => { if (!silent) setError(caught instanceof Error ? caught.message : "Không tải được chặng"); })
@@ -49,6 +54,7 @@ export function DeliveryHomePage(): React.JSX.Element {
   // Chặng mới được phân công thì số việc và việc kế tiếp tự cập nhật.
   useOpsRealtime(() => { void loadLegs(true); });
 
+  /** Số liệu tóm tắt. */
   const summary = useMemo(() => ({
     todo: legs.filter((leg) => legBucket(leg) === "todo").length,
     waiting: legs.filter((leg) => legBucket(leg) === "waiting").length,

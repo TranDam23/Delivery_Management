@@ -1,3 +1,5 @@
+// Tiêu đề trang.
+
 
 interface PageHeaderProps {
   heading: string;
@@ -5,6 +7,7 @@ interface PageHeaderProps {
   action?: React.ReactNode;
 }
 
+/** Tiêu đề trang. */
 export function PageHeader({ heading, subtitle, action }: PageHeaderProps): React.JSX.Element {
   return (
     <header className="flex min-h-[68px] items-center justify-between gap-3">

@@ -1,3 +1,5 @@
+// Chọn liên hệ và địa chỉ.
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -22,6 +24,7 @@ interface ContactAddressSelectorProps {
   onSelect: (address: Address | null) => void;
 }
 
+/** Định dạng địa chỉ. */
 function formatAddress(address: Address): string {
   return [address.address_line, address.ward, address.district, address.province]
     .map((part) => part?.trim())
@@ -75,6 +78,7 @@ export function ContactAddressSelector({
 
   const selectedAddress = result?.items.find((address) => address.id === selectedId) ?? null;
 
+  /** Chọn địa chỉ. */
   function chooseAddress(addressId: string): void {
     setSelectedId(addressId);
     onSelect(result?.items.find((address) => address.id === addressId) ?? null);

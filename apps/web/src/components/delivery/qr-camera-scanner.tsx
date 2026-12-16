@@ -1,9 +1,12 @@
+// Quét mã QR bằng camera.
+
 "use client";
 
 import jsQR from "jsqr";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+/** Thuộc tính của component. */
 interface Props {
   onResult: (code: string) => void;
   onClose: () => void;
@@ -32,6 +35,7 @@ export function QrCameraScanner({ onResult, onClose }: Props): React.JSX.Element
     const Detector = (window as unknown as { BarcodeDetector?: new (options: { formats: string[] }) => { detect: (source: CanvasImageSource) => Promise<Array<{ rawValue: string }>> } }).BarcodeDetector;
     const detector = Detector ? new Detector({ formats: ["qr_code"] }) : null;
 
+    /** Đọc một khung hình camera để tìm mã QR. */
     async function tick(): Promise<void> {
       const video = videoRef.current;
       if (stopped || !video) return;
@@ -60,6 +64,7 @@ export function QrCameraScanner({ onResult, onClose }: Props): React.JSX.Element
       frame = requestAnimationFrame(() => void tick());
     }
 
+    /** Bắt đầu quá trình. */
     async function start(): Promise<void> {
       if (!navigator.mediaDevices?.getUserMedia) {
         setError("Trình duyệt không hỗ trợ camera hoặc trang chưa chạy trên HTTPS. Hãy nhập mã vận đơn thủ công.");

@@ -1,3 +1,5 @@
+// Trang giới thiệu tính năng.
+
 import type { Metadata } from "next";
 import {
   Bell,
@@ -14,11 +16,13 @@ import {
 } from "lucide-react";
 import { InfoCard, PublicInfoPage, SectionTitle } from "@/components/layout/public-info-page";
 
+/** Tiêu đề và mô tả trang. */
 export const metadata: Metadata = {
   title: "Tính năng | DeliverTrust",
   description: "Các tính năng chính của DeliverTrust: gửi hàng, tính cước, theo dõi từng chặng, quét QR tại kho, COD và xác minh Blockchain.",
 };
 
+/** Trang giới thiệu tính năng. */
 export default function FeaturesPage(): React.JSX.Element {
   return (
     <PublicInfoPage

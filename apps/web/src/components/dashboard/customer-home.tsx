@@ -1,3 +1,5 @@
+// Nội dung trang chủ khách hàng.
+
 "use client";
 
 import {
@@ -30,6 +32,7 @@ import {
   type OrderListItem,
 } from "@/lib/order-ui";
 
+/** Một dòng đơn hàng. */
 function OrderRow({ order, incoming }: { order: OrderListItem; incoming?: boolean }): React.JSX.Element {
   const otherContact = relationValue(incoming ? order.sender : order.receiver);
   const address = relationValue(incoming ? order.pickup_address : order.delivery_address);
@@ -50,6 +53,7 @@ function OrderRow({ order, incoming }: { order: OrderListItem; incoming?: boolea
   );
 }
 
+/** Nội dung trang chủ khách hàng. */
 export function CustomerHome(): React.JSX.Element {
   const [sentOrders, setSentOrders] = useState<OrderListItem[]>([]);
   const [receivedOrders, setReceivedOrders] = useState<OrderListItem[]>([]);
@@ -59,6 +63,7 @@ export function CustomerHome(): React.JSX.Element {
 
   useEffect(() => {
     let mounted = true;
+    /** Tải số liệu bảng điều khiển. */
     async function loadDashboard(): Promise<void> {
       try {
         const [sentPage, receivedPage, contactsPage] = await Promise.all([
@@ -83,6 +88,7 @@ export function CustomerHome(): React.JSX.Element {
     };
   }, []);
 
+  /** Toàn bộ đơn của khách. */
   const allCustomerOrders = useMemo(() => {
     const unique = new Map<string, OrderListItem>();
     [...sentOrders, ...receivedOrders].forEach((order) => unique.set(order.id, order));
@@ -141,6 +147,7 @@ export function CustomerHome(): React.JSX.Element {
   );
 }
 
+/** Thẻ hiển thị một chỉ số. */
 function MetricCard({ label, value, detail, icon, detailClassName }: { label: string; value: string; detail: string; icon: React.ReactNode; detailClassName?: string }): React.JSX.Element {
   return <div className="rounded-dt border border-dt-border bg-dt-panel p-4"><div className="flex items-center justify-between"><p className="text-[11px] text-dt-muted">{label}</p>{icon}</div><p className="mt-4 text-2xl font-semibold">{value}</p><p className={`mt-1 text-[10px] ${detailClassName ?? "text-dt-muted"}`}>{detail}</p></div>;
 }

@@ -1,3 +1,5 @@
+// Khung bảng điều khiển theo vai trò.
+
 "use client";
 
 import { RoleCode, type RoleCode as RoleCodeType } from "@delivery/shared";
@@ -58,6 +60,7 @@ export interface NavItem {
   excludeQuery?: Record<string, string>;
 }
 
+/** Ô hiển thị một chỉ số. */
 interface Metric {
   label: string;
   value: string;
@@ -139,6 +142,7 @@ const STATUS_TONE: Record<"success" | "warning" | "danger" | "muted", string> = 
   muted: "bg-white/5 text-dt-muted",
 };
 
+/** Nhãn trạng thái. */
 function StatusPill({
   children,
   tone,
@@ -149,6 +153,7 @@ function StatusPill({
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium ${STATUS_TONE[tone]}`}>{children}</span>;
 }
 
+/** Thẻ hiển thị một chỉ số. */
 function MetricCard({ metric }: { metric: Metric }): React.JSX.Element {
   const Icon = metric.icon;
 
@@ -166,6 +171,7 @@ function MetricCard({ metric }: { metric: Metric }): React.JSX.Element {
   );
 }
 
+/** Logo và tên hệ thống. */
 function Brand(): React.JSX.Element {
   return (
     <div className="flex items-center gap-3">
@@ -178,6 +184,7 @@ function Brand(): React.JSX.Element {
   );
 }
 
+/** Đường dẫn của mục điều hướng. */
 function navHref(item: NavItem): string | undefined {
   if (!item.href) return undefined;
   const url = new URL(item.href, "http://localhost");
@@ -185,6 +192,7 @@ function navHref(item: NavItem): string | undefined {
   return `${url.pathname}${url.search}`;
 }
 
+/** Khung bảng điều khiển theo vai trò. */
 export function DesktopSidebar({
   navItems,
   roleCode,
@@ -293,6 +301,7 @@ export function RolePageShell({
   );
 }
 
+/** Trang chủ trên máy tính theo vai trò. */
 function DesktopHome({
   roleCode,
   navItems,
@@ -363,11 +372,13 @@ interface AdminOrdersResponse {
   total: number;
 }
 
+/** Lấy bản ghi quan hệ, dù là mảng hay object. */
 function relationValue<T>(value: T | T[] | null | undefined): T | null {
   if (!value) return null;
   return Array.isArray(value) ? value[0] ?? null : value;
 }
 
+/** Trang chủ quản trị viên. */
 function AdminHome(props: RoleDashboardProps): React.JSX.Element {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [orders, setOrders] = useState<OrderListItem[]>([]);
@@ -375,6 +386,7 @@ function AdminHome(props: RoleDashboardProps): React.JSX.Element {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  /** Tải số liệu bảng điều khiển. */
   const loadDashboard = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
@@ -502,6 +514,7 @@ const DISPATCHER_ORDERS = [
   { code: "ORD-2026-00122", area: "Lê Chân → Hồng Bàng", driver: "Phạm Quốc Huy", tone: "warning" as const, status: "Đã lấy hàng" },
 ];
 
+/** Trang chủ điều phối viên. */
 function DispatcherHome(props: RoleDashboardProps): React.JSX.Element {
   const metrics: Metric[] = [
     { label: "Đơn trong ca", value: "18", detail: "6 đơn mới trong 30 phút", icon: ClipboardList, tone: "yellow" },

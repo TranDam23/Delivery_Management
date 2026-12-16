@@ -1,3 +1,5 @@
+// Quản lý yêu cầu điều chỉnh dữ liệu.
+
 "use client";
 
 import { Plus, RefreshCw, Search } from "lucide-react";
@@ -32,9 +34,11 @@ interface TargetsPayload {
 
 interface SelectedTarget { table: CorrectionTable; id: string; label: string; values: Record<string, string> }
 
+/** Các bộ lọc. */
 const FILTERS = [["pending", "Chờ duyệt"], ["applied", "Đã áp dụng"], ["rejected", "Đã từ chối"], ["all", "Tất cả"]] as const;
 const CONDITION_LABEL: Record<string, string> = { [PackageCondition.INTACT]: "Nguyên vẹn", [PackageCondition.DAMAGED]: "Hư hỏng" };
 
+/** Đổi thời gian sang định dạng của ô nhập ngày giờ. */
 function toLocalInput(iso: string | null): string {
   if (!iso) return "";
   const date = new Date(iso);
@@ -57,6 +61,7 @@ function displayValue(table: CorrectionTable, field: string, value: unknown): st
   return String(value);
 }
 
+/** Đổi dữ liệu thành danh sách mục có thể điều chỉnh. */
 function targetsOf(payload: TargetsPayload): SelectedTarget[] {
   const targets: SelectedTarget[] = [{
     table: "orders", id: payload.order.id, label: `Đơn hàng ${payload.order.trackingCode}`,
@@ -78,6 +83,7 @@ function targetsOf(payload: TargetsPayload): SelectedTarget[] {
   return targets;
 }
 
+/** Hộp thoại tạo yêu cầu điều chỉnh. */
 function NewRequestModal({ onClose, onCreated }: { onClose: () => void; onCreated: (message: string) => void }): React.JSX.Element {
   const [code, setCode] = useState("");
   const [targets, setTargets] = useState<TargetsPayload | null>(null);
@@ -89,9 +95,11 @@ function NewRequestModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Danh sách lựa chọn. */
   const options = useMemo(() => (targets ? targetsOf(targets) : []), [targets]);
   const selected = options.find((option) => option.id === selectedId) ?? null;
 
+  /** Tìm kiếm. */
   async function search(): Promise<void> {
     setLoading(true);
     setError(null);
@@ -106,12 +114,14 @@ function NewRequestModal({ onClose, onCreated }: { onClose: () => void; onCreate
     }
   }
 
+  /** Chọn mục cần điều chỉnh. */
   function choose(option: SelectedTarget): void {
     setSelectedId(option.id);
     setDraft({ ...option.values });
     setError(null);
   }
 
+  /** Kiểm tra và gửi biểu mẫu. */
   async function submit(): Promise<void> {
     if (!selected || !targets) return;
     const changes: Record<string, string | number> = {};
@@ -221,6 +231,7 @@ export function CorrectionManager({ canReview }: { canReview: boolean }): React.
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
@@ -234,6 +245,7 @@ export function CorrectionManager({ canReview }: { canReview: boolean }): React.
   }, [filter, page]);
   useEffect(() => { void load(); }, [load]);
 
+  /** Duyệt hoặc từ chối yêu cầu điều chỉnh. */
   async function review(item: CorrectionItem, action: "approve" | "reject"): Promise<void> {
     let note: string | undefined;
     if (action === "reject") {

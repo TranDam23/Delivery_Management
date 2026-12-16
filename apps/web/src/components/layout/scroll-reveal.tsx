@@ -1,3 +1,5 @@
+// Hiệu ứng hiện dần khi cuộn.
+
 "use client";
 
 import { useEffect, useRef } from "react";

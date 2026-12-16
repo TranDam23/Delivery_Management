@@ -1,3 +1,5 @@
+// Thanh toán cước.
+
 "use client";
 
 import { Check, Copy } from "lucide-react";
@@ -9,6 +11,7 @@ import { formatDateTime, formatVnd, type OrderDetail } from "@/lib/order-ui";
 import { shippingPaymentQrUrl } from "@/lib/payment-accounts";
 import { isQrPaymentMethod } from "@/lib/shipping-payment";
 
+/** Thuộc tính của component. */
 interface Props {
   order: OrderDetail;
   viewerRole: string | null;
@@ -16,6 +19,7 @@ interface Props {
   onChanged: () => void;
 }
 
+/** Một dòng thông tin có nút sao chép. */
 function CopyRow({ label, value, strong }: { label: string; value: string; strong?: boolean }): React.JSX.Element {
   const [copied, setCopied] = useState(false);
   return <div className="flex flex-wrap items-center gap-2">
@@ -53,6 +57,7 @@ export function ShippingPaymentPanel({ order, viewerRole, isCustomerParticipant,
   const canConfirm = viewerRole === RoleCode.ADMIN || viewerRole === RoleCode.DISPATCHER
     || (viewerRole === RoleCode.DELIVERY_STAFF && !isQr);
 
+  /** Gửi yêu cầu lên server. */
   async function send(action: "transferred" | "confirm"): Promise<void> {
     setBusy(true);
     setError(null);

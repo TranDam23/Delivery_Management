@@ -1,3 +1,5 @@
+// Xử lý sự cố vận chuyển.
+
 "use client";
 
 import { AlertTriangle, RefreshCw, Search, Undo2, X } from "lucide-react";
@@ -57,6 +59,7 @@ interface RecentRow {
   creator: { full_name: string } | null;
 }
 
+/** Một nhân viên trong danh sách chọn. */
 interface StaffOption extends ShipperLoad { id: string; full_name: string; phone?: string | null; warehouse_id: string | null }
 
 const TYPE_LABEL: Record<ExceptionType, string> = {
@@ -67,6 +70,7 @@ const TYPE_LABEL: Record<ExceptionType, string> = {
   MANUAL_RETURN: "Hoàn hàng",
 };
 const LEG_LABEL = { PICKUP: "Lấy hàng", TRANSFER: "Trung chuyển", LAST_MILE: "Giao cuối" } as const;
+/** Tên tiếng Việt của trạng thái. */
 const STATUS_LABEL: Record<string, string> = {
   PENDING: "Chờ", ASSIGNED: "Đã phân công", IN_PROGRESS: "Đang thực hiện", COMPLETED: "Hoàn tất", FAILED: "Thất bại", CANCELLED: "Đã hủy",
 };
@@ -78,14 +82,17 @@ type Action =
   | { kind: "WRONG_AREA" }
   | { kind: "MANUAL_RETURN" };
 
+/** Định dạng thời gian. */
 function formatTime(value: string): string {
   return new Date(value).toLocaleString("vi-VN");
 }
 
+/** Chuỗi hiển thị của một kho. */
 function warehouseLabel(warehouse: WarehouseRef | null): string {
   return warehouse ? `${warehouse.code} · ${warehouse.name}` : "—";
 }
 
+/** Chọn kho. */
 function WarehousePicker({ level, onPick, picked }: { level?: "COMMUNE"; onPick: (warehouse: WarehouseHit | null) => void; picked: WarehouseHit | null }): React.JSX.Element {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<WarehouseHit[]>([]);
@@ -94,6 +101,7 @@ function WarehousePicker({ level, onPick, picked }: { level?: "COMMUNE"; onPick:
     const term = query.trim();
     if (term.length < 2) { setHits([]); return; }
     let cancelled = false;
+    /** Hẹn giờ trì hoãn, tránh gọi liên tục. */
     const timer = setTimeout(() => {
       void apiFetch<{ warehouses: WarehouseHit[] }>(`/api/shipment-exceptions?warehouse_q=${encodeURIComponent(term)}${level ? `&level=${level}` : ""}`)
         .then((result) => { if (!cancelled) setHits(result.warehouses); })
@@ -134,6 +142,7 @@ function WarehousePicker({ level, onPick, picked }: { level?: "COMMUNE"; onPick:
   );
 }
 
+/** Xử lý sự cố vận chuyển. */
 export function ShipmentExceptionPage(): React.JSX.Element {
   const [code, setCode] = useState("");
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -148,6 +157,7 @@ export function ShipmentExceptionPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /** Tải mục gần đây. */
   const loadRecent = useCallback(async (): Promise<void> => {
     try {
       const result = await apiFetch<{ recent: RecentRow[] }>("/api/shipment-exceptions");
@@ -160,6 +170,7 @@ export function ShipmentExceptionPage(): React.JSX.Element {
     void apiFetch<StaffOption[]>("/api/delivery-staff").then(setStaff).catch(() => setStaff([]));
   }, [loadRecent]);
 
+  /** Tải thông tin đơn. */
   const loadOrder = useCallback(async (trackingCode: string): Promise<void> => {
     setLoading(true);
     setError(null);
@@ -173,6 +184,7 @@ export function ShipmentExceptionPage(): React.JSX.Element {
     }
   }, []);
 
+  /** Mở hộp thoại thao tác. */
   function openAction(next: Action): void {
     setAction(next);
     setReason("");
@@ -182,6 +194,7 @@ export function ShipmentExceptionPage(): React.JSX.Element {
     setNotice(null);
   }
 
+  /** Kiểm tra và gửi biểu mẫu. */
   async function submit(): Promise<void> {
     if (!action || !detail) return;
     setBusy(true);
@@ -214,6 +227,7 @@ export function ShipmentExceptionPage(): React.JSX.Element {
   const forwardLegs = detail?.legs.filter((leg) => !leg.is_return) ?? [];
   const orderOpen = detail ? !["DELIVERED", "RETURNED", "CANCELLED", "RETURNING"].includes(detail.order.order_statuses?.code ?? "") : false;
 
+  /** Thao tác cho phép trên chặng. */
   function legActions(leg: Leg): React.JSX.Element | null {
     if (!orderOpen || leg.is_return) return null;
     const buttons: React.JSX.Element[] = [];
@@ -232,8 +246,10 @@ export function ShipmentExceptionPage(): React.JSX.Element {
 
   const reassignLeg = action?.kind === "REASSIGNED" ? action.leg : null;
   const reassignWarehouseId = reassignLeg ? (reassignLeg.leg_type === "PICKUP" ? reassignLeg.to_warehouse_id : reassignLeg.from_warehouse_id) : null;
+  /** Các lựa chọn phù hợp. */
   const candidates = staff.filter((member) => member.warehouse_id === reassignWarehouseId && member.id !== reassignLeg?.assigned_staff_id
     && (!reassignLeg || shipperTypeAllows(member.shipper_type ?? "BOTH", reassignLeg.leg_type)));
+  /** Shipper còn nhận được đơn. */
   const candidatesFree = candidates.filter((member) => !shipperIsFull(member));
 
   return (

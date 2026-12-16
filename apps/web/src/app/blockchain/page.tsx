@@ -1,8 +1,11 @@
+// Trang giới thiệu việc đối chiếu trên blockchain.
+
 import type { Metadata } from "next";
 import { CheckCircle2, FileCheck2, Lock, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { InfoCard, PublicInfoPage, SectionTitle } from "@/components/layout/public-info-page";
 
+/** Tiêu đề và mô tả trang. */
 export const metadata: Metadata = {
   title: "Blockchain | DeliverTrust",
   description: "DeliverTrust ghi dấu vân tay các mốc giao nhận lên Blockchain để đối chiếu và phát hiện dữ liệu không khớp.",
@@ -26,6 +29,7 @@ const RESULTS = [
   { label: "Chưa thể xác minh đầy đủ", tone: "text-dt-yellow", detail: "Chưa kết nối được dịch vụ Blockchain, hoặc mốc đó chưa được ghi. Có thể thử lại sau." },
 ] as const;
 
+/** Trang giới thiệu việc đối chiếu trên blockchain. */
 export default function BlockchainPage(): React.JSX.Element {
   return (
     <PublicInfoPage

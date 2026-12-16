@@ -1,3 +1,5 @@
+// Màn hình cài đặt hệ thống.
+
 "use client";
 
 import { CheckCircle2, RefreshCw, XCircle } from "lucide-react";
@@ -35,6 +37,7 @@ interface SettingsPayload { settings: SettingRow[]; status: SystemStatus }
 
 const GROUPS: SettingDefinition["group"][] = ["Giao hàng", "Cảnh báo", "COD"];
 
+/** Dòng trạng thái của một dịch vụ. */
 function StatusLine({ ok, label, detail }: { ok: boolean; label: string; detail: string }): React.JSX.Element {
   return (
     <li className="flex items-start gap-2 py-2 text-[12px]">
@@ -56,6 +59,7 @@ export function SystemSettingsPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
@@ -72,6 +76,7 @@ export function SystemSettingsPage(): React.JSX.Element {
 
   useEffect(() => { void load(); }, [load]);
 
+  /** Lưu thay đổi. */
   async function save(setting: SettingRow): Promise<void> {
     const text = (drafts[setting.key] ?? "").trim().replace(",", ".");
     const value = Number(text);

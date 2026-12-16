@@ -1,9 +1,12 @@
+// Trang yêu cầu điều chỉnh dữ liệu.
+
 import { RoleCode } from "@delivery/shared";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { CorrectionManager } from "@/components/corrections/correction-manager";
 import { RolePageShell } from "@/components/dashboard/role-dashboard";
 import { PageHeader } from "@/components/layout/page-header";
 
+/** Trang yêu cầu điều chỉnh dữ liệu. */
 export default function DispatcherCorrectionsPage(): React.JSX.Element {
   return (
     <AuthGuard allowedRole={RoleCode.DISPATCHER}>

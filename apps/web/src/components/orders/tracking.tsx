@@ -1,3 +1,5 @@
+// Màn hình tra cứu và hành trình.
+
 "use client";
 
 import { ArrowLeft, Search, ShieldCheck, Truck } from "lucide-react";
@@ -16,6 +18,7 @@ import { TrackingTimeline } from "@/components/orders/tracking-timeline";
 import { OrderProgressCard } from "@/components/orders/order-progress-card";
 import { BlockchainVerification } from "@/components/orders/blockchain-verification";
 
+/** Nhãn trạng thái blockchain. */
 function blockchainStatusLabel(status: string): string {
   switch (status) {
     case "pending": return "Đang chờ xử lý";
@@ -26,11 +29,13 @@ function blockchainStatusLabel(status: string): string {
   }
 }
 
+/** Màn hình tra cứu và hành trình. */
 export function TrackingSearchPage({ publicMode = false }: { publicMode?: boolean }): React.JSX.Element {
   const router = useRouter();
   const [trackingCode, setTrackingCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  /** Xử lý khi gửi biểu mẫu. */
   function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const code = trackingCode.trim().toUpperCase();
@@ -53,12 +58,14 @@ export function TrackingSearchPage({ publicMode = false }: { publicMode?: boolea
   );
 }
 
+/** Trang hành trình chi tiết. */
 export function TrackingDetailPage({ trackingCode, publicMode = false }: { trackingCode: string; publicMode?: boolean }): React.JSX.Element {
   const searchPath = publicMode ? "/tra-cuu" : "/orders/track";
   const [result, setResult] = useState<TrackingResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  /** Tải hành trình đơn. */
   const loadTracking = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);

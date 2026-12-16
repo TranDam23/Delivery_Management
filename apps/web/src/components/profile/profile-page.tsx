@@ -1,3 +1,5 @@
+// Hồ sơ cá nhân.
+
 "use client";
 
 import {
@@ -67,6 +69,7 @@ const INITIAL_PASSWORD: PasswordFormState = {
   confirm_password: "",
 };
 
+/** Chữ cái đầu của tên để làm ảnh đại diện. */
 function initials(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   return parts
@@ -76,6 +79,7 @@ function initials(fullName: string): string {
     .toUpperCase() || "KH";
 }
 
+/** Tạo dữ liệu biểu mẫu từ người dùng. */
 function profileFormFromUser(user: AuthenticatedUser): ProfileFormState {
   return {
     full_name: user.full_name,
@@ -85,6 +89,7 @@ function profileFormFromUser(user: AuthenticatedUser): ProfileFormState {
   };
 }
 
+/** Lỗi kiểm tra đầu tiên. */
 function firstValidationMessage(fieldErrors: Record<string, string[] | undefined>, fallback: string): string {
   return Object.values(fieldErrors).flat().find(Boolean) ?? fallback;
 }
@@ -96,6 +101,7 @@ interface ProfilePageProps {
   compact?: boolean;
 }
 
+/** Hồ sơ cá nhân. */
 export function ProfilePage({
   homeHref = "/customer",
   homeLabel = "Về tổng quan",
@@ -116,6 +122,7 @@ export function ProfilePage({
   useEffect(() => {
     let mounted = true;
 
+    /** Tải hồ sơ. */
     async function loadProfile(): Promise<void> {
       try {
         const profileResult = await apiFetch<ProfileResponse>("/api/auth/me");
@@ -157,18 +164,21 @@ export function ProfilePage({
     };
   }, []);
 
+  /** Cập nhật một trường hồ sơ. */
   function updateProfileField(field: keyof ProfileFormState, value: string): void {
     setForm((current) => ({ ...current, [field]: value }));
     setProfileError(null);
     setProfileMessage(null);
   }
 
+  /** Cập nhật một trường mật khẩu. */
   function updatePasswordField(field: keyof PasswordFormState, value: string): void {
     setPasswordForm((current) => ({ ...current, [field]: value }));
     setPasswordError(null);
     setPasswordMessage(null);
   }
 
+  /** Lưu hồ sơ. */
   async function handleProfileSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     // Tinh phu trach la pham vi quyen do admin cap, khong nam trong form tu
@@ -199,6 +209,7 @@ export function ProfilePage({
     }
   }
 
+  /** Đổi mật khẩu. */
   async function handlePasswordSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const parsed = changePasswordSchema.safeParse(passwordForm);
@@ -466,6 +477,7 @@ export function ProfilePage({
   );
 }
 
+/** Ô số liệu trong hồ sơ. */
 function ProfileMetric({
   label,
   value,
@@ -489,6 +501,7 @@ function ProfileMetric({
   );
 }
 
+/** Dòng thông tin trong hồ sơ. */
 function ProfileInfo({
   icon,
   label,

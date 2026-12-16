@@ -1,3 +1,5 @@
+// Cung cấp phiên đăng nhập cho toàn ứng dụng.
+
 "use client";
 
 import type { AuthenticatedUser } from "@delivery/shared";
@@ -12,15 +14,21 @@ interface SessionState {
 
 const EMPTY_SESSION: SessionState = { token: null, user: null, error: false };
 const RECHECK_INTERVAL_MS = 60_000;
+/** Phiên hiện tại. */
 let currentSession: SessionState = EMPTY_SESSION;
+/** Thời điểm xác minh gần nhất. */
 let lastVerifiedAt = 0;
+/** Các hàm đang nghe thay đổi. */
 const listeners = new Set<() => void>();
 
+/** Đọc phiên đăng nhập. */
 function readSession(): SessionState { return currentSession; }
+/** Đăng ký nghe thay đổi phiên. */
 function subscribeSession(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+/** Cập nhật phiên đăng nhập. */
 function setSession(next: SessionState | ((current: SessionState) => SessionState)): void {
   currentSession = typeof next === "function" ? next(currentSession) : next;
   listeners.forEach((listener) => listener());
@@ -34,6 +42,7 @@ export function primeAuthSession(token: string, user: AuthenticatedUser): void {
 
 /** Root layout persists between menu links, so a verified user stays available during navigation. */
 export function AuthSessionProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
+  /** Mã phiên hoặc mã xác thực hiện tại. */
   const token = useSyncExternalStore(subscribeAuthToken, getToken, () => null);
 
   useEffect(() => {
@@ -46,6 +55,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     let active = true;
     let checking = false;
     const abortController = new AbortController();
+    /** Kiểm tra phiên đăng nhập còn hợp lệ. */
     async function verifySession(): Promise<void> {
       if (!active || checking || getToken() !== token) return;
       if (currentSession.token === token && currentSession.user && Date.now() - lastVerifiedAt < RECHECK_INTERVAL_MS) return;
@@ -77,7 +87,9 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     }
 
     void verifySession();
+    /** Hẹn giờ trì hoãn, tránh gọi liên tục. */
     const timer = window.setInterval(() => { if (!document.hidden) void verifySession(); }, RECHECK_INTERVAL_MS);
+    /** Xử lý khi ẩn hoặc hiện tab. */
     const onVisibilityChange = () => { if (!document.hidden) void verifySession(); };
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
@@ -91,7 +103,9 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   return <>{children}</>;
 }
 
+/** Hook đọc phiên đăng nhập. */
 export function useAuthSession(): { session: SessionState; retry: () => void } {
+  /** Phiên đăng nhập hiện tại. */
   const session = useSyncExternalStore(subscribeSession, readSession, () => EMPTY_SESSION);
   return { session, retry: () => window.location.reload() };
 }

@@ -1,9 +1,12 @@
+// Chọn người trả và cách trả cước.
+
 "use client";
 
 import { SelectField } from "@/components/ui/field";
 import type { PaymentMethodAvailability } from "@/lib/payment-accounts";
 import type { ShippingFeePayer, ShippingPaymentMethod } from "@/lib/shipping-payment";
 
+/** Thuộc tính của component. */
 interface Props {
   payer: ShippingFeePayer;
   method: ShippingPaymentMethod;
@@ -20,6 +23,7 @@ interface Props {
   availability?: PaymentMethodAvailability;
 }
 
+/** Chọn người trả và cách trả cước. */
 export function ShippingPaymentFields({ payer, method, onPayerChange, onMethodChange, fee, feeNote, feeDetail, feeHint, availability }: Props): React.JSX.Element {
   return <div className="space-y-3">
     <p className="text-xs font-semibold">Thanh toán phí vận chuyển</p>

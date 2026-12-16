@@ -1,3 +1,5 @@
+// Trang đăng ký.
+
 "use client";
 
 import {
@@ -47,6 +49,7 @@ const INITIAL_VALUES: FormValues = {
   terms: false,
 };
 
+/** Danh sách tính năng giới thiệu. */
 const FEATURES = [
   {
     icon: WalletCards,
@@ -68,6 +71,7 @@ const FEATURES = [
   },
 ] as const;
 
+/** Kiểm tra dữ liệu nhập. */
 function validate(values: FormValues, requireOtp: boolean): FormErrors {
   const errors: FormErrors = {};
   if (!values.fullName.trim() || values.fullName.trim().length > 120) {
@@ -97,6 +101,7 @@ function validate(values: FormValues, requireOtp: boolean): FormErrors {
   return errors;
 }
 
+/** Đọc phản hồi API. */
 async function readApiResponse(response: Response): Promise<RegisterResponse | null> {
   const value: unknown = await response.json().catch(() => null);
   if (!value || typeof value !== "object") return null;
@@ -117,6 +122,7 @@ async function readApiResponse(response: Response): Promise<RegisterResponse | n
   return null;
 }
 
+/** Lớp CSS của ô nhập. */
 function fieldClass(error?: string): string {
   return [
     "h-11 w-full rounded-dt border bg-dt-panel2 px-3 text-[12px] text-dt-text outline-none transition",
@@ -125,6 +131,7 @@ function fieldClass(error?: string): string {
   ].join(" ");
 }
 
+/** Trang đăng ký. */
 export default function RegisterPage(): React.JSX.Element {
   const router = useRouter();
   const [values, setValues] = useState(INITIAL_VALUES);
@@ -140,6 +147,7 @@ export default function RegisterPage(): React.JSX.Element {
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
+    /** Hẹn giờ trì hoãn, tránh gọi liên tục. */
     const timer = window.setTimeout(
       () => setResendCooldown((current) => Math.max(0, current - 1)),
       1000,
@@ -147,6 +155,7 @@ export default function RegisterPage(): React.JSX.Element {
     return () => window.clearTimeout(timer);
   }, [resendCooldown]);
 
+  /** Cập nhật một giá trị. */
   function updateValue<K extends keyof FormValues>(key: K, value: FormValues[K]): void {
     setValues((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
@@ -159,6 +168,7 @@ export default function RegisterPage(): React.JSX.Element {
     }
   }
 
+  /** Gửi mã OTP tới email. */
   async function sendOtp(): Promise<void> {
     const validationErrors = validate(values, false);
     setErrors(validationErrors);
@@ -191,6 +201,7 @@ export default function RegisterPage(): React.JSX.Element {
     }
   }
 
+  /** Xử lý khi gửi biểu mẫu. */
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!otpSent) {

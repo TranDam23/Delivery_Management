@@ -1,3 +1,5 @@
+// Thao tác quản trị trên đơn.
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,6 +18,7 @@ import { Card, CardLabel } from "@/components/ui/card";
 import { fullShipperWarning, shipperIsFull, shipperOptionLabel, shipperTypeAllows, type ShipperLoad } from "@/lib/shipper-ui";
 import { SelectField, TextField } from "@/components/ui/field";
 
+/** Một nhân viên trong danh sách chọn. */
 interface StaffOption extends ShipperLoad {
   id: string;
   full_name: string;
@@ -67,6 +70,7 @@ const LAST_MILE_READY_ORDER_STATUSES: string[] = [
   OrderStatusCode.REDELIVERY,
 ];
 
+/** Các thao tác cho phép theo trạng thái. */
 function statusActions(leg: RouteLeg, orderStatus: string): StatusAction[] {
   if (!leg.delivery_id) return [];
   if (
@@ -99,6 +103,7 @@ function statusActions(leg: RouteLeg, orderStatus: string): StatusAction[] {
     : [];
 }
 
+/** Thao tác quản trị trên đơn. */
 export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onChanged }: AdminOrderOperationsProps): React.JSX.Element {
   const [route, setRoute] = useState<RouteItem | null>(null);
   const [codAmount, setCodAmount] = useState<number | null>(null);
@@ -115,6 +120,7 @@ export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onCha
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
@@ -141,11 +147,13 @@ export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onCha
   }, [load]);
 
   const orderStatus = route?.order.order_statuses?.code ?? "";
+  /** Các chặng đang hoạt động. */
   const activeLegs = useMemo(
     () => (route?.legs ?? []).filter((leg) => leg.leg_type !== ShipmentLegType.TRANSFER),
     [route],
   );
 
+  /** Phân công nhân viên. */
   async function assign(leg: RouteLeg): Promise<void> {
     const staffId = selectedStaff[leg.id];
     if (!staffId) {
@@ -174,6 +182,7 @@ export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onCha
     }
   }
 
+  /** Ghi trạng thái. */
   async function recordStatus(leg: RouteLeg): Promise<void> {
     if (!leg.delivery_id) return;
     const action = selectedAction[leg.id] as BlockchainEventType | undefined;
@@ -249,6 +258,7 @@ export function AdminOrderOperations({ orderId, codAmount: orderCodAmount, onCha
       <div className="mt-4 space-y-4">
         {activeLegs.map((leg) => {
           const actions = statusActions(leg, orderStatus);
+          /** Nhân viên có thể nhận chặng. */
           const staffForLeg = staff.filter((member) => member.warehouse_id === (leg.leg_type === ShipmentLegType.PICKUP ? leg.to_warehouse_id : leg.from_warehouse_id)
             && (member.id === leg.assigned_staff_id || shipperTypeAllows(member.shipper_type ?? "BOTH", leg.leg_type)));
           const canAssign = leg.status !== ShipmentLegStatusCode.IN_PROGRESS

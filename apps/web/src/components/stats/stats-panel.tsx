@@ -1,3 +1,5 @@
+// Biểu đồ và số liệu thống kê.
+
 "use client";
 
 import { RefreshCw } from "lucide-react";
@@ -32,14 +34,17 @@ interface StatsResult {
   system?: { activeUsers?: number; openAlerts?: number; codAwaitingReconciliation?: number };
 }
 
+/** Đổi ngày sang định dạng YYYY-MM-DD. */
 function isoDate(date: Date): string {
   return new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+/** Định dạng số. */
 function formatNumber(value: number): string {
   return new Intl.NumberFormat("vi-VN").format(value);
 }
 
+/** Nhãn khoảng thời gian trên biểu đồ. */
 function formatBucketKey(key: string, period: "day" | "month"): string {
   const [year, month, day] = key.split("-").map(Number);
   return period === "day"
@@ -47,6 +52,7 @@ function formatBucketKey(key: string, period: "day" | "month"): string {
     : `${String(month).padStart(2, "0")}/${year}`;
 }
 
+/** Ô hiển thị một chỉ số. */
 function Metric({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "red" | "green" | "yellow" }): React.JSX.Element {
   const color = tone === "red" ? "text-red-300" : tone === "green" ? "text-dt-green" : tone === "yellow" ? "text-dt-yellow" : "text-dt-text";
   return <article className="rounded-dt border border-dt-border bg-dt-panel p-4">
@@ -66,6 +72,7 @@ export function StatsPanel({ heading = "Thống kê & báo cáo", subtitle = "S�
   const [error, setError] = useState<string | null>(null);
   const requestVersion = useRef(0);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     const version = requestVersion.current + 1;
     requestVersion.current = version;

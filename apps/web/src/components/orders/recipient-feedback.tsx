@@ -1,3 +1,5 @@
+// Người nhận gửi phản hồi.
+
 "use client";
 
 import { useState } from "react";
@@ -5,6 +7,7 @@ import { Card, CardLabel } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { guestPost } from "@/components/guest/guest-api";
 
+/** Người nhận gửi phản hồi. */
 export function RecipientFeedback({ trackingCode }: { trackingCode: string }): React.JSX.Element {
   const [kind, setKind] = useState<"REVIEW" | "COMPLAINT">("REVIEW");
   const [rating, setRating] = useState("5");
@@ -16,6 +19,7 @@ export function RecipientFeedback({ trackingCode }: { trackingCode: string }): R
   const [notice, setNotice] = useState("");
   const [done, setDone] = useState(false);
 
+  /** Gửi mã OTP tới email. */
   async function sendOtp() {
     setError(""); setNotice(""); setBusy(true);
     try {
@@ -25,6 +29,7 @@ export function RecipientFeedback({ trackingCode }: { trackingCode: string }): R
     finally { setBusy(false); }
   }
 
+  /** Kiểm tra và gửi biểu mẫu. */
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setNotice(""); setBusy(true);
     try {

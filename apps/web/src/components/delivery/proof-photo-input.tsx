@@ -1,3 +1,5 @@
+// Chụp và tải ảnh minh chứng.
+
 "use client";
 
 import { Camera, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
@@ -36,6 +38,7 @@ export function ProofPhotoInput({
     if (previewUrl) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
+  /** Xử lý ảnh được chọn. */
   async function handleFile(file: File | undefined): Promise<void> {
     if (!file) return;
     setError(null);

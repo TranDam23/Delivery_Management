@@ -1,3 +1,5 @@
+// Khung chung các trang khách hàng.
+
 import { RoleCode } from "@delivery/shared";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { CustomerSidebar } from "@/components/layout/customer-sidebar";

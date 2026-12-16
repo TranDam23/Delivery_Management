@@ -1,3 +1,5 @@
+// Trang chủ công khai.
+
 import {
   ArrowRight,
   CheckCircle2,
@@ -13,6 +15,7 @@ import Link from "next/link";
 import { ScrollReveal } from "@/components/layout/scroll-reveal";
 import { PublicTrackingForm } from "@/components/orders/public-tracking-form";
 
+/** Danh sách tính năng giới thiệu. */
 const FEATURES = [
   {
     icon: Route,
@@ -31,6 +34,7 @@ const FEATURES = [
   },
 ];
 
+/** Trang chủ công khai. */
 export default function HomePage(): React.JSX.Element {
   return (
     <main className="min-h-screen overflow-hidden bg-dt-bg text-dt-text">

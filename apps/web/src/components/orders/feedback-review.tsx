@@ -1,3 +1,5 @@
+// Xem và xử lý phản hồi của đơn.
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -10,6 +12,7 @@ interface FeedbackResult {
   alerts: { id: string; status: string; detected_at: string; resolved_at: string | null }[];
 }
 
+/** Xem và xử lý phản hồi của đơn. */
 export function FeedbackReview({ orderId }: { orderId: string }): React.JSX.Element {
   const [data, setData] = useState<FeedbackResult | null>(null);
   const [error, setError] = useState("");

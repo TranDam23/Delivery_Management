@@ -1,3 +1,5 @@
+// Trang đăng nhập.
+
 "use client";
 
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
@@ -29,6 +31,7 @@ export default function LoginPage(): React.JSX.Element {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Quay lại. */
   function handleBack(): void {
     router.replace("/");
   }
@@ -41,6 +44,7 @@ export default function LoginPage(): React.JSX.Element {
     }
   }, [router]);
 
+  /** Xử lý khi gửi biểu mẫu. */
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);

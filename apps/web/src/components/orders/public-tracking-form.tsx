@@ -1,13 +1,17 @@
+// Ô nhập mã tra cứu công khai.
+
 "use client";
 
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+/** Ô nhập mã tra cứu công khai. */
 export function PublicTrackingForm(): React.JSX.Element {
   const router = useRouter();
   const [code, setCode] = useState("");
 
+  /** Kiểm tra và gửi biểu mẫu. */
   function submit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const normalized = code.trim().toUpperCase();

@@ -1,3 +1,5 @@
+// Bản đồ OpenStreetMap.
+
 "use client";
 
 import "leaflet/dist/leaflet.css";
@@ -24,6 +26,7 @@ export default function OsmMap({ latitude, longitude, onSelect }: OsmMapProps): 
   onSelectRef.current = onSelect;
   latestRef.current = { latitude, longitude };
 
+  /** Đặt ghim trên bản đồ. */
   function placeMarker(lat: number, lng: number): void {
     const L = leafletRef.current;
     const map = mapRef.current;

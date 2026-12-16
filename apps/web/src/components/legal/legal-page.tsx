@@ -1,3 +1,5 @@
+// Khung trang pháp lý.
+
 import Link from "next/link";
 
 export interface LegalSection {
@@ -14,6 +16,7 @@ interface LegalPageProps {
   sections: LegalSection[];
 }
 
+/** Khung trang pháp lý. */
 export function LegalPage({
   title,
   description,

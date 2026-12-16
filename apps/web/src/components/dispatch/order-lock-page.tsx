@@ -1,3 +1,5 @@
+// Màn hình đơn quá hạn bị khóa.
+
 "use client";
 
 import Link from "next/link";
@@ -24,6 +26,7 @@ const NOTICE_LABEL: Record<LockItem["noticeStatus"], string> = {
   pending: "Chờ gửi email", sent: "Đã gửi email", no_email: "Đơn không có email", failed: "Gửi email lỗi, sẽ thử lại",
 };
 
+/** Hạn giao mới mặc định. */
 function defaultNewDeadline(): string {
   const date = new Date(Date.now() + 48 * 60 * 60 * 1000);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -43,6 +46,7 @@ export function OrderLockPage({ canUnlock, orderBasePath }: { canUnlock: boolean
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
@@ -56,6 +60,7 @@ export function OrderLockPage({ canUnlock, orderBasePath }: { canUnlock: boolean
   }, [view, page]);
   useEffect(() => { void load(); }, [load]);
 
+  /** Mở hộp thoại mở khóa. */
   function openUnlock(item: LockItem): void {
     setTarget(item);
     setNewDue(defaultNewDeadline());
@@ -63,6 +68,7 @@ export function OrderLockPage({ canUnlock, orderBasePath }: { canUnlock: boolean
     setModalError(null);
   }
 
+  /** Mở khóa đơn. */
   async function unlock(): Promise<void> {
     if (!target) return;
     if (!newDue || Date.parse(newDue) <= Date.now()) { setModalError("Hạn giao mới phải ở tương lai."); return; }

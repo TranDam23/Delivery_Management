@@ -1,3 +1,5 @@
+// Ô nhập liệu dùng chung.
+
 import clsx from "clsx";
 
 const CONTROL_CLASS =
@@ -42,6 +44,7 @@ interface TextFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   wrapperClassName?: string;
 }
 
+/** Ô nhập chữ. */
 export function TextField({
   label,
   error,
@@ -75,6 +78,7 @@ interface SelectFieldProps extends React.SelectHTMLAttributes<HTMLSelectElement>
   wrapperClassName?: string;
 }
 
+/** Ô chọn. */
 export function SelectField({
   label,
   error,

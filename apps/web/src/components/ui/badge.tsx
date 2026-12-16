@@ -1,3 +1,5 @@
+// Nhãn loại liên hệ.
+
 import clsx from "clsx";
 import { ContactType, CONTACT_TYPE_LABEL } from "@delivery/shared";
 
@@ -8,6 +10,7 @@ const TYPE_CLASS: Record<ContactType, string> = {
   [ContactType.BOTH]: "border-dt-border bg-dt-panel2 text-dt-text",
 };
 
+/** Nhãn loại liên hệ. */
 export function ContactTypeBadge({ type }: { type: ContactType }): React.JSX.Element {
   return (
     <span

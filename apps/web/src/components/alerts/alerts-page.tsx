@@ -1,3 +1,5 @@
+// Màn hình cảnh báo.
+
 "use client";
 
 import Link from "next/link";
@@ -32,7 +34,9 @@ const TYPE_LABEL: Record<string, string> = {
   PACKAGE_DAMAGED: "Hàng hư hỏng",
   CUSTOMER_COMPLAINT: "Khiếu nại",
 };
+/** Tên tiếng Việt của trạng thái. */
 const STATUS_LABEL: Record<string, string> = { open: "Đang mở", acknowledged: "Đã tiếp nhận", resolved: "Đã xử lý", dismissed: "Bỏ qua" };
+/** Các bộ lọc. */
 const FILTERS = [["open", "Đang mở"], ["acknowledged", "Đã tiếp nhận"], ["resolved", "Đã xử lý"], ["all", "Tất cả"]] as const;
 
 /** Danh sách cảnh báo vận hành: đơn trễ, trạng thái bất thường, hàng hư hỏng, khiếu nại. */
@@ -46,6 +50,7 @@ export function AlertsPage({ orderBasePath }: { orderBasePath: string }): React.
   const [scanning, setScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -59,6 +64,7 @@ export function AlertsPage({ orderBasePath }: { orderBasePath: string }): React.
   }, [filter, page]);
   useEffect(() => { void load(); }, [load]);
 
+  /** Quét ngay. */
   async function scanNow(): Promise<void> {
     setScanning(true);
     setScanNotice(null);
@@ -73,6 +79,7 @@ export function AlertsPage({ orderBasePath }: { orderBasePath: string }): React.
     }
   }
 
+  /** Cập nhật một giá trị trên biểu mẫu. */
   async function update(id: string, status: "acknowledged" | "resolved" | "dismissed"): Promise<void> {
     setBusyId(id);
     try {

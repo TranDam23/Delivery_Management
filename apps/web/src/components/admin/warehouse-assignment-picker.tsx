@@ -1,3 +1,5 @@
+// Ô chọn kho để gán.
+
 "use client";
 
 import { ChevronDown, Search, X } from "lucide-react";
@@ -25,6 +27,7 @@ interface WarehouseAssignmentPickerProps {
 
 const LARGE_LIST_THRESHOLD = 20;
 
+/** Ô chọn kho để gán. */
 export function WarehouseAssignmentPicker({
   warehouses,
   value,
@@ -37,7 +40,9 @@ export function WarehouseAssignmentPicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const normalizedSearch = search.trim().toLocaleLowerCase();
+  /** Kho đang được chọn. */
   const selectedWarehouse = warehouses.find((warehouse) => warehouse.id === value);
+  /** Danh sách kho sau khi lọc. */
   const filteredWarehouses = useMemo(() => warehouses.filter((warehouse) => (
     !normalizedSearch
     || warehouse.name.toLocaleLowerCase().includes(normalizedSearch)
@@ -156,6 +161,7 @@ export function WarehouseAssignmentPicker({
   );
 }
 
+/** Một kho trong danh sách chọn. */
 function WarehouseOption({
   warehouse,
   selected,

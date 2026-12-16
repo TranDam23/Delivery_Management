@@ -1,3 +1,5 @@
+// Hộp thoại xác nhận đổi vai trò.
+
 "use client";
 
 import { X } from "lucide-react";
@@ -12,6 +14,7 @@ interface AdminRoleChangeDialogProps {
   onConfirm: () => void;
 }
 
+/** Hộp thoại xác nhận đổi vai trò. */
 export function AdminRoleChangeDialog({
   userName,
   roleName,

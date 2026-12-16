@@ -1,3 +1,5 @@
+// Người nhận xác nhận đã nhận hàng.
+
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
@@ -18,6 +20,7 @@ export function ReceiptConfirmation({ orderId, confirmedAt, onConfirmed }: { ord
     return <p className="flex items-center gap-2 rounded-dt border border-dt-green/40 bg-dt-green/10 px-4 py-3 text-[12px] text-dt-green"><CheckCircle2 size={15} /> Người nhận đã xác nhận nhận hàng lúc {formatDateTime(confirmedAt)}.</p>;
   }
 
+  /** Xác nhận thao tác rồi gửi lên server. */
   async function confirm(): Promise<void> {
     if (!window.confirm("Xác nhận bạn đã nhận được hàng? Thao tác này được ghi lại và không hoàn tác được.")) return;
     setSaving(true);

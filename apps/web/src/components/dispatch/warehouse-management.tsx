@@ -1,3 +1,5 @@
+// Quản lý kho và phân chặng.
+
 "use client";
 
 import {
@@ -50,6 +52,7 @@ interface PlanningOrder {
   order_items?: Array<{ id: string; item_name: string; quantity: number; weight: number | null }>;
 }
 
+/** Một nhân viên trong danh sách chọn. */
 interface StaffOption extends ShipperLoad {
   id: string;
   full_name: string;
@@ -138,6 +141,7 @@ const ORDER_STATUS_FILTERS = [
   OrderStatusCode.CANCELLED,
 ].map((value) => ({ value, label: value === "ALL" ? "Tất cả" : STATUS_LABEL[value] ?? value }));
 
+/** Chuẩn hóa chữ để tìm kiếm. */
 function normalizeSearchText(value: string): string {
   return value
     .trim()
@@ -147,15 +151,18 @@ function normalizeSearchText(value: string): string {
     .replace(/đ/g, "d");
 }
 
+/** Nhãn hiển thị của địa chỉ. */
 function addressLabel(address: PlanningAddress | null): string {
   if (!address) return "Chưa có địa chỉ";
   return [address.address_line, address.ward, address.district, address.province].filter(Boolean).join(", ");
 }
 
+/** Địa chỉ đủ để lập tuyến. */
 function hasRoutingAddress(address: PlanningAddress | null): boolean {
   return Boolean(address?.ward?.trim() && address.province?.trim());
 }
 
+/** Chuỗi hiển thị của một kho. */
 function warehouseLabel(warehouse: WarehouseSummary | Warehouse | null): string {
   if (!warehouse) return "Chưa xác định kho";
   const level = warehouse.warehouse_level === WarehouseLevelCode.REGIONAL
@@ -166,6 +173,7 @@ function warehouseLabel(warehouse: WarehouseSummary | Warehouse | null): string 
   return `${warehouse.code} · ${warehouse.name} · ${level}${warehouse.province ? ` · ${warehouse.province}` : ""}`;
 }
 
+/** Lớp màu theo trạng thái. */
 function statusClass(status: string): string {
   if (status === ShipmentLegStatusCode.COMPLETED) return "bg-dt-green/10 text-dt-green";
   if (status === ShipmentLegStatusCode.FAILED || status === ShipmentLegStatusCode.CANCELLED) return "bg-dt-red/10 text-red-300";
@@ -173,10 +181,12 @@ function statusClass(status: string): string {
   return "bg-dt-yellow/10 text-dt-yellow";
 }
 
+/** Có được phân công shipper không. */
 function canAssignShipper(leg: RouteLeg): boolean {
   return leg.leg_type === ShipmentLegType.PICKUP || leg.leg_type === ShipmentLegType.LAST_MILE;
 }
 
+/** Kho vận hành của người dùng. */
 function operationalWarehouseId(leg: RouteLeg): string | null {
   return leg.leg_type === ShipmentLegType.PICKUP ? leg.to_warehouse_id : leg.from_warehouse_id;
 }
@@ -191,8 +201,10 @@ interface RouteDetailsModalProps {
   renderLegAction: (leg: RouteLeg) => React.JSX.Element | null;
 }
 
+/** Hộp thoại chi tiết tuyến. */
 function RouteDetailsModal({ routeItem, staff, currentUser, saving, onClose, onAssign, renderLegAction }: RouteDetailsModalProps): React.JSX.Element {
   useEffect(() => {
+    /** Đóng khi bấm Escape. */
     function closeOnEscape(event: KeyboardEvent): void {
       if (event.key === "Escape" && !saving) onClose();
     }
@@ -247,6 +259,7 @@ function RouteDetailsModal({ routeItem, staff, currentUser, saving, onClose, onA
               const legStaff = staffWarehouseId
                 ? staff.filter((member) => member.warehouse_id === staffWarehouseId && (member.id === leg.assigned_staff_id || shipperTypeAllows(member.shipper_type ?? "BOTH", leg.leg_type)))
                 : [];
+              /** Nhân viên còn nhận được chặng. */
               const legStaffFree = legStaff.filter((member) => !shipperIsFull(member) || member.id === leg.assigned_staff_id);
               const fullWarning = fullShipperWarning(legStaff.filter((member) => member.id !== leg.assigned_staff_id));
               const legKindText = leg.leg_type === ShipmentLegType.PICKUP ? "lấy hàng" : "giao hàng";
@@ -278,6 +291,7 @@ function RouteDetailsModal({ routeItem, staff, currentUser, saving, onClose, onA
   );
 }
 
+/** Quản lý kho và phân chặng. */
 export function WarehouseManagementPage(): React.JSX.Element {
   const { session } = useAuthSession();
   const currentUser = session.user;
@@ -332,6 +346,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
     void loadData();
   }, [loadData]);
 
+  /** Danh sách kho sau khi lọc. */
   const filteredWarehouses = useMemo(() => {
     const province = normalizeSearchText(appliedProvinceSearch);
     const ward = normalizeSearchText(appliedWardSearch);
@@ -347,12 +362,14 @@ export function WarehouseManagementPage(): React.JSX.Element {
     (warehousePage - 1) * WAREHOUSES_PER_PAGE,
     warehousePage * WAREHOUSES_PER_PAGE,
   );
+  /** Tuyến sau khi lọc. */
   const filteredRoutes = useMemo(
     () => routeStatusFilter === "ALL"
       ? plannedRoutes
       : plannedRoutes.filter((item) => item.order.order_statuses?.code === routeStatusFilter),
     [plannedRoutes, routeStatusFilter],
   );
+  /** Số tuyến theo trạng thái. */
   const routeStatusCounts = useMemo(() => {
     const counts = new Map<string, number>();
     plannedRoutes.forEach((item) => {
@@ -380,6 +397,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
   useEffect(() => {
     if (!isAddWarehouseOpen) return;
 
+    /** Đóng khi bấm Escape. */
     function handleEscape(event: KeyboardEvent): void {
       if (event.key === "Escape" && !saving) setIsAddWarehouseOpen(false);
     }
@@ -388,10 +406,12 @@ export function WarehouseManagementPage(): React.JSX.Element {
     return () => document.removeEventListener("keydown", handleEscape);
   }, [isAddWarehouseOpen, saving]);
 
+  /** Cập nhật một trường của kho. */
   function setWarehouseField(field: keyof WarehouseForm, value: string): void {
     setWarehouseForm((current) => ({ ...current, [field]: value }));
   }
 
+  /** Tạo kho. */
   async function createWarehouse(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setSaving(true);
@@ -424,6 +444,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Chọn hoặc bỏ chọn kho. */
   async function toggleWarehouse(warehouse: Warehouse): Promise<void> {
     const nextStatus = warehouse.status === WarehouseStatusCode.ACTIVE
       ? WarehouseStatusCode.INACTIVE
@@ -450,6 +471,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Lập tuyến cho một đơn. */
   async function createRoute(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!selectedOrderId) {
@@ -480,6 +502,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Lập tuyến cho mọi đơn còn thiếu. */
   async function createAllRoutes(): Promise<void> {
     setSaving(true);
     setError(null);
@@ -506,6 +529,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Phân công một chặng. */
   async function assignLeg(legId: string, assignedStaffId: string): Promise<void> {
     if (!assignedStaffId) return;
     setSaving(true);
@@ -528,6 +552,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Ghi sự kiện kho. */
   async function recordWarehouseEvent(leg: RouteLeg, warehouseId: string, eventType: typeof WarehouseEventType[keyof typeof WarehouseEventType]): Promise<void> {
     setSaving(true);
     setError(null);
@@ -551,6 +576,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Vẽ nút thao tác của chặng. */
   function renderLegAction(leg: RouteLeg): React.JSX.Element | null {
     if (leg.status === ShipmentLegStatusCode.COMPLETED || leg.status === ShipmentLegStatusCode.CANCELLED) return null;
     if (leg.leg_type === ShipmentLegType.PICKUP && leg.status === ShipmentLegStatusCode.IN_PROGRESS && leg.to_warehouse) {
@@ -736,6 +762,7 @@ export function WarehouseManagementPage(): React.JSX.Element {
                       : "Chưa có thông tin hàng hóa";
                     const pickupAddress = addressLabel(order.pickup_address);
                     const deliveryAddress = addressLabel(order.delivery_address);
+                    /** Mở đơn. */
                     const openOrder = (): void => setOpenRouteOrderId(order.id);
                     return <tr key={order.id} role="button" tabIndex={0} aria-label={`Mở chi tiết đơn ${order.tracking_code}`} onClick={openOrder} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openOrder(); } }} className="cursor-pointer bg-dt-panel transition hover:bg-dt-panel2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-dt-yellow">
                       <td className="px-4 py-3 font-semibold text-dt-yellow">{order.tracking_code}</td>

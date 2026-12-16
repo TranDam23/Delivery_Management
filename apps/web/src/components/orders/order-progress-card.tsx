@@ -1,3 +1,5 @@
+// Thẻ tiến độ vận chuyển.
+
 import { CheckCircle2, Circle, CircleDot, MapPin, Truck, Warehouse as WarehouseIcon } from "lucide-react";
 import { Card, CardLabel } from "@/components/ui/card";
 import type { OrderProgress, ProgressLeg, ProgressPhase } from "@/lib/order-progress-types";
@@ -14,6 +16,7 @@ const PHASE_LABEL: Record<ProgressPhase, string> = {
 };
 
 const LEG_LABEL = { PICKUP: "Lấy hàng", TRANSFER: "Trung chuyển", LAST_MILE: "Giao hàng" } as const;
+/** Tên tiếng Việt của trạng thái. */
 const STATUS_LABEL: Record<string, string> = {
   PENDING: "Chờ thực hiện",
   ASSIGNED: "Đã phân công",
@@ -22,22 +25,26 @@ const STATUS_LABEL: Record<string, string> = {
   FAILED: "Chưa thành công",
 };
 
+/** Tiêu đề của một chặng. */
 function legTitle(leg: ProgressLeg): string {
   const label = leg.isReturn && leg.type === "LAST_MILE" ? "Trả hàng cho người gửi" : LEG_LABEL[leg.type];
   return `${leg.isReturn ? "Hoàn · " : ""}${label}`;
 }
 
+/** Điểm đi và đến của chặng. */
 function legRoute(leg: ProgressLeg): string {
   if (leg.type === "PICKUP") return `Người gửi → ${leg.to ?? "kho"}`;
   if (leg.type === "LAST_MILE") return `${leg.from ?? "kho"} → ${leg.isReturn ? "người gửi" : "người nhận"}`;
   return `${leg.from ?? "kho"} → ${leg.to ?? "kho"}`;
 }
 
+/** Chuỗi mô tả nhân viên. */
 function staffText(leg: ProgressLeg): string {
   if (leg.staff) return leg.staff;
   return leg.type === "TRANSFER" ? "Nhân viên kho" : "Chưa phân công";
 }
 
+/** Biểu tượng theo trạng thái chặng. */
 function LegIcon({ status }: { status: string }): React.JSX.Element {
   if (status === "COMPLETED") return <CheckCircle2 size={15} className="text-dt-green" />;
   if (status === "IN_PROGRESS") return <CircleDot size={15} className="text-dt-yellow" />;

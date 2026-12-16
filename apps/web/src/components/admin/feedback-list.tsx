@@ -1,3 +1,5 @@
+// Danh sách phản hồi khách hàng.
+
 "use client";
 
 import Link from "next/link";
@@ -16,6 +18,7 @@ interface ListResult { items: Item[]; total: number; page: number; pageSize: num
 
 const ROLE_LABEL: Record<string, string> = { SENDER: "Người gửi", RECEIVER: "Người nhận", GUEST_RECEIVER: "Người nhận (khách)" };
 
+/** Danh sách phản hồi khách hàng. */
 export function FeedbackList(): React.JSX.Element {
   const [rating, setRating] = useState("");
   const [kind, setKind] = useState("");
@@ -24,6 +27,7 @@ export function FeedbackList(): React.JSX.Element {
   const [data, setData] = useState<ListResult | null>(null);
   const [error, setError] = useState("");
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     setError("");
     const query = new URLSearchParams({ page: String(page) });

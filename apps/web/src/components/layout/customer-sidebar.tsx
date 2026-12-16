@@ -1,3 +1,5 @@
+// Thanh điều hướng của khách hàng.
+
 "use client";
 
 import clsx from "clsx";
@@ -25,6 +27,7 @@ const CUSTOMER_NAV: { label: string; href?: string }[] = [
   { label: "Hồ sơ", href: "/profile" },
 ];
 
+/** Thanh điều hướng của khách hàng. */
 export function CustomerSidebar(): React.JSX.Element {
   const pathname = usePathname();
   // Giữ nguyên vị trí cuộn của menu khi chuyển trang.

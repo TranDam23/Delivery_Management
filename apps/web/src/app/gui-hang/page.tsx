@@ -1,6 +1,9 @@
+// Trang khách gửi hàng không cần tài khoản.
+
 import Link from "next/link";
 import { GuestOrderForm } from "@/components/guest/guest-order-form";
 
+/** Trang khách gửi hàng không cần tài khoản. */
 export default function GuestOrderPage(): React.JSX.Element {
   return <main className="min-h-screen bg-dt-bg px-4 py-10 text-dt-text">
     <div className="mx-auto max-w-4xl">

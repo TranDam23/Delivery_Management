@@ -1,3 +1,5 @@
+// Màn hình toàn vẹn dữ liệu.
+
 "use client";
 
 import { CheckCircle2, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
@@ -32,11 +34,13 @@ const FINDING_LABEL: Record<string, string> = {
 const INCIDENT_FILTERS = [["unresolved", "Chưa ghi nhận"], ["open", "Đang tồn tại"], ["reverted", "Đã hoàn tác"], ["acknowledged", "Đã ghi nhận"], ["all", "Tất cả"]] as const;
 const SOURCE_LABEL: Record<string, string> = { APP: "Qua ứng dụng", CORRECTION: "Điều chỉnh có duyệt" };
 
+/** Hiển thị. */
 function show(value: unknown): string {
   if (value === null || value === undefined) return "(trống)";
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
+/** Tab sự cố toàn vẹn. */
 function IncidentsTab(): React.JSX.Element {
   const [filter, setFilter] = useState<string>("unresolved");
   const [page, setPage] = useState(1);
@@ -45,6 +49,8 @@ function IncidentsTab(): React.JSX.Element {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
@@ -59,6 +65,7 @@ function IncidentsTab(): React.JSX.Element {
   useEffect(() => { void load(); }, [load]);
   // Chương trình nghe thay đổi ghi sự cố bất cứ lúc nào nên trang tự tải lại, không cần bấm Làm mới.
   useEffect(() => {
+    /** Hẹn giờ trì hoãn, tránh gọi liên tục. */
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       void apiFetch<IncidentsPayload>(`/api/admin/integrity/incidents?status=${filter}&page=${page}`).then(setData).catch(() => undefined);
@@ -66,6 +73,7 @@ function IncidentsTab(): React.JSX.Element {
     return () => window.clearInterval(timer);
   }, [filter, page]);
 
+  /** Đánh dấu đã tiếp nhận. */
   async function acknowledge(item: IncidentItem): Promise<void> {
     const note = window.prompt(`Ghi nhận nguyên nhân và cách xử lý sự cố của đơn ${item.trackingCode} (tối thiểu 10 ký tự). Sự cố vẫn được lưu trong sổ:`, "");
     if (!note?.trim()) return;
@@ -129,6 +137,7 @@ function IncidentsTab(): React.JSX.Element {
   );
 }
 
+/** Tab nhật ký thay đổi dữ liệu. */
 function ChangeLogTab(): React.JSX.Element {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<LogPayload | null>(null);

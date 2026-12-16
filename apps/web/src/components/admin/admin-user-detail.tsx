@@ -1,3 +1,5 @@
+// Màn hình xem và sửa một tài khoản.
+
 "use client";
 
 import Link from "next/link";
@@ -52,6 +54,7 @@ const ROLE_OPTIONS = [
   { code: RoleCode.ADMIN, label: "Quản trị viên" },
 ];
 
+/** Các lựa chọn trạng thái. */
 const STATUS_OPTIONS = [
   { code: UserStatus.ACTIVE, label: "Hoạt động" },
   { code: UserStatus.INACTIVE, label: "Ngưng hoạt động" },
@@ -65,10 +68,12 @@ const OPERATIONAL_ROLE_CODES = [
 ] as const;
 type OperationalRoleCode = (typeof OPERATIONAL_ROLE_CODES)[number];
 
+/** Vai trò vận hành. */
 function isOperationalRole(code: string): code is OperationalRoleCode {
   return OPERATIONAL_ROLE_CODES.some((candidate) => candidate === code);
 }
 
+/** Kho có hợp với vai trò. */
 function isWarehouseValidForRole(roleCode: string, warehouse: Warehouse | undefined): boolean {
   if (!warehouse || warehouse.status !== WarehouseStatusCode.ACTIVE) return false;
   if (roleCode === RoleCode.DISPATCHER) {
@@ -80,10 +85,12 @@ function isWarehouseValidForRole(roleCode: string, warehouse: Warehouse | undefi
   return roleCode === RoleCode.WAREHOUSE_STAFF;
 }
 
+/** Tên tiếng Việt của vai trò. */
 function roleLabel(code: string): string {
   return ROLE_OPTIONS.find((option) => option.code === code)?.label ?? code;
 }
 
+/** Chuỗi hiển thị của một kho. */
 function warehouseLabel(warehouse: Warehouse): string {
   const level = warehouse.warehouse_level === WarehouseLevelCode.REGIONAL
     ? "trung tâm vùng"
@@ -93,6 +100,7 @@ function warehouseLabel(warehouse: Warehouse): string {
   return `${warehouse.code} · ${warehouse.name} · ${level} · ${warehouse.province}`;
 }
 
+/** Màn hình xem và sửa một tài khoản. */
 export function AdminUserDetailPage({ userId }: { userId: string }): React.JSX.Element {
   const [user, setUser] = useState<AdminUserDetail | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -109,6 +117,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }): React.JSX.E
   const [pendingRole, setPendingRole] = useState<string | null>(null);
   const [unassignRequested, setUnassignRequested] = useState(false);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
@@ -140,10 +149,12 @@ export function AdminUserDetailPage({ userId }: { userId: string }): React.JSX.E
     void load();
   }, [load]);
 
+  /** Kho có thể chọn. */
   const availableWarehouses = useMemo(() => warehouses.filter((warehouse) => {
     return isWarehouseValidForRole(role, warehouse);
   }), [role, warehouses]);
 
+  /** Xử lý đổi vai trò. */
   function handleRoleChange(nextRole: string): void {
     setRole(nextRole);
     if (!isOperationalRole(nextRole)) {
@@ -157,6 +168,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }): React.JSX.E
     }
   }
 
+  /** Cập nhật người dùng. */
   async function updateUser(): Promise<void> {
     if (!user) return;
     const selectedWarehouse = warehouseId
@@ -201,6 +213,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }): React.JSX.E
     }
   }
 
+  /** Lưu thay đổi. */
   function save(event: React.FormEvent): void {
     event.preventDefault();
     if (!user) return;

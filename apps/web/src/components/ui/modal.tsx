@@ -1,3 +1,5 @@
+// Hộp thoại dùng chung.
+
 "use client";
 
 import { X } from "lucide-react";
@@ -22,6 +24,7 @@ export function Modal({ title, description, onClose, children, footer }: ModalPr
     document.body.style.overflow = "hidden";
     const previouslyFocused = document.activeElement as HTMLElement | null;
     panelRef.current?.focus();
+    /** Xử lý phím bấm. */
     function handleKey(event: KeyboardEvent): void {
       if (event.key === "Escape") onCloseRef.current();
     }

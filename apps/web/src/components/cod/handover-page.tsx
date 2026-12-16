@@ -1,3 +1,5 @@
+// Màn hình nộp và nhận tiền.
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -10,6 +12,7 @@ import { formatDateTime, formatVnd } from "@/lib/order-ui";
 
 interface HandoverResult { pending: HandoverItem[]; handovers: HandoverSummary[]; holdings?: ShipperHolding[]; deadlineHours?: number }
 
+/** Số giờ đã trôi qua. */
 function hoursSince(iso: string | null | undefined): number {
   return iso ? Math.floor((Date.now() - Date.parse(iso)) / (60 * 60 * 1000)) : 0;
 }
@@ -20,8 +23,10 @@ const STATUS_TONE: Record<HandoverSummary["status"], string> = {
   confirmed: "bg-dt-green/10 text-dt-green",
   rejected: "bg-dt-red/10 text-red-300",
 };
+/** Các bộ lọc. */
 const FILTERS = [["pending", "Chờ xác nhận"], ["confirmed", "Đã nhận"], ["rejected", "Bị từ chối"], ["all", "Tất cả"]] as const;
 
+/** Danh sách khoản tiền trong phiếu. */
 function ItemList({ items }: { items: HandoverItem[] }): React.JSX.Element {
   return <ul className="mt-2 space-y-1 text-[11px] text-dt-muted">
     {items.map((item) => <li key={`${item.orderId}-${item.kind}`} className="flex justify-between gap-3"><span>{item.trackingCode} · {KIND_LABEL[item.kind]}</span><span>{formatVnd(item.amount)}</span></li>)}
@@ -44,6 +49,7 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
   const [countedText, setCountedText] = useState("");
   const [countNote, setCountNote] = useState("");
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -57,6 +63,7 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
   }, [mode, filter]);
   useEffect(() => { void load(); }, [load]);
 
+  /** Gửi phiếu nộp tiền. */
   async function submitHandover(): Promise<void> {
     if (!window.confirm("Lập phiếu nộp toàn bộ tiền mặt đã thu (COD và phí vận chuyển) về bưu cục? Bạn cần mang đúng số tiền này tới bưu cục.")) return;
     setBusyId("new");
@@ -73,6 +80,7 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
     }
   }
 
+  /** Xác nhận hoặc từ chối phiếu nộp tiền. */
   async function decide(handover: HandoverSummary, action: "confirm" | "reject"): Promise<void> {
     let note: string | undefined;
     if (action === "reject") {
@@ -88,6 +96,7 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
     await submitDecision(handover, action, note, undefined);
   }
 
+  /** Gửi quyết định duyệt hoặc từ chối. */
   async function submitDecision(handover: HandoverSummary, action: "confirm" | "reject", note: string | undefined, received: number | undefined): Promise<void> {
     setBusyId(handover.id);
     setError(null);
@@ -104,7 +113,9 @@ export function HandoverPage({ mode }: { mode: "shipper" | "staff" }): React.JSX
     }
   }
 
+  /** Tiền thu hộ chưa nộp. */
   const pendingCod = (result?.pending ?? []).filter((item) => item.kind === "cod").reduce((sum, item) => sum + item.amount, 0);
+  /** Cước chưa nộp. */
   const pendingFee = (result?.pending ?? []).filter((item) => item.kind === "shipping_fee").reduce((sum, item) => sum + item.amount, 0);
 
   return <div className="space-y-4 text-dt-text">

@@ -1,3 +1,5 @@
+// Quản lý bảng giá cước.
+
 "use client";
 
 import { Plus, RefreshCw, Save, Trash2 } from "lucide-react";
@@ -23,15 +25,18 @@ const SERVICE_LABEL: Record<Service, string> = { standard: "Tiêu chuẩn", expr
 const ZONES: Zone[] = ["same_province", "same_region", "inter_region"];
 const SERVICES: Service[] = ["standard", "express", "same_day"];
 
+/** Định dạng tiền Việt Nam. */
 function money(value: number): string {
   return `${Number(value).toLocaleString("vi-VN")}đ`;
 }
 
+/** Đổi chuỗi nhập thành số. */
 function toNumber(value: string): number {
   const parsed = Number(value.replace(/[^\d.]/g, ""));
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** Quản lý bảng giá cước. */
 export function PricingManagementPage(): React.JSX.Element {
   const [tariffs, setTariffs] = useState<TariffRow[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -45,6 +50,7 @@ export function PricingManagementPage(): React.JSX.Element {
   const [quote, setQuote] = useState<ShippingQuote | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
@@ -62,6 +68,7 @@ export function PricingManagementPage(): React.JSX.Element {
 
   useEffect(() => { void load(); }, [load]);
 
+  /** Thực hiện thao tác, hiển thị trạng thái đang xử lý và lỗi. */
   async function run(action: () => Promise<unknown>, success: string): Promise<boolean> {
     setBusy(true);
     setError(null);
@@ -78,12 +85,15 @@ export function PricingManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Lấy biểu giá theo dịch vụ và vùng. */
   function tariffOf(service: Service, zone: Zone): TariffRow | undefined {
     return tariffs.find((row) => row.service_type === service && row.zone === zone);
   }
 
+  /** Sửa một ô trong bảng giá. */
   function updateTariff(service: Service, zone: Zone, patch: Partial<TariffRow>): void {
     setTariffs((current) => {
+      /** Đã tồn tại chưa. */
       const exists = current.some((row) => row.service_type === service && row.zone === zone);
       return exists
         ? current.map((row) => (row.service_type === service && row.zone === zone ? { ...row, ...patch } : row))
@@ -91,6 +101,7 @@ export function PricingManagementPage(): React.JSX.Element {
     });
   }
 
+  /** Lưu bảng giá. */
   async function saveTariffs(): Promise<void> {
     if (!settings) return;
     await run(
@@ -105,6 +116,7 @@ export function PricingManagementPage(): React.JSX.Element {
     );
   }
 
+  /** Thêm phụ phí. */
   async function addSurcharge(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     const ok = await run(
@@ -120,11 +132,13 @@ export function PricingManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Tính thử cước. */
   async function runCalc(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     setCalcError(null);
     setQuote(null);
     try {
+      /** Chỉ lấy giá trị số dương. */
       const positive = (value: string): number | undefined => (toNumber(value) > 0 ? toNumber(value) : undefined);
       const result = await apiFetch<ShippingQuote>("/api/shipping-quote", {
         method: "POST",
@@ -143,6 +157,7 @@ export function PricingManagementPage(): React.JSX.Element {
     }
   }
 
+  /** Lựa chọn tỉnh/thành. */
   const provinceOptions = VIETNAM_PROVINCES.map((name) => <option key={name} value={name}>{name}</option>);
 
   return (

@@ -1,3 +1,5 @@
+// Thanh điều hướng công khai.
+
 "use client";
 
 import { ArrowRight, Menu, X } from "lucide-react";
@@ -5,6 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+/** Các mục điều hướng. */
 const navigation = [
   { href: "/", label: "Trang chủ" },
   { href: "/tra-cuu", label: "Tra cứu vận đơn" },
@@ -15,6 +18,7 @@ const navigation = [
   { href: "/blockchain", label: "Blockchain" },
 ] as const;
 
+/** Đường dẫn không cần đăng nhập. */
 function isPublicPath(pathname: string): boolean {
   return pathname === "/" || pathname === "/login" || pathname === "/gui-hang"
     || pathname === "/tra-lai-ma" || pathname === "/tra-cuu" || pathname.startsWith("/tra-cuu/")
@@ -22,12 +26,14 @@ function isPublicPath(pathname: string): boolean {
     || pathname === "/terms" || pathname === "/privacy";
 }
 
+/** Thanh điều hướng công khai. */
 export function PublicNavigation(): React.JSX.Element | null {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [pathname]);
   if (!isPublicPath(pathname)) return null;
 
+  /** Các liên kết điều hướng. */
   const links = navigation.map(({ href, label }) => {
     const active = href === pathname || (href === "/tra-cuu" && pathname.startsWith("/tra-cuu/"));
     return <Link key={href} href={href} aria-current={active ? "page" : undefined}

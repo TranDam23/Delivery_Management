@@ -1,12 +1,16 @@
+// Trang điều khoản sử dụng.
+
 import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/legal/legal-page";
 
+/** Tiêu đề và mô tả trang. */
 export const metadata: Metadata = {
   title: "Điều khoản sử dụng | DeliverTrust",
   description:
     "Điều khoản sử dụng hệ thống quản lý và xác thực quy trình giao nhận DeliverTrust.",
 };
 
+/** Các mục nội dung của trang. */
 const sections: LegalSection[] = [
   {
     id: "gioi-thieu",
@@ -108,6 +112,7 @@ const sections: LegalSection[] = [
   },
 ];
 
+/** Trang điều khoản sử dụng. */
 export default function TermsPage(): React.JSX.Element {
   return (
     <LegalPage

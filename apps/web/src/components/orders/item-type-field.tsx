@@ -1,3 +1,5 @@
+// Ô chọn loại hàng.
+
 "use client";
 
 import { useState } from "react";
@@ -20,6 +22,7 @@ export function ItemTypeField({ value, onChange, label = "Loại hàng", wrapper
   const [otherMode, setOtherMode] = useState(() => value.trim() !== "" && !isStandardItemType(value));
   const selected = otherMode ? ITEM_TYPE_OTHER : isStandardItemType(value) ? value : "";
 
+  /** Xử lý khi chọn. */
   function handleSelect(next: string): void {
     if (next === ITEM_TYPE_OTHER) {
       setOtherMode(true);

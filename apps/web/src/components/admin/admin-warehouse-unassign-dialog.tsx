@@ -1,3 +1,5 @@
+// Hộp thoại gỡ kho khỏi tài khoản.
+
 "use client";
 
 import { X } from "lucide-react";
@@ -12,6 +14,7 @@ interface AdminWarehouseUnassignDialogProps {
   onConfirm: () => void;
 }
 
+/** Hộp thoại gỡ kho khỏi tài khoản. */
 export function AdminWarehouseUnassignDialog({
   open,
   userName,

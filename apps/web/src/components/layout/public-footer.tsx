@@ -1,3 +1,5 @@
+// Chân trang công khai.
+
 import Link from "next/link";
 import { ArrowUp, PackageCheck, ShieldCheck } from "lucide-react";
 

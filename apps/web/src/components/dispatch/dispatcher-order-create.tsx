@@ -1,3 +1,5 @@
+// Biểu mẫu tạo đơn tại quầy.
+
 "use client";
 
 import Link from "next/link";
@@ -16,6 +18,7 @@ import { apiFetch } from "@/lib/api-client";
 import type { ShippingFeePayer, ShippingPaymentMethod } from "@/lib/shipping-payment";
 import { describeQuote, useShippingQuote } from "@/lib/use-shipping-quote";
 
+/** Thông tin một bên trên hóa đơn. */
 interface Party extends AddressMapValue {
   name: string;
   phone: string;
@@ -26,6 +29,7 @@ interface Party extends AddressMapValue {
   ward: string;
 }
 
+/** Vị trí bản đồ để trống. */
 const EMPTY_PIN: AddressMapValue = { latitude: null, longitude: null, place_id: null, formatted_address: null, location_source: null };
 const EMPTY_PARTY: Party = { name: "", phone: "", email: "", addressLine: "", province: "", district: "", ward: "", ...EMPTY_PIN };
 
@@ -36,6 +40,7 @@ interface Created {
   route_warning?: string;
 }
 
+/** Các ô nhập người gửi hoặc người nhận. */
 function PartyFields({ title, value, onChange }: { title: string; value: Party; onChange: (value: Party) => void }): React.JSX.Element {
   return (
     <Card className="gap-4">
@@ -75,6 +80,7 @@ export function DispatcherOrderCreatePage({ ordersPath }: { ordersPath: string }
   // Giữ một khóa cho mỗi lần nhập để bấm "Tạo đơn" lại sau lỗi mạng không sinh đơn trùng.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
+  /** Đổi sang số. */
   const num = (value: string): number | undefined => (Number(value) > 0 ? Number(value) : undefined);
   const needsDimensions = dimensionsRequired(itemType);
   const feeInputsReady = Boolean(num(weight)) && (!needsDimensions || Boolean(num(length) && num(width) && num(height)));
@@ -87,6 +93,7 @@ export function DispatcherOrderCreatePage({ ordersPath }: { ordersPath: string }
     items: [{ weight: num(weight), length: num(length), width: num(width), height: num(height), quantity: num(quantity) ?? 1 }],
   });
 
+  /** Kiểm tra dữ liệu nhập. */
   function validate(): string | null {
     for (const [label, party] of [["người gửi", sender], ["người nhận", receiver]] as const) {
       if (!party.name.trim() || !party.phone.trim() || !party.addressLine.trim() || !party.province || !party.ward) {
@@ -100,6 +107,7 @@ export function DispatcherOrderCreatePage({ ordersPath }: { ordersPath: string }
     return null;
   }
 
+  /** Kiểm tra và gửi biểu mẫu. */
   async function submit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     const problem = validate();
@@ -107,6 +115,7 @@ export function DispatcherOrderCreatePage({ ordersPath }: { ordersPath: string }
     setBusy(true);
     setError(null);
     try {
+      /** Lưu nhanh người gửi hoặc người nhận thành liên hệ. */
       const toQuick = (role: "sender" | "receiver", party: Party) => apiFetch<{ contact_id: string; address_id: string }>("/api/contacts/quick", {
         method: "POST",
         body: JSON.stringify({
@@ -148,6 +157,7 @@ export function DispatcherOrderCreatePage({ ordersPath }: { ordersPath: string }
     }
   }
 
+  /** Đặt lại về ban đầu. */
   function reset(): void {
     setSender(EMPTY_PARTY); setReceiver(EMPTY_PARTY); setItemName(""); setItemType(""); setQuantity("1");
     setWeight(""); setLength(""); setWidth(""); setHeight(""); setDeclaredValue(""); setNote(""); setCodAmount("0");

@@ -1,9 +1,13 @@
+// Trang kết quả tra cứu công khai.
+
 import { TrackingDetailPage } from "@/components/orders/tracking";
 
+/** Thuộc tính của component. */
 interface Props {
   params: Promise<{ trackingCode: string }>;
 }
 
+/** Trang kết quả tra cứu công khai. */
 export default async function PublicTrackingDetailPage({ params }: Props): Promise<React.JSX.Element> {
   const { trackingCode } = await params;
   return (

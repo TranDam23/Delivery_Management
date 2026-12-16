@@ -1,3 +1,5 @@
+// Khung giao diện điện thoại cho shipper.
+
 "use client";
 
 import { Banknote, Bell, Home, LogOut, Route, ScanLine, WalletCards, type LucideIcon } from "lucide-react";
@@ -19,6 +21,7 @@ const NAV: Array<{ tab: DeliveryTab; label: string; icon: LucideIcon; href: stri
   { tab: "notifications", label: "Thông báo", icon: Bell, href: "/dashboard/delivery/notifications" },
 ];
 
+/** Chữ cái đầu của tên để làm ảnh đại diện. */
 function initials(name: string | undefined): string {
   if (!name) return "SP";
   const parts = name.trim().split(/\s+/);
@@ -49,6 +52,7 @@ export function DeliveryMobileShell({
     setUser(getStoredUser<AuthenticatedUser>());
   }, []);
 
+  /** Đăng xuất. */
   function logout(): void {
     clearAuth();
     router.replace("/login");

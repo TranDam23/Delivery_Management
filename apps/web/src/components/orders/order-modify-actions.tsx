@@ -1,3 +1,5 @@
+// Sửa và hủy đơn.
+
 "use client";
 
 import { Ban, Pencil } from "lucide-react";
@@ -30,6 +32,7 @@ export function OrderModifyActions({ order, statusCode, receiverPhone, onChanged
   const canCancel = canCancelOrderStatus(statusCode);
   if (level === OrderEditLevel.NONE && !canCancel) return null;
 
+  /** Đã hoàn thành. */
   function done(): void {
     setDialog(null);
     onChanged();
@@ -57,7 +60,9 @@ interface ItemDraft {
   note: string;
 }
 
+/** Đổi dữ liệu sang dạng nhập liệu. */
 function toDraft(item: OrderDetail["order_items"][number]): ItemDraft {
+  /** Nội dung chữ. */
   const text = (value: number | null): string => (value === null || value === undefined ? "" : String(Number(value)));
   return {
     item_name: item.item_name,
@@ -72,11 +77,13 @@ function toDraft(item: OrderDetail["order_items"][number]): ItemDraft {
   };
 }
 
+/** Đổi thành số, để trống nếu không nhập. */
 function optionalNumber(value: string): number | undefined {
   const trimmed = value.trim();
   return trimmed === "" ? undefined : Number(trimmed);
 }
 
+/** Hộp thoại sửa đơn. */
 function EditOrderDialog({ order, level, receiverPhone, onClose, onDone }: {
   order: OrderDetail;
   level: OrderEditLevel;
@@ -93,10 +100,12 @@ function EditOrderDialog({ order, level, receiverPhone, onClose, onDone }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Cập nhật một mặt hàng. */
   function updateItem(index: number, patch: Partial<ItemDraft>): void {
     setItems((current) => current.map((item, position) => (position === index ? { ...item, ...patch } : item)));
   }
 
+  /** Lưu thay đổi. */
   async function save(): Promise<void> {
     setError(null);
     if (phone.trim() && !/^0\d{9}$/.test(phone.trim())) {
@@ -215,6 +224,7 @@ function EditOrderDialog({ order, level, receiverPhone, onClose, onDone }: {
   );
 }
 
+/** Hộp thoại hủy đơn. */
 function CancelOrderDialog({ order, onClose, onDone }: { order: OrderDetail; onClose: () => void; onDone: () => void }): React.JSX.Element {
   const refundNeeded = cancelNeedsRefundNote(order);
   const [reason, setReason] = useState("");
@@ -222,6 +232,7 @@ function CancelOrderDialog({ order, onClose, onDone }: { order: OrderDetail; onC
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Xác nhận thao tác rồi gửi lên server. */
   async function confirm(): Promise<void> {
     setError(null);
     if (reason.trim().length < 5) { setError("Vui lòng nhập lý do hủy (ít nhất 5 ký tự)."); return; }

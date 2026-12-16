@@ -1,3 +1,5 @@
+// Bảng trượt từ dưới lên trên điện thoại.
+
 "use client";
 
 import { X } from "lucide-react";
@@ -26,6 +28,7 @@ export function BottomSheet({
     const previousRootOverflow = root.style.overflow;
     document.body.style.overflow = "hidden";
     root.style.overflow = "hidden";
+    /** Xử lý phím bấm. */
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };

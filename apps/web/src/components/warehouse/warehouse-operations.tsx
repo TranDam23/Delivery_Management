@@ -1,3 +1,5 @@
+// Màn hình nhập xuất kho.
+
 "use client";
 
 import {
@@ -53,7 +55,9 @@ interface InspectionDraft {
 
 type Tab = "inbound" | "outbound" | "all";
 
+/** Các tab của màn hình. */
 const TABS: Tab[] = ["inbound", "outbound", "all"];
+/** Số dòng mỗi trang. */
 const PAGE_SIZE = 15;
 const EMPTY_INSPECTION: InspectionDraft = { condition: PackageCondition.INTACT, weight: "", note: "" };
 
@@ -66,6 +70,7 @@ const STATE_BADGE: Record<LegState, { label: string; tone: string }> = {
   OTHER: { label: "", tone: "" },
 };
 
+/** Nhãn hiển thị của địa chỉ. */
 function addressLabel(address: WarehouseAddress | null): string {
   if (!address) return "Chưa có địa chỉ";
   return [address.address_line, address.ward, address.district, address.province].filter(Boolean).join(", ");
@@ -85,6 +90,7 @@ function outboundGroupOf(leg: WarehouseOperationLeg): { key: string; label: stri
   return { key: to.province, label: to.province, detail: warehouseName(to) };
 }
 
+/** Nhãn trạng thái. */
 function statusChip(status: string): string {
   if (status === ShipmentLegStatusCode.COMPLETED) return "text-dt-green";
   if (status === ShipmentLegStatusCode.FAILED || status === ShipmentLegStatusCode.CANCELLED) return "text-red-300";
@@ -92,11 +98,13 @@ function statusChip(status: string): string {
   return "text-dt-muted";
 }
 
+/** Đọc tab đang chọn từ URL. */
 function readTabFromUrl(): Tab {
   const value = new URLSearchParams(window.location.search).get("tab");
   return TABS.includes(value as Tab) ? (value as Tab) : "inbound";
 }
 
+/** Màn hình nhập xuất kho. */
 export function WarehouseOperationsPage(): React.JSX.Element {
   const [warehouse, setWarehouse] = useState<Warehouse | null>(null);
   const [legs, setLegs] = useState<WarehouseOperationLeg[]>([]);
@@ -142,6 +150,7 @@ export function WarehouseOperationsPage(): React.JSX.Element {
     void loadOperations();
   }, [loadOperations]);
 
+  /** Đổi tab. */
   function changeTab(next: Tab): void {
     setTab(next);
     setPage(1);
@@ -152,10 +161,13 @@ export function WarehouseOperationsPage(): React.JSX.Element {
     window.history.replaceState(null, "", url.toString());
   }
 
+  /** Trạng thái theo mã chặng. */
   const stateById = useMemo(() => computeLegStates(legs, warehouse?.id), [legs, warehouse?.id]);
 
+  /** Xác định trạng thái xử lý của một chặng. */
   const stateOf = useCallback((leg: WarehouseOperationLeg): LegState => stateById.get(leg.id) ?? "OTHER", [stateById]);
 
+  /** Số lượng theo từng nhóm. */
   const counts = useMemo(() => ({
     inbound: legs.filter((leg) => ["INBOUND", "RETURN_INBOUND"].includes(stateOf(leg))).length,
     outbound: legs.filter((leg) => stateOf(leg) === "OUTBOUND").length,
@@ -167,20 +179,27 @@ export function WarehouseOperationsPage(): React.JSX.Element {
   /** Danh sách chính và mục phụ của tab; việc cần làm luôn đứng đầu, cũ nhất trước. */
   const { primary, secondary, secondaryTitle } = useMemo(() => {
     const code = searchCode.trim().toUpperCase();
+    /** Kiểm tra chặng khớp từ khóa lọc. */
     const matches = (leg: WarehouseOperationLeg) =>
       !code || (relationValue(leg.orders)?.tracking_code.toUpperCase().includes(code) ?? false);
+    /** Sắp xếp cũ trước. */
     const oldestFirst = (a: WarehouseOperationLeg, b: WarehouseOperationLeg) => a.updated_at.localeCompare(b.updated_at);
+    /** Sắp xếp mới trước. */
     const newestFirst = (a: WarehouseOperationLeg, b: WarehouseOperationLeg) => b.updated_at.localeCompare(a.updated_at);
+    /** Lọc chặng theo trạng thái. */
     const pick = (states: LegState[]) => legs.filter((leg) => matches(leg) && states.includes(stateOf(leg)));
 
     if (tab === "inbound") {
       return { primary: pick(["INBOUND", "RETURN_INBOUND"]).sort(oldestFirst), secondary: pick(["INCOMING"]).sort(oldestFirst), secondaryTitle: "Sắp đến kho" };
     }
     if (tab === "outbound") {
+      /** Hàng chờ xuất kho. */
+      /** Hàng chờ xuất kho. */
       const outbound = pick(["OUTBOUND"]).filter((leg) => !outboundGroup || outboundGroupOf(leg).key === outboundGroup);
       return { primary: outbound.sort(oldestFirst), secondary: pick(["HOLDING"]).sort(oldestFirst), secondaryTitle: "Đang giữ tại kho · chờ điều phối phân công shipper" };
     }
     const rank: Record<LegState, number> = { INBOUND: 0, RETURN_INBOUND: 0, OUTBOUND: 0, HOLDING: 1, INCOMING: 2, OTHER: 3 };
+    /** Toàn bộ mục đã lọc và sắp xếp. */
     const all = legs.filter(matches).sort((a, b) => rank[stateOf(a)] - rank[stateOf(b)]
       || (rank[stateOf(a)] === 0 ? oldestFirst(a, b) : newestFirst(a, b)));
     return { primary: all, secondary: [] as WarehouseOperationLeg[], secondaryTitle: "" };
@@ -240,10 +259,12 @@ export function WarehouseOperationsPage(): React.JSX.Element {
 
     // Đang xếp hàng lên xe (tab Chờ xuất kho): mỗi lần quét đánh dấu một kiện đã xếp và camera tự mở lại để quét kiện kế tiếp.
     if (tab === "outbound") {
+      /** Quét lại. */
       const rescan = (): void => {
         if (rescanTimer.current) clearTimeout(rescanTimer.current);
         rescanTimer.current = setTimeout(() => setCameraOpen(true), 900);
       };
+      /** Kết quả quét. */
       const scanned = legs.find((leg) => relationValue(leg.orders)?.tracking_code.toUpperCase() === code && stateOf(leg) === "OUTBOUND");
       if (scanned) {
         const info = outboundGroupOf(scanned);
@@ -268,11 +289,13 @@ export function WarehouseOperationsPage(): React.JSX.Element {
     }
     setSearchCode(code);
     setPage(1);
+    /** Các chặng của một mã đơn. */
     const forOrder = legs.filter((leg) => relationValue(leg.orders)?.tracking_code.toUpperCase() === code);
     if (forOrder.length === 0) {
       setError(`Đơn ${code} không có chặng nào đi qua kho này.`);
       return;
     }
+    /** Hàng chờ nhập kho. */
     const inbound = forOrder.find((leg) => ["INBOUND", "RETURN_INBOUND"].includes(stateOf(leg)));
     const outbound = forOrder.find((leg) => stateOf(leg) === "OUTBOUND");
     const target = inbound ?? outbound;
@@ -330,14 +353,17 @@ export function WarehouseOperationsPage(): React.JSX.Element {
     setCameraOpen(true);
   }
 
+  /** Kết quả kiểm hàng của một chặng. */
   function inspectionFor(legId: string): InspectionDraft {
     return inspectionByLeg[legId] ?? EMPTY_INSPECTION;
   }
 
+  /** Cập nhật kết quả kiểm hàng. */
   function setInspection(legId: string, patch: Partial<InspectionDraft>): void {
     setInspectionByLeg((current) => ({ ...current, [legId]: { ...(current[legId] ?? EMPTY_INSPECTION), ...patch } }));
   }
 
+  /** Gửi một cập nhật hành trình. */
   async function recordEvent(leg: WarehouseOperationLeg, eventType: WarehouseEventType): Promise<void> {
     if (!warehouse || busyKey) return;
     const trackingCode = relationValue(leg.orders)?.tracking_code ?? "đơn hàng";
@@ -409,6 +435,7 @@ export function WarehouseOperationsPage(): React.JSX.Element {
     return "Shipper lấy hàng từ người gửi";
   }
 
+  /** Vẽ phần kiểm hàng. */
   function renderInspection(leg: WarehouseOperationLeg): React.JSX.Element {
     const inspection = inspectionFor(leg.id);
     const isDamaged = inspection.condition === PackageCondition.DAMAGED;
@@ -429,6 +456,7 @@ export function WarehouseOperationsPage(): React.JSX.Element {
     );
   }
 
+  /** Vẽ phần chi tiết. */
   function renderDetail(leg: WarehouseOperationLeg, state: LegState): React.JSX.Element {
     const order = relationValue(leg.orders);
     const sender = relationValue(order?.pickup_address ?? null);
@@ -510,6 +538,7 @@ export function WarehouseOperationsPage(): React.JSX.Element {
     );
   }
 
+  /** Vẽ một dòng. */
   function renderRow(leg: WarehouseOperationLeg): React.JSX.Element {
     const order = relationValue(leg.orders);
     const state = stateOf(leg);

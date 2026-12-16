@@ -1,3 +1,5 @@
+// Thẻ nội dung dùng chung.
+
 import clsx from "clsx";
 
 interface CardProps {
@@ -5,6 +7,7 @@ interface CardProps {
   className?: string;
 }
 
+/** Thẻ nội dung dùng chung. */
 export function Card({ children, className }: CardProps): React.JSX.Element {
   return (
     <div

@@ -1,3 +1,5 @@
+// Hiển thị dự đoán rủi ro giao trễ.
+
 "use client";
 
 import Link from "next/link";
@@ -36,18 +38,21 @@ const STATUS_NOTE: Record<Exclude<AiStatus, "ok">, string> = {
   rate_limited: "Bạn đã phân tích lại quá nhiều lần trong thời gian ngắn nên đang hiển thị đánh giá theo quy tắc. Vui lòng thử lại sau vài phút.",
 };
 
+/** Chuỗi thời gian dự kiến. */
 function etaText(hoursToEta: number | null): string {
   if (hoursToEta === null) return "Chưa có hạn giao";
   if (hoursToEta < 0) return `Trễ ${formatDuration(Math.abs(hoursToEta))}`;
   return `Còn ${formatDuration(hoursToEta)}`;
 }
 
+/** Định dạng khoảng thời gian. */
 function formatDuration(hours: number): string {
   if (hours < 1) return "dưới 1 giờ";
   if (hours < 48) return `${Math.floor(hours)} giờ`;
   return `${Math.floor(hours / 24)} ngày`;
 }
 
+/** Ô hiển thị một chỉ số. */
 function Metric({ label, value, tone, onClick, active }: { label: string; value: number; tone: "red" | "yellow" | "green" | "default"; onClick: () => void; active: boolean }): React.JSX.Element {
   const color = tone === "red" ? "text-red-300" : tone === "yellow" ? "text-dt-yellow" : tone === "green" ? "text-dt-green" : "text-dt-text";
   return <button type="button" onClick={onClick} aria-pressed={active} className={`rounded-dt border bg-dt-panel p-4 text-left transition hover:border-dt-muted ${active ? "border-dt-yellow" : "border-dt-border"}`}>
@@ -73,6 +78,7 @@ export function AiDeliveryInsights({ orderBasePath, canWarn = false, escalationP
   const [warnNotice, setWarnNotice] = useState<string | null>(null);
   const [warnError, setWarnError] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (refresh: boolean) => {
     const requestId = ++requestRef.current;
     setLoading(true);
@@ -88,6 +94,7 @@ export function AiDeliveryInsights({ orderBasePath, canWarn = false, escalationP
   }, []);
   useEffect(() => { void load(false); }, [load]);
 
+  /** Tải nhãn cảnh báo. */
   const loadBadges = useCallback(async (orderIds: string[]) => {
     if (orderIds.length === 0) { setBadges({}); return; }
     try {
@@ -100,6 +107,7 @@ export function AiDeliveryInsights({ orderBasePath, canWarn = false, escalationP
   }, []);
   useEffect(() => { void loadBadges((report?.items ?? []).map((item) => item.orderId)); }, [report, loadBadges]);
 
+  /** Gửi cảnh báo cho điều phối viên về một đơn. */
   async function warn(orderId: string, trackingCode: string): Promise<void> {
     const current = badges[orderId]?.warnCount ?? 0;
     const note = window.prompt(`Gửi cảnh báo lần ${current + 1} cho điều phối viên về đơn ${trackingCode}. Ghi chú (không bắt buộc):`, "");
@@ -120,6 +128,7 @@ export function AiDeliveryInsights({ orderBasePath, canWarn = false, escalationP
     }
   }
 
+  /** Danh sách mục. */
   const items = (report?.items ?? []).filter((item) => filter === "all" || item.riskLevel === filter);
 
   return <div className="mx-auto max-w-[1100px] px-5 py-6 md:px-8 md:py-8">

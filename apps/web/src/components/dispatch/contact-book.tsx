@@ -1,3 +1,5 @@
+// Sổ liên hệ của điều phối viên.
+
 "use client";
 
 import { Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
@@ -11,6 +13,7 @@ import { Card, CardLabel } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
 
+/** Liên hệ. */
 interface Contact {
   id: string;
   type: ContactType;
@@ -20,6 +23,7 @@ interface Contact {
   default_address_id: string | null;
 }
 
+/** Địa chỉ. */
 interface Address {
   id: string;
   recipient_name: string;
@@ -41,14 +45,17 @@ interface AddressesResult { contact: { id: string }; items: Address[] }
 
 interface AddressForm extends AddressMapValue { id: string | null; recipient_name: string; phone: string; address_line: string; province: string; district: string; ward: string }
 
+/** Vị trí bản đồ để trống. */
 const EMPTY_PIN: AddressMapValue = { latitude: null, longitude: null, place_id: null, formatted_address: null, location_source: null };
 
 const EMPTY_ADDRESS: AddressForm = { id: null, recipient_name: "", phone: "", address_line: "", province: "", district: "", ward: "", ...EMPTY_PIN };
 
+/** Ghép địa chỉ thành chuỗi. */
 function addressText(address: Address): string {
   return [address.address_line, address.ward, address.district, address.province].filter(Boolean).join(", ");
 }
 
+/** Một dòng liên hệ. */
 function ContactRow({ contact, onChanged, onMessage }: { contact: Contact; onChanged: () => Promise<void>; onMessage: (message: { error?: string; notice?: string }) => void }): React.JSX.Element {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: contact.name, phone: contact.phone, email: contact.email ?? "", type: contact.type });
@@ -57,6 +64,7 @@ function ContactRow({ contact, onChanged, onMessage }: { contact: Contact; onCha
   const [addressForm, setAddressForm] = useState<AddressForm | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /** Tải danh sách địa chỉ. */
   const loadAddresses = useCallback(async (): Promise<void> => {
     try {
       const result = await apiFetch<AddressesResult>(`/api/contacts/${contact.id}/addresses`);
@@ -68,6 +76,7 @@ function ContactRow({ contact, onChanged, onMessage }: { contact: Contact; onCha
 
   useEffect(() => { if (open) void loadAddresses(); }, [open, loadAddresses]);
 
+  /** Thực hiện thao tác, hiển thị trạng thái đang xử lý và lỗi. */
   async function run(action: () => Promise<unknown>, notice: string): Promise<boolean> {
     setBusy(true);
     try {
@@ -82,6 +91,7 @@ function ContactRow({ contact, onChanged, onMessage }: { contact: Contact; onCha
     }
   }
 
+  /** Lưu liên hệ. */
   async function saveContact(): Promise<void> {
     const ok = await run(() => apiFetch(`/api/contacts/${contact.id}`, {
       method: "PATCH",
@@ -90,11 +100,13 @@ function ContactRow({ contact, onChanged, onMessage }: { contact: Contact; onCha
     if (ok) { setEditing(false); await onChanged(); }
   }
 
+  /** Xóa liên hệ. */
   async function removeContact(): Promise<void> {
     if (!window.confirm(`Xóa "${contact.name}" khỏi sổ? Người đã có trong đơn hàng sẽ không xóa được.`)) return;
     if (await run(() => apiFetch(`/api/contacts/${contact.id}`, { method: "DELETE" }), "Đã xóa người liên hệ.")) await onChanged();
   }
 
+  /** Lưu địa chỉ. */
   async function saveAddress(): Promise<void> {
     if (!addressForm) return;
     const body = JSON.stringify({
@@ -112,6 +124,7 @@ function ContactRow({ contact, onChanged, onMessage }: { contact: Contact; onCha
     if (ok) { setAddressForm(null); await loadAddresses(); await onChanged(); }
   }
 
+  /** Xóa địa chỉ. */
   async function removeAddress(address: Address): Promise<void> {
     if (!window.confirm("Xóa địa chỉ này? Địa chỉ đã dùng trong đơn hàng sẽ không xóa được.")) return;
     if (await run(() => apiFetch(`/api/contacts/${contact.id}/addresses/${address.id}`, { method: "DELETE" }), "Đã xóa địa chỉ.")) await loadAddresses();
@@ -187,6 +200,7 @@ export function ContactBookPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
@@ -204,6 +218,7 @@ export function ContactBookPage(): React.JSX.Element {
 
   useEffect(() => { void load(); }, [load]);
 
+  /** Xử lý tin nhắn nhận được. */
   const handleMessage = useCallback((message: { error?: string; notice?: string }): void => {
     setError(message.error ?? null);
     setNotice(message.notice ?? null);

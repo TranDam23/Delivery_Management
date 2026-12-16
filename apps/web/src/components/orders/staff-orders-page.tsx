@@ -1,3 +1,5 @@
+// Danh sách đơn cho nhân viên.
+
 "use client";
 
 import Link from "next/link";
@@ -12,6 +14,7 @@ import { apiFetch } from "@/lib/api-client";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { addressText, formatDateTime, formatVnd, relationValue, statusClass, statusLabel, type OrderListItem } from "@/lib/order-ui";
 
+/** Các lựa chọn trạng thái. */
 const STATUS_OPTIONS = Object.values(OrderStatusCode);
 
 /** Danh sách toàn bộ đơn trong phạm vi quản trị (Admin: toàn hệ thống; điều phối viên: kho/tỉnh phụ trách). */
@@ -30,6 +33,7 @@ export function StaffOrdersPage({ basePath, heading, subtitle }: { basePath: str
   const requestIdRef = useRef(0);
   const initialLoadRef = useRef(false);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     setLoading(true);
@@ -62,10 +66,12 @@ export function StaffOrdersPage({ basePath, heading, subtitle }: { basePath: str
       void load();
       return;
     }
+    /** Hẹn giờ trì hoãn, tránh gọi liên tục. */
     const timer = setTimeout(() => void load(), 250);
     return () => clearTimeout(timer);
   }, [load]);
 
+  /** Xuất danh sách đơn. */
   async function exportOrders(): Promise<void> {
     setExporting(true);
     setError(null);

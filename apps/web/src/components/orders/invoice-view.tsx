@@ -1,3 +1,5 @@
+// Hiển thị hóa đơn.
+
 "use client";
 
 import { ArrowLeft, Download, FileText, Mail, Printer, Tag } from "lucide-react";
@@ -67,6 +69,7 @@ export function InvoiceView({ orderId }: { orderId: string }): React.JSX.Element
     }
   }
 
+  /** Lưu trên thiết bị. */
   async function saveToDevice(): Promise<void> {
     const element = documentRef.current?.firstElementChild;
     if (!(element instanceof HTMLElement) || !data) return;
@@ -192,7 +195,9 @@ function Barcode({ value }: { value: string }): React.JSX.Element {
  * cột trái thông tin người gửi/nhận, cột phải số kiện + mã QR, hàng dưới khối lượng/nội dung/cước và ô COD.
  */
 function ShippingLabel({ invoice, qr }: { invoice: InvoiceData; qr: string | null }): React.JSX.Element {
+  /** Tổng khối lượng hàng. */
   const totalWeight = invoice.items.reduce((sum, item) => sum + (item.weightKg ?? 0) * item.quantity, 0);
+  /** Số mặt hàng. */
   const itemCount = invoice.items.reduce((sum, item) => sum + item.quantity, 0);
   const toWard = routePart(invoice.receiver.address, 2);
   const toProvince = routePart(invoice.receiver.address, 1);
@@ -282,6 +287,7 @@ function ShippingLabel({ invoice, qr }: { invoice: InvoiceData; qr: string | nul
   );
 }
 
+/** Thông tin một bên trên hóa đơn. */
 function Party({ title, party }: { title: string; party: InvoiceData["sender"] }): React.JSX.Element {
   return (
     <div>
@@ -293,12 +299,14 @@ function Party({ title, party }: { title: string; party: InvoiceData["sender"] }
   );
 }
 
+/** Hộp thoại gửi hóa đơn qua email. */
 function EmailDialog({ orderId, documentName, buildAttachment, onClose, onSent }: { orderId: string; documentName: string; buildAttachment: () => Promise<{ kind: View; contentBase64: string } | undefined>; onClose: () => void; onSent: (message: string) => void }): React.JSX.Element {
   const [attach, setAttach] = useState(true);
   const [to, setTo] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Gửi yêu cầu lên server. */
   async function send(): Promise<void> {
     setError(null);
     const address = to.trim();

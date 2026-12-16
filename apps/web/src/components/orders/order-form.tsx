@@ -1,3 +1,5 @@
+// Biểu mẫu tạo đơn.
+
 "use client";
 
 import { ArrowLeft, CheckCircle2, MapPin, Plus, Truck } from "lucide-react";
@@ -149,10 +151,12 @@ const ORDER_ATTEMPT_KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const ORDER_ATTEMPT_FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
 const ORDER_ATTEMPT_USER_FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
 
+/** Kiểm tra giá trị là object thường. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Đọc và kiểm tra dữ liệu đã lưu. */
 function parseStoredOrderAttempt(raw: string): StoredOrderAttempt {
   let parsed: unknown;
   try {
@@ -240,6 +244,7 @@ function parseStoredOrderAttempt(raw: string): StoredOrderAttempt {
   return { kind: "unreadable", ...(key ? { key } : {}) };
 }
 
+/** Đọc lần tạo đơn đã lưu. */
 function readStoredOrderAttempt(): StoredOrderAttempt | null {
   const storageKeys = [
     { getStorage: () => window.sessionStorage, key: CREATE_ORDER_IDEMPOTENCY_SNAPSHOT_STORAGE_KEY },
@@ -264,8 +269,10 @@ function readStoredOrderAttempt(): StoredOrderAttempt | null {
   const keys = new Set(attempts.map((attempt) => attempt.key));
   if (keys.size > 1) return { kind: "unreadable" };
 
+  /** Bản chụp yêu cầu tạo đơn đã lưu. */
   const snapshot = attempts.find((attempt) => attempt.kind === "snapshot");
   if (snapshot?.kind === "snapshot") {
+    /** Tiêu đề và mô tả trang. */
     const metadata = attempts.filter((attempt) => attempt !== snapshot);
     if (metadata.length === 0 || metadata.some((attempt) => (
       attempt.kind !== "header"
@@ -282,6 +289,7 @@ function readStoredOrderAttempt(): StoredOrderAttempt | null {
 
   const first = attempts[0];
   if (!first) return null;
+  /** Dữ liệu đã lưu có mâu thuẫn nhau. */
   const inconsistent = attempts.some((attempt) => {
     if (attempt.kind !== first.kind || attempt.key !== first.key) return true;
     if (attempt.kind === "legacy" && first.kind === "legacy") {
@@ -298,6 +306,7 @@ function readStoredOrderAttempt(): StoredOrderAttempt | null {
   return inconsistent ? { kind: "unreadable", key: first.key } : first;
 }
 
+/** Kiểm tra hai lần tạo đơn đã lưu có khớp nhau. */
 function storedAttemptsMatch(
   left: StoredOrderAttemptHeader | StoredOrderAttemptSnapshot,
   right: StoredOrderAttempt,
@@ -319,6 +328,7 @@ function storedAttemptsMatch(
   return false;
 }
 
+/** Lưu phần đầu của lần tạo đơn. */
 function persistOrderAttemptHeader(attempt: StoredOrderAttemptHeader): boolean {
   const value = JSON.stringify({
     version: 2,
@@ -345,6 +355,7 @@ function persistOrderAttemptHeader(attempt: StoredOrderAttemptHeader): boolean {
   }
 }
 
+/** Lưu lần tạo đơn để gửi lại không bị trùng. */
 function persistOrderAttempt(attempt: StoredOrderAttemptSnapshot): boolean {
   try {
     window.sessionStorage.setItem(
@@ -382,6 +393,7 @@ function persistOrderAttempt(attempt: StoredOrderAttemptSnapshot): boolean {
   }
 }
 
+/** Xóa lần tạo đơn đã lưu. */
 function clearStoredOrderAttempt(key: string): boolean {
   const storageKeys = [
     { getStorage: () => window.sessionStorage, key: CREATE_ORDER_IDEMPOTENCY_SNAPSHOT_STORAGE_KEY },
@@ -412,11 +424,13 @@ function clearStoredOrderAttempt(key: string): boolean {
   return cleared;
 }
 
+/** Tạo dấu vân tay của yêu cầu tạo đơn. */
 async function fingerprintOrderRequest(requestBody: string): Promise<string> {
   const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(requestBody));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** Đổi biểu mẫu thành chuỗi ổn định để tạo dấu vân tay. */
 function serializeOrderFormForFingerprint({
   form,
   senderSource,
@@ -461,11 +475,13 @@ const SERVICE_OPTIONS = [
   { value: "same_day", label: "Trong ngày (chỉ nội tỉnh)" },
 ];
 
+/** Đổi sang số. */
 function numericValue(value: string): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** Tạo dữ liệu nhập tay từ liên hệ có sẵn. */
 function manualContactFromContact(contact: ContactWithDefaultAddress, address = contact.default_address): ManualContactForm {
   return {
     name: contact.name,
@@ -483,7 +499,10 @@ function manualContactFromContact(contact: ContactWithDefaultAddress, address = 
   };
 }
 
+/** Kiểm tra liên hệ nhập tay. */
 function validateManualContact(contact: ManualContactForm, label: string): string | null {
+  /** Các thông tin còn thiếu. */
+  /** Các thông tin còn thiếu. */
   const missing = [
     !contact.name.trim() ? "họ tên" : null,
     !contact.phone.trim() ? "số điện thoại" : null,
@@ -502,6 +521,7 @@ function validateManualContact(contact: ManualContactForm, label: string): strin
   return null;
 }
 
+/** Kiểm tra địa chỉ đủ để lập tuyến. */
 function validateRoutingAddress(address: Address | null | undefined, label: string): string | null {
   const missing = [
     !address?.ward?.trim() ? "xã/phường" : null,
@@ -544,6 +564,7 @@ interface ManualContactFieldsProps {
   onMapChange: (value: AddressMapValue) => void;
 }
 
+/** Các ô nhập liên hệ bằng tay. */
 function ManualContactFields({
   roleLabel,
   addressLabel,
@@ -551,6 +572,7 @@ function ManualContactFields({
   onChange,
   onMapChange,
 }: ManualContactFieldsProps): React.JSX.Element {
+  /** Cập nhật một trường địa chỉ. */
   function updateAddressField(field: "addressLine" | "province" | "district" | "ward", nextValue: string): void {
     onChange(field, nextValue);
     onMapChange(EMPTY_ADDRESS_PIN);
@@ -596,6 +618,7 @@ function ManualContactFields({
   );
 }
 
+/** Tạo liên hệ từ dữ liệu nhập tay nếu chưa có. */
 async function ensureManualContact({
   input,
   type,
@@ -658,6 +681,7 @@ async function ensureManualContact({
   return resolved;
 }
 
+/** Biểu mẫu tạo đơn. */
 export function NewOrderPage(): React.JSX.Element {
   const router = useRouter();
   const { session } = useAuthSession();
@@ -686,12 +710,15 @@ export function NewOrderPage(): React.JSX.Element {
   useEffect(() => {
     let mounted = true;
 
+    /** Tải danh sách liên hệ. */
     async function loadContacts(): Promise<void> {
       try {
         const page = await apiFetch<Paginated<ContactWithDefaultAddress>>("/api/contacts?pageSize=100");
         if (!mounted) return;
         setContacts(page.items);
+        /** Người gửi đầu tiên để chọn sẵn. */
         const firstSender = page.items.find((contact) => canBeSender(contact.type));
+        /** Người nhận đầu tiên để chọn sẵn. */
         const firstReceiver = page.items.find((contact) => canBeReceiver(contact.type));
         setForm((current) => ({
           ...current,
@@ -713,9 +740,13 @@ export function NewOrderPage(): React.JSX.Element {
     };
   }, []);
 
+  /** Liên hệ người gửi. */
   const senderContacts = useMemo(() => contacts.filter((contact) => canBeSender(contact.type)), [contacts]);
+  /** Liên hệ người nhận. */
   const receiverContacts = useMemo(() => contacts.filter((contact) => canBeReceiver(contact.type)), [contacts]);
+  /** Người gửi đang chọn. */
   const selectedSender = contacts.find((contact) => contact.id === form.senderId);
+  /** Người nhận đang chọn. */
   const selectedReceiver = contacts.find((contact) => contact.id === form.receiverId);
   const weight = numericValue(form.weight);
   const pickupProvince = senderSource === "manual" ? manualSender.province : senderAddress?.province ?? selectedSender?.default_address?.province;
@@ -738,6 +769,7 @@ export function NewOrderPage(): React.JSX.Element {
 
   const [manualDialog, setManualDialog] = useState<{ role: "sender" | "receiver"; draft: ManualContactForm; error: string | null; viaToggle: boolean } | null>(null);
 
+  /** Mở hộp thoại nhập tay. */
   function openManualDialog(role: "sender" | "receiver", draft: ManualContactForm, viaToggle = false): void {
     setManualDialog({ role, draft, error: null, viaToggle });
   }
@@ -757,6 +789,7 @@ export function NewOrderPage(): React.JSX.Element {
     openManualDialog(role, base, true);
   }
 
+  /** Lưu liên hệ nhập tay. */
   function saveManualDialog(): void {
     if (!manualDialog) return;
     const label = manualDialog.role === "sender" ? "người gửi" : "người nhận";
@@ -769,6 +802,7 @@ export function NewOrderPage(): React.JSX.Element {
     setManualDialog(null);
   }
 
+  /** Hủy hộp thoại nhập tay. */
   function cancelManualDialog(): void {
     if (!manualDialog) return;
     const { role, viaToggle } = manualDialog;
@@ -780,11 +814,13 @@ export function NewOrderPage(): React.JSX.Element {
     setManualDialog(null);
   }
 
+  /** Cập nhật một giá trị trên biểu mẫu. */
   function update(field: keyof FormState, value: string): void {
     setForm((current) => ({ ...current, [field]: value }));
     if (formError) setFormError(null);
   }
 
+  /** Xử lý lần tạo đơn còn dang dở. */
   async function confirmAttemptResolution(): Promise<void> {
     if (!attemptResolution || attemptResolution.canConfirm === false) return;
     const attemptKey = attemptResolution.key;
@@ -830,6 +866,7 @@ export function NewOrderPage(): React.JSX.Element {
     setFormError("Đã xác nhận kiểm tra yêu cầu trước. Nhấn Tạo đơn hàng để bắt đầu yêu cầu mới.");
   }
 
+  /** Xử lý khi gửi biểu mẫu. */
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (submitLockRef.current) return;
@@ -838,6 +875,7 @@ export function NewOrderPage(): React.JSX.Element {
     setFormError(null);
 
     let orderCreated = false;
+    /** Gửi yêu cầu tạo đơn đã chuẩn bị, dùng khóa chống tạo trùng. */
     const sendPreparedAttempt = async (attempt: StoredOrderAttemptSnapshot): Promise<void> => {
       idempotencyAttemptRef.current = attempt;
       const created = await apiFetch<{ id: string }>("/api/orders", {
@@ -939,6 +977,7 @@ export function NewOrderPage(): React.JSX.Element {
       const quantity = numericValue(form.quantity);
       const codAmount = numericValue(form.codAmount);
       const declaredValue = numericValue(form.declaredValue);
+      /** Số có quá 2 chữ số thập phân. */
       const hasMoreThanTwoDecimals = (value: number): boolean =>
         Math.abs(value * 100 - Math.round(value * 100)) >= 0.000001;
 

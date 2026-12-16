@@ -1,3 +1,5 @@
+// Màn hình cảnh báo điều phối.
+
 "use client";
 
 import Link from "next/link";
@@ -34,6 +36,7 @@ export function DispatchEscalationPage({ role, orderBasePath }: { role: "admin" 
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
@@ -47,12 +50,14 @@ export function DispatchEscalationPage({ role, orderBasePath }: { role: "admin" 
   }, [view, page]);
   useEffect(() => { void load(); }, [load]);
 
+  /** Mở. */
   function open(item: EscalationItem): void {
     setTarget(item);
     setNote("");
     setModalError(null);
   }
 
+  /** Kiểm tra và gửi biểu mẫu. */
   async function submit(): Promise<void> {
     if (!target) return;
     if (note.trim().length < MIN_ESCALATION_NOTE) { setModalError(`Ghi chú tối thiểu ${MIN_ESCALATION_NOTE} ký tự.`); return; }

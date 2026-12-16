@@ -1,3 +1,5 @@
+// Trang quên mật khẩu.
+
 "use client";
 
 import { ArrowLeft, CheckCircle2, Mail, ShieldCheck } from "lucide-react";
@@ -12,16 +14,19 @@ interface ForgotPasswordResponse {
   error?: string;
 }
 
+/** Che bớt email. */
 function maskEmail(email: string): string {
   const [name, domain] = email.split("@");
   if (!name || !domain) return email;
   return `${name.slice(0, 1)}${"*".repeat(Math.max(2, name.length - 1))}@${domain}`;
 }
 
+/** Đọc dữ liệu trả về. */
 async function readApiPayload(response: Response): Promise<ForgotPasswordResponse | null> {
   return response.json().catch(() => null) as Promise<ForgotPasswordResponse | null>;
 }
 
+/** Trang quên mật khẩu. */
 export default function ForgotPasswordPage(): React.JSX.Element {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -34,6 +39,7 @@ export default function ForgotPasswordPage(): React.JSX.Element {
 
   useEffect(() => {
     if (cooldown <= 0) return;
+    /** Hẹn giờ trì hoãn, tránh gọi liên tục. */
     const timer = window.setTimeout(
       () => setCooldown((current) => Math.max(0, current - 1)),
       1000,
@@ -41,6 +47,7 @@ export default function ForgotPasswordPage(): React.JSX.Element {
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
+  /** Gửi mã OTP tới email. */
   async function sendOtp(): Promise<void> {
     setError(null);
     setMessage(null);
@@ -80,6 +87,7 @@ export default function ForgotPasswordPage(): React.JSX.Element {
     }
   }
 
+  /** Kiểm tra mã OTP. */
   async function verifyOtp(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);

@@ -1,3 +1,5 @@
+// Biểu mẫu khách tạo đơn.
+
 "use client";
 
 import { useState } from "react";
@@ -12,10 +14,13 @@ import { ShippingPaymentFields } from "@/components/payments/shipping-payment-fi
 import { describeQuote, useShippingQuote } from "@/lib/use-shipping-quote";
 import type { ShippingFeePayer, ShippingPaymentMethod } from "@/lib/shipping-payment";
 
+/** Địa chỉ. */
 type Address = AddressMapValue & { name: string; phone: string; addressLine: string; province: string; district: string; ward: string; email?: string };
+/** Vị trí bản đồ để trống. */
 const EMPTY_PIN: AddressMapValue = { latitude: null, longitude: null, place_id: null, formatted_address: null, location_source: null };
 const EMPTY_ADDRESS: Address = { name: "", phone: "", addressLine: "", province: "", district: "", ward: "", ...EMPTY_PIN };
 
+/** Phần nhập địa chỉ. */
 function AddressSection({ title, value, onChange, recipient = false }: { title: string; value: Address; onChange: (value: Address) => void; recipient?: boolean }): React.JSX.Element {
   return <section className="space-y-4 rounded-dt border border-dt-border bg-dt-panel p-5">
     <h2 className="text-base font-semibold">{title}</h2>
@@ -33,6 +38,7 @@ function AddressSection({ title, value, onChange, recipient = false }: { title: 
   </section>;
 }
 
+/** Biểu mẫu khách tạo đơn. */
 export function GuestOrderForm(): React.JSX.Element {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -66,6 +72,7 @@ export function GuestOrderForm(): React.JSX.Element {
     items: [{ weight: Number(weight) || undefined, length: Number(length) || undefined, width: Number(width) || undefined, height: Number(height) || undefined, quantity: Number(quantity) || 1 }],
   });
 
+  /** Gửi mã OTP tới email. */
   async function sendOtp() {
     setError(""); setMessage(""); setBusy(true);
     try {
@@ -75,6 +82,7 @@ export function GuestOrderForm(): React.JSX.Element {
     finally { setBusy(false); }
   }
 
+  /** Kiểm tra và gửi biểu mẫu. */
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setMessage("");
     if (!sender.province || !sender.ward || !receiver.province || !receiver.ward) {

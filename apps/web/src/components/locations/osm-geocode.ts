@@ -1,3 +1,5 @@
+// Tìm tọa độ địa chỉ qua API của hệ thống.
+
 import { apiFetch } from "@/lib/api-client";
 
 /**
@@ -9,6 +11,7 @@ export interface ReverseGeocodeResult {
   placeId: string | null;
 }
 
+/** Kết quả tìm tọa độ. */
 export interface AddressSearchResult {
   latitude: number;
   longitude: number;
@@ -18,6 +21,7 @@ export interface AddressSearchResult {
   levelIndex: number;
 }
 
+/** Kết quả kèm lý do khi không tìm được. */
 export interface AddressSearchOutcome {
   result: AddressSearchResult | null;
   /** Lý do lỗi kết nối/dịch vụ (khác với "tìm không thấy"); null khi dịch vụ trả lời bình thường. */
@@ -49,6 +53,7 @@ export async function searchAddressOsm(queries: Array<{ query: string; coarse: b
   return { result: null, error: lastError };
 }
 
+/** Đổi tọa độ thành địa chỉ. */
 export async function reverseGeocodeOsm(latitude: number, longitude: number): Promise<ReverseGeocodeResult | null> {
   try {
     const data = await apiFetch<{ result: ReverseGeocodeResult | null }>(`/api/geocode/reverse?lat=${latitude}&lon=${longitude}`);

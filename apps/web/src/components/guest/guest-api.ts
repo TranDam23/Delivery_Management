@@ -1,3 +1,4 @@
+/** Gọi API không cần đăng nhập. */
 export async function guestPost<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(path, {
     method: "POST",

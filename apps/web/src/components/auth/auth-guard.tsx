@@ -1,3 +1,5 @@
+// Chặn truy cập khi chưa đăng nhập hoặc sai vai trò.
+
 "use client";
 
 import type { RoleCode } from "@delivery/shared";
@@ -20,6 +22,7 @@ export function AuthGuard({ children, allowedRole, allowedRoles }: AuthGuardProp
   const router = useRouter();
   const pathname = usePathname() ?? "/";
   const { session, retry } = useAuthSession();
+  /** Mã phiên hoặc mã xác thực hiện tại. */
   const token = useSyncExternalStore(subscribeAuthToken, getToken, () => null);
   const user = token && session.token === token ? session.user : null;
   const roleNotAllowed = user

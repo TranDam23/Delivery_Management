@@ -1,6 +1,9 @@
+// Trang tra lại mã vận đơn.
+
 import Link from "next/link";
 import { GuestOrderLookup } from "@/components/guest/guest-order-lookup";
 
+/** Trang tra lại mã vận đơn. */
 export default function GuestOrderLookupPage(): React.JSX.Element {
   return <main className="min-h-screen bg-dt-bg px-4 py-10 text-dt-text"><div className="mx-auto max-w-xl">
     <Link href="/" className="text-sm text-dt-yellow">← Trang chủ</Link>

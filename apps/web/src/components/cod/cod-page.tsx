@@ -1,3 +1,5 @@
+// Màn hình thu hộ và đối soát.
+
 "use client";
 
 import Link from "next/link";
@@ -14,6 +16,7 @@ import { formatDateTime, formatVnd } from "@/lib/order-ui";
 interface CodPageResult { items: CodListItem[]; total: number; page: number; pageSize: number; feePercent?: number; feeMin?: number }
 type Filter = "all" | CodState;
 
+/** Màn hình thu hộ và đối soát. */
 export function CodPage({ canReconcile = false, canOpenOrder = !canReconcile }: { canReconcile?: boolean; canOpenOrder?: boolean }): React.JSX.Element {
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<Filter>("all");
@@ -29,6 +32,7 @@ export function CodPage({ canReconcile = false, canOpenOrder = !canReconcile }: 
   const [remitAccount, setRemitAccount] = useState("");
   const [remitNote, setRemitNote] = useState("");
   const [remitError, setRemitError] = useState<string | null>(null);
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     const version = requestVersion.current + 1;
     requestVersion.current = version;
@@ -47,8 +51,10 @@ export function CodPage({ canReconcile = false, canOpenOrder = !canReconcile }: 
   }, [page, filter]);
   useEffect(() => { void load(); }, [load]);
   const items = result?.items ?? [];
+  /** Tổng số trang. */
   const pageTotal = items.reduce((sum, item) => sum + item.amount, 0);
 
+  /** Xuất danh sách thu hộ. */
   async function exportCod() {
     setExporting(true);
     setError(null);
@@ -58,6 +64,7 @@ export function CodPage({ canReconcile = false, canOpenOrder = !canReconcile }: 
     finally { setExporting(false); }
   }
 
+  /** Mở hộp thoại chuyển tiền. */
   function openRemit(item: CodListItem) {
     setRemitTarget(item);
     setRemitMethod("bank_transfer");
@@ -67,6 +74,7 @@ export function CodPage({ canReconcile = false, canOpenOrder = !canReconcile }: 
     setRemitError(null);
   }
 
+  /** Chuyển trả tiền thu hộ cho người gửi. */
   async function remit() {
     if (!remitTarget) return;
     if (remitMethod === "bank_transfer" && !remitReference.trim()) { setRemitError("Chuyển khoản phải ghi mã giao dịch ngân hàng để đối chiếu."); return; }
@@ -84,6 +92,7 @@ export function CodPage({ canReconcile = false, canOpenOrder = !canReconcile }: 
     finally { setBusyId(null); }
   }
 
+  /** Xác nhận đã đối soát tiền thu hộ. */
   async function reconcile(item: CodListItem) {
     if (!window.confirm(`Xác nhận đã đối chiếu ${formatVnd(item.amount)} COD của đơn ${item.trackingCode}? Sau đối soát, hãy chuyển tiền cho người gửi rồi bấm "Ghi nhận đã chuyển trả".`)) return;
     setBusyId(item.id);

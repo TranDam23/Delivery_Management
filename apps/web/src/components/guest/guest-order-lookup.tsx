@@ -1,3 +1,5 @@
+// Biểu mẫu tra lại đơn của khách.
+
 "use client";
 
 import { useState } from "react";
@@ -7,6 +9,7 @@ import { guestPost } from "./guest-api";
 
 type FoundOrder = { tracking_code: string; created_at: string; cod_amount: number; cod_status: "pending" | "collected" | "reconciled"; total_fee: number; shipping_fee_payer: "sender" | "receiver" | null; shipping_payment_method: "cash" | "vietqr" | "momo" | null; shipping_payment_status: "pending" | "paid" };
 
+/** Biểu mẫu tra lại đơn của khách. */
 export function GuestOrderLookup(): React.JSX.Element {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -19,6 +22,7 @@ export function GuestOrderLookup(): React.JSX.Element {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  /** Gửi mã OTP tới email. */
   async function sendOtp() {
     setBusy(true); setError(""); setMessage(""); setItems(null); setLookupToken("");
     try {
@@ -28,6 +32,7 @@ export function GuestOrderLookup(): React.JSX.Element {
     finally { setBusy(false); }
   }
 
+  /** Tải một trang dữ liệu. */
   async function loadPage(nextPage: number, token = lookupToken) {
     setBusy(true); setError("");
     try {
@@ -43,6 +48,7 @@ export function GuestOrderLookup(): React.JSX.Element {
     finally { setBusy(false); }
   }
 
+  /** Tra cứu. */
   function lookup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void loadPage(1);

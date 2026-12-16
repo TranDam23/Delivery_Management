@@ -1,6 +1,9 @@
+// Bảng điều phối.
+
 import { RoleCode } from "@delivery/shared";
 import { RoleDashboard } from "@/components/dashboard/role-dashboard";
 
+/** Bảng điều phối. */
 export default function DispatcherDashboardPage(): React.JSX.Element {
   return (
     <RoleDashboard

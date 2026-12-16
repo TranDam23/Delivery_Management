@@ -1,3 +1,5 @@
+// Tổng quan kho.
+
 "use client";
 
 import {
@@ -52,10 +54,12 @@ interface DayBucket {
   outbound: number;
 }
 
+/** Khóa theo ngày. */
 function dayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+/** Thời gian đã chờ, dạng chữ. */
 function waitLabel(fromIso: string, now: number): string {
   const minutes = Math.max(0, Math.round((now - Date.parse(fromIso)) / 60000));
   if (minutes < 60) return `${minutes} phút`;
@@ -64,6 +68,7 @@ function waitLabel(fromIso: string, now: number): string {
   return `${Math.floor(hours / 24)} ngày ${hours % 24} giờ`;
 }
 
+/** Tên cấp độ. */
 function levelLabel(level: string | undefined): string {
   if (level === WarehouseLevelCode.REGIONAL) return "Trung tâm khai thác vùng";
   if (level === WarehouseLevelCode.PROVINCE) return "Kho cấp tỉnh";
@@ -79,6 +84,7 @@ const STATE_TEXT: Record<LegState, string> = {
   OTHER: "",
 };
 
+/** Tab ứng với trạng thái chặng. */
 function tabForState(state: LegState): string {
   return state === "OUTBOUND" || state === "HOLDING" ? "outbound" : "inbound";
 }
@@ -180,10 +186,14 @@ export function WarehouseOverviewPage(): React.JSX.Element {
     void load();
   }, [load]);
 
+  /** Các trạng thái. */
   const states = useMemo(() => computeLegStates(legs, warehouse?.id), [legs, warehouse?.id]);
+  /** Xác định trạng thái xử lý của một chặng. */
   const stateOf = useCallback((leg: WarehouseOperationLeg): LegState => states.get(leg.id) ?? "OTHER", [states]);
 
+  /** Số liệu tóm tắt. */
   const summary = useMemo(() => {
+    /** Số lượng. */
     const count = (list: LegState[]) => legs.filter((leg) => list.includes(stateOf(leg))).length;
     return {
       inbound: count(["INBOUND", "RETURN_INBOUND"]),
@@ -195,13 +205,17 @@ export function WarehouseOverviewPage(): React.JSX.Element {
     };
   }, [legs, stateOf]);
 
+  /** Danh sách sự kiện. */
   const events = useMemo<EventWithLeg[]>(() => legs
     .flatMap((leg) => leg.warehouse_events.map((event) => ({ ...event, leg })))
     .sort((a, b) => b.event_time.localeCompare(a.event_time)), [legs]);
 
+  /** Ngày hôm nay. */
   const today = useMemo(() => {
     const key = now ? dayKey(new Date(now)) : "";
+    /** Danh sách của hôm nay. */
     const todays = events.filter((event) => dayKey(new Date(event.event_time)) === key);
+    /** Có phải nhập kho hàng giao không thành quay về. */
     const isReturnIntake = (event: EventWithLeg) =>
       event.event_type === WarehouseEventType.INBOUND && event.leg.leg_type === ShipmentLegType.LAST_MILE;
     return {
@@ -212,6 +226,7 @@ export function WarehouseOverviewPage(): React.JSX.Element {
     };
   }, [events, now]);
 
+  /** Các ngày trên biểu đồ. */
   const days = useMemo<DayBucket[]>(() => {
     if (!now) return [];
     const buckets: DayBucket[] = [];
@@ -237,6 +252,7 @@ export function WarehouseOverviewPage(): React.JSX.Element {
     return buckets;
   }, [events, now]);
 
+  /** Các chặng đang chờ xử lý. */
   const waiting = useMemo(() => legs
     .filter((leg) => ACTIONABLE_STATES.includes(stateOf(leg)) || stateOf(leg) === "HOLDING")
     .sort((a, b) => a.updated_at.localeCompare(b.updated_at))

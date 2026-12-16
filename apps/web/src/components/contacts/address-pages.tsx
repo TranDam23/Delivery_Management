@@ -1,3 +1,5 @@
+// Các màn hình địa chỉ của liên hệ.
+
 "use client";
 
 import { ArrowLeft, CheckCircle2, LoaderCircle, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
@@ -25,16 +27,19 @@ interface AddressResponse {
   items: Address[];
 }
 
+/** Ghép địa chỉ thành chuỗi. */
 function addressText(address: Address): string {
   return [address.address_line, address.ward, address.district, address.province].filter(Boolean).join(", ");
 }
 
+/** Các màn hình địa chỉ của liên hệ. */
 export function AddressListPage({ contactId }: { contactId: string }): React.JSX.Element {
   const [result, setResult] = useState<AddressResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Tải danh sách địa chỉ. */
   const loadAddresses = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
@@ -51,6 +56,7 @@ export function AddressListPage({ contactId }: { contactId: string }): React.JSX
     void loadAddresses();
   }, [loadAddresses]);
 
+  /** Xử lý xóa. */
   async function handleDelete(address: Address): Promise<void> {
     if (!window.confirm(`Bạn có chắc muốn xóa địa chỉ "${addressText(address)}" không?`)) return;
 
@@ -92,6 +98,7 @@ interface AddressFormState extends AddressMapValue {
 const INITIAL_ADDRESS: AddressFormState = { recipient_name: "", phone: "", address_line: "", ward: "", district: "", province: "", latitude: null, longitude: null, place_id: null, formatted_address: null, location_source: null, is_default: false };
 const EMPTY_ADDRESS_PIN: AddressMapValue = { latitude: null, longitude: null, place_id: null, formatted_address: null, location_source: null };
 
+/** Biểu mẫu thêm hoặc sửa địa chỉ. */
 export function AddressFormPage({ contactId, addressId }: { contactId: string; addressId?: string }): React.JSX.Element {
   const router = useRouter();
   const editing = Boolean(addressId);
@@ -103,6 +110,7 @@ export function AddressFormPage({ contactId, addressId }: { contactId: string; a
 
   useEffect(() => {
     let mounted = true;
+    /** Tải liên hệ và địa chỉ. */
     async function loadContactAndAddress(): Promise<void> {
       try {
         const result = await apiFetch<AddressResponse>(`/api/contacts/${encodeURIComponent(contactId)}/addresses`);
@@ -126,6 +134,7 @@ export function AddressFormPage({ contactId, addressId }: { contactId: string; a
     return () => { mounted = false; };
   }, [addressId, contactId]);
 
+  /** Cập nhật một giá trị trên biểu mẫu. */
   function update(field: keyof AddressFormState, value: string | number | boolean | null): void {
     setForm((current) => {
       const addressTextChanged = ["address_line", "ward", "district", "province"].includes(field)
@@ -135,6 +144,7 @@ export function AddressFormPage({ contactId, addressId }: { contactId: string; a
     setError(null);
   }
 
+  /** Xử lý khi gửi biểu mẫu. */
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const schema = editing ? updateAddressSchema : createAddressSchema;
@@ -169,10 +179,12 @@ export function AddressFormPage({ contactId, addressId }: { contactId: string; a
   );
 }
 
+/** Màn hình thêm địa chỉ. */
 export function NewAddressPage({ contactId }: { contactId: string }): React.JSX.Element {
   return <AddressFormPage contactId={contactId} />;
 }
 
+/** Màn hình sửa địa chỉ. */
 export function EditAddressPage({ contactId, addressId }: { contactId: string; addressId: string }): React.JSX.Element {
   return <AddressFormPage contactId={contactId} addressId={addressId} />;
 }

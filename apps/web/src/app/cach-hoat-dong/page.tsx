@@ -1,6 +1,9 @@
+// Trang giới thiệu cách hoạt động.
+
 import type { Metadata } from "next";
 import { PublicInfoPage, SectionTitle } from "@/components/layout/public-info-page";
 
+/** Tiêu đề và mô tả trang. */
 export const metadata: Metadata = {
   title: "Cách hoạt động | DeliverTrust",
   description: "Quy trình một đơn hàng đi qua DeliverTrust: tạo đơn, lấy hàng, nhập kho, trung chuyển, giao hàng và đối soát.",
@@ -47,6 +50,7 @@ const ROLES = [
   { role: "Admin", detail: "Quản lý tài khoản, khu vực, bảng giá, kho và đối soát toàn hệ thống." },
 ] as const;
 
+/** Trang giới thiệu cách hoạt động. */
 export default function HowItWorksPage(): React.JSX.Element {
   return (
     <PublicInfoPage

@@ -1,3 +1,5 @@
+// Gán kho cho người dùng.
+
 "use client";
 
 import { CheckCircle2, RefreshCw, Settings2, Warehouse as WarehouseIcon } from "lucide-react";
@@ -49,7 +51,9 @@ const ROLE_OPTIONS: Array<{ code: string; label: string }> = [
   { code: RoleCode.WAREHOUSE_STAFF, label: "Nhân viên kho" },
   { code: RoleCode.ADMIN, label: "Quản trị viên" },
 ];
+/** Tên tiếng Việt của trạng thái. */
 const STATUS_LABEL: Record<string, string> = { active: "Hoạt động", inactive: "Ngưng hoạt động", suspended: "Đã khóa" };
+/** Các lựa chọn trạng thái. */
 const STATUS_OPTIONS = [
   { code: "", label: "Tất cả trạng thái" },
   { code: "active", label: "Hoạt động" },
@@ -61,14 +65,17 @@ const USER_LIST_GRID_COLUMNS = "grid-cols-[minmax(150px,1.35fr)_120px_135px_90px
 const OPERATIONAL_ROLES: ReadonlySet<string> = new Set([RoleCode.DISPATCHER, RoleCode.DELIVERY_STAFF, RoleCode.WAREHOUSE_STAFF]);
 const USERS_PAGE_SIZE = 10;
 
+/** Lấy bản ghi quan hệ, dù là mảng hay object. */
 function relationValue<T>(value: T | T[] | null): T | null {
   return Array.isArray(value) ? value[0] ?? null : value;
 }
 
+/** Mã vai trò. */
 function roleCode(user: AdminUser): string | null {
   return relationValue(user.roles)?.code ?? null;
 }
 
+/** Tên tiếng Việt của vai trò. */
 function roleLabel(code: string | null): string {
   if (code === RoleCode.DISPATCHER) return "Điều phối viên";
   if (code === RoleCode.DELIVERY_STAFF) return "Nhân viên giao nhận";
@@ -77,6 +84,7 @@ function roleLabel(code: string | null): string {
   return "Khách hàng";
 }
 
+/** Chuỗi hiển thị của một kho. */
 function warehouseLabel(warehouse: AssignedWarehouse | null): string {
   if (!warehouse) return "Chưa được gán kho";
   const level = warehouse.warehouse_level === WarehouseLevelCode.REGIONAL
@@ -87,6 +95,7 @@ function warehouseLabel(warehouse: AssignedWarehouse | null): string {
   return `${warehouse.code} · ${warehouse.name} · ${level}`;
 }
 
+/** Gán kho cho người dùng. */
 export function UserWarehouseAssignmentPage(): React.JSX.Element {
   const searchParams = useSearchParams();
   const requestedRole = searchParams.get("role") ?? "";
@@ -114,6 +123,7 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
   const [pendingRole, setPendingRole] = useState<{ user: AdminUser; roleCode: string } | null>(null);
   const [pendingUnassign, setPendingUnassign] = useState<{ user: AdminUser; warehouseName: string } | null>(null);
 
+  /** Tải dữ liệu. */
   const loadData = useCallback(async (
     requestedPage: number,
     requestedSearch: string,
@@ -143,6 +153,7 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
+    /** Hẹn giờ hủy. */
     const timeout = window.setTimeout(() => {
       setDebouncedSearch(search.trim());
       setPage(1);
@@ -167,6 +178,7 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
   const firstResult = pagination.total === 0 ? 0 : (page - 1) * pagination.limit + 1;
   const lastResult = Math.min(page * pagination.limit, pagination.total);
 
+  /** Các kho phù hợp với vai trò. */
   function warehousesForRole(roleCode: string): AssignedWarehouse[] {
     if (roleCode === RoleCode.DISPATCHER) {
       return warehouses.filter((warehouse) => warehouse.warehouse_level === WarehouseLevelCode.PROVINCE);
@@ -177,6 +189,7 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
     return warehouses;
   }
 
+  /** Gửi thay đổi của người dùng. */
   async function patchUser(user: AdminUser, body: Record<string, unknown>, success: string): Promise<void> {
     setBusyId(user.id);
     setError(null);
@@ -192,6 +205,7 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
     }
   }
 
+  /** Tạo tài khoản. */
   async function createUser(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     setError(null);
@@ -220,6 +234,7 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
     }
   }
 
+  /** Lưu việc gán kho. */
   async function saveAssignment(user: AdminUser): Promise<void> {
     const selectedWarehouseId = drafts[user.id] || null;
     setBusyId(user.id);
@@ -345,6 +360,7 @@ export function UserWarehouseAssignmentPage(): React.JSX.Element {
                           onChange={(warehouseId) => setDrafts((current) => ({ ...current, [user.id]: warehouseId }))}
                           onRequestClear={() => {
                             if (!drafts[user.id]) return;
+                            /** Kho đang được chọn. */
                             const selectedWarehouse = warehouses.find((warehouse) => warehouse.id === drafts[user.id]);
                             setPendingUnassign({
                               user,
