@@ -1,3 +1,6 @@
+// Kiểu dữ liệu tiến độ vận chuyển của đơn.
+
+/** Giai đoạn hiện tại của đơn. */
 export type ProgressPhase =
   | "NOT_PICKED_UP" // Hàng còn ở người gửi, chưa lấy
   | "PICKING_UP" // Shipper đang đi lấy hàng
@@ -8,6 +11,7 @@ export type ProgressPhase =
   | "COMPLETED" // Đã giao xong (hoặc đã hoàn xong)
   | "CANCELLED";
 
+/** Một chặng trong tiến độ. */
 export interface ProgressLeg {
   sequence: number;
   type: "PICKUP" | "TRANSFER" | "LAST_MILE";
@@ -21,6 +25,7 @@ export interface ProgressLeg {
   attemptNo: number;
 }
 
+/** Tiến độ tổng thể của đơn. */
 export interface OrderProgress {
   phase: ProgressPhase;
   /** Đơn đang trong tuyến hoàn hàng. */

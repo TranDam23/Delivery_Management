@@ -1,9 +1,14 @@
+// Kiểm tra dữ liệu khách tạo đơn không cần tài khoản.
+
 import { z } from "zod";
 import { DIMENSIONS_REQUIRED_MESSAGE, dimensionsRequired, WEIGHT_REQUIRED_MESSAGE } from "@/lib/item-types";
 import { shippingFeePayerSchema, shippingPaymentMethodSchema } from "@/lib/shipping-payment";
 
+/** Email hợp lệ. */
 export const guestEmailSchema = z.string().trim().toLowerCase().email().max(254);
+/** Số điện thoại 10 chữ số bắt đầu bằng 0. */
 export const guestPhoneSchema = z.string().regex(/^0\d{9}$/, "Số điện thoại phải có 10 chữ số và bắt đầu bằng 0.");
+/** Thông tin người và địa chỉ. */
 const addressSchema = z.object({
   name: z.string().trim().min(2).max(100),
   phone: guestPhoneSchema,
@@ -18,6 +23,7 @@ const addressSchema = z.object({
   formatted_address: z.string().max(500).nullable().optional(),
   location_source: z.enum(["MAP_PIN", "PLACES", "GEOCODED", "DEVICE_GPS"]).nullable().optional(),
 });
+/** Dữ liệu tạo đơn của khách. */
 export const guestOrderSchema = z.object({
   email: guestEmailSchema,
   otp: z.string().trim().regex(/^\d{6,8}$/, "Mã OTP không hợp lệ."),
@@ -47,6 +53,7 @@ export const guestOrderSchema = z.object({
   }),
 });
 
+/** Dữ liệu khách tra cứu đơn. */
 export const guestLookupSchema = z.object({
   email: guestEmailSchema,
   phone: guestPhoneSchema.optional(),

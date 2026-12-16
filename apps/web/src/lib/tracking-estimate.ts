@@ -1,13 +1,17 @@
+// Ước tính vùng và thời gian giao.
+
 import { normalizeArea } from "@/lib/shipment-routing";
 
 /** Phạm vi tuyến như cách bưu chính phân vùng: nội tỉnh, nội vùng, liên vùng. */
 export type RouteZone = "same_province" | "same_region" | "inter_region";
 
+/** Tỉnh và vùng của kho. */
 export interface ZoneWarehouse {
   province: string | null;
   region_code: string | null;
 }
 
+/** Xác định tuyến là nội tỉnh, nội vùng hay liên vùng. */
 export function routeZone(pickup: ZoneWarehouse | null | undefined, delivery: ZoneWarehouse | null | undefined): RouteZone | null {
   if (!pickup || !delivery) return null;
   if (normalizeArea(pickup.province) && normalizeArea(pickup.province) === normalizeArea(delivery.province)) return "same_province";
@@ -23,6 +27,7 @@ const SERVICE_HOURS = {
   standard: { same_province: 48, same_region: 72, inter_region: 120 },
   express: { same_province: 24, same_region: 36, inter_region: 60 },
 } as const;
+/** Số giờ ước tính mặc định theo dịch vụ. */
 const FALLBACK_HOURS = { standard: 72, express: 24 } as const;
 
 /** Mốc giao dự kiến: ưu tiên ngày hẹn của đơn, sau đó suy từ dịch vụ + tuyến. */

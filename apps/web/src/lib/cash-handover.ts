@@ -1,7 +1,10 @@
+// Kiểu dữ liệu cho việc nhân viên giao hàng nộp tiền về bưu cục.
+
 import { RoleCode, type AuthTokenPayload } from "@delivery/shared";
 import { getUserOperationalScope } from "@/lib/dispatcher-scope";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Một khoản tiền trong phiếu nộp. */
 export interface HandoverItem {
   orderId: string;
   trackingCode: string;
@@ -21,6 +24,7 @@ export interface ShipperHolding {
   oldestCollectedAt: string | null;
 }
 
+/** Tóm tắt một phiếu nộp tiền. */
 export interface HandoverSummary {
   id: string;
   status: "pending" | "confirmed" | "rejected";
@@ -36,6 +40,7 @@ export interface HandoverSummary {
   items: HandoverItem[];
 }
 
+/** Tên tiếng Việt của trạng thái phiếu. */
 export const HANDOVER_STATUS_LABEL: Record<HandoverSummary["status"], string> = {
   pending: "Chờ bưu cục xác nhận",
   confirmed: "Bưu cục đã nhận tiền",

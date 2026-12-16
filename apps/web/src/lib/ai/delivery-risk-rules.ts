@@ -1,3 +1,5 @@
+// Chấm điểm rủi ro giao trễ bằng quy tắc, không cần AI.
+
 import { OrderStatusCode, ShipmentLegStatusCode, ShipmentLegType } from "@delivery/shared";
 import { estimateDeliveryDate, type RouteZone } from "@/lib/tracking-estimate";
 
@@ -10,6 +12,7 @@ import { estimateDeliveryDate, type RouteZone } from "@/lib/tracking-estimate";
 
 export type RiskLevel = "low" | "medium" | "high";
 
+/** Dữ liệu một chặng vận chuyển để chấm rủi ro. */
 export interface RiskLegInput {
   legType: string;
   status: string;
@@ -22,6 +25,7 @@ export interface RiskLegInput {
   updatedAt: string | null;
 }
 
+/** Dữ liệu một đơn để chấm rủi ro. */
 export interface RiskOrderInput {
   id: string;
   trackingCode: string;
@@ -36,14 +40,17 @@ export interface RiskOrderInput {
   legs: RiskLegInput[];
 }
 
+/** Tình trạng chặng giao cuối. */
 export type LastMileState = "none" | "unassigned" | "assigned" | "in_progress" | "failed" | "completed";
 
+/** Tiến độ chặng giao cuối. */
 export interface LastMileProgress {
   state: LastMileState;
   attempts: number;
   hoursSinceAssigned: number | null;
 }
 
+/** Kết quả đánh giá rủi ro của một đơn. */
 export interface RiskAssessment {
   orderId: string;
   trackingCode: string;
@@ -63,26 +70,32 @@ export interface RiskAssessment {
   hoursSinceUpdate: number;
 }
 
+/** Số mili giây trong một giờ. */
 const HOUR_MS = 60 * 60 * 1000;
 
+/** Đổi điểm rủi ro thành mức: từ 70 là cao, từ 40 là trung bình. */
 export function riskLevelFromScore(score: number): RiskLevel {
   if (score >= 70) return "high";
   if (score >= 40) return "medium";
   return "low";
 }
 
+/** Số giờ giữa hai thời điểm. */
 function hoursBetween(from: number, to: number): number {
   return (to - from) / HOUR_MS;
 }
 
+/** Làm tròn số giờ còn 1 chữ số thập phân. */
 function roundHours(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+/** Các chặng đi còn hiệu lực (không phải hoàn hàng, chưa hủy). */
 function activeForwardLegs(order: RiskOrderInput): RiskLegInput[] {
   return order.legs.filter((leg) => !leg.isReturn && leg.status !== ShipmentLegStatusCode.CANCELLED);
 }
 
+/** Xác định tiến độ chặng giao cuối của đơn. */
 export function lastMileProgress(order: RiskOrderInput, now: number): LastMileProgress {
   const lastMile = order.legs
     .filter((leg) => leg.legType === ShipmentLegType.LAST_MILE && !leg.isReturn && leg.status !== ShipmentLegStatusCode.CANCELLED)
@@ -205,6 +218,7 @@ export function assessOrderByRules(order: RiskOrderInput, now: number): RiskAsse
   };
 }
 
+/** Phân nhóm tiền thu hộ. */
 export function codBucket(amount: number): "none" | "under_1m" | "1m_to_5m" | "over_5m" {
   if (!(amount > 0)) return "none";
   if (amount < 1_000_000) return "under_1m";

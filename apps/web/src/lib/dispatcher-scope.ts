@@ -1,12 +1,16 @@
+// Xác định phạm vi tỉnh và kho mà người dùng được thao tác.
+
 import { RoleCode, WarehouseLevelCode, type AuthTokenPayload } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { normalizeArea } from "@/lib/shipment-routing";
 
+/** Phạm vi tỉnh của điều phối viên. */
 export interface DispatcherProvinceScope {
   province: string | null;
   error: string | null;
 }
 
+/** Kho được gán cho người dùng. */
 export interface UserWarehouseScope {
   warehouseId: string | null;
   province: string | null;
@@ -14,6 +18,7 @@ export interface UserWarehouseScope {
   error: string | null;
 }
 
+/** Phạm vi kho khi vận hành. */
 export interface OperationalWarehouseScope {
   warehouseId: string | null;
   province: string | null;
@@ -106,6 +111,7 @@ export async function getUserOperationalScope(auth: AuthTokenPayload): Promise<O
   };
 }
 
+/** Thông tin kho cần để kiểm tra phạm vi. */
 export interface ScopeWarehouse {
   id: string;
   province: string | null;

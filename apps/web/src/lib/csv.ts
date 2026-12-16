@@ -1,3 +1,5 @@
+// Tạo file CSV để tải về.
+
 import { NextResponse } from "next/server";
 
 /** Một ô CSV: bọc dấu nháy kép khi có dấu phẩy, xuống dòng hoặc nháy kép; chặn chèn công thức khi mở bằng Excel. */
@@ -10,6 +12,7 @@ function escapeCell(value: unknown): string {
 
 /** Nội dung CSV phân tách bằng dấu phẩy, có BOM UTF-8 để Excel đọc đúng tiếng Việt. */
 export function toCsv(headers: string[], rows: Array<Array<unknown>>): string {
+  /** Ghép tiêu đề và dữ liệu thành các dòng CSV. */
   const lines = [headers, ...rows].map((row) => row.map(escapeCell).join(","));
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }

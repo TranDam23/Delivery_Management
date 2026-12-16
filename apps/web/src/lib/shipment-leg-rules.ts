@@ -1,3 +1,5 @@
+// Quy tắc được phép thao tác trên một chặng.
+
 import {
   ShipmentLegStatusCode,
   ShipmentLegType,
@@ -5,8 +7,10 @@ import {
 } from "@delivery/shared";
 import type { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Client Supabase dùng khóa service. */
 type ServiceClient = ReturnType<typeof getSupabaseServiceClient>;
 
+/** Thông tin chặng cần kiểm tra. */
 export interface LegRuleInput {
   id: string;
   order_id: string;
@@ -18,13 +22,16 @@ export interface LegRuleInput {
   is_return: boolean | null;
 }
 
+/** Kết quả kiểm tra quy tắc. */
 export interface RuleResult {
   error: string | null;
   status: number;
 }
 
+/** Kết quả hợp lệ. */
 const OK: RuleResult = { error: null, status: 200 };
 
+/** Đọc số lần giao tối đa từ cài đặt. */
 export async function getMaxDeliveryAttempts(
   supabase: ServiceClient,
 ): Promise<{ maxAttempts: number; error: string | null }> {

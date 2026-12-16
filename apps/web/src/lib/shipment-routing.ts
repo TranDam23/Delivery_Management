@@ -1,6 +1,9 @@
+// Chọn kho phù hợp theo địa chỉ và tên chặng.
+
 import { ShipmentLegStatusCode, ShipmentLegType } from "@delivery/shared";
 import { distanceMeters, toMapPoint } from "@/lib/geo";
 
+/** Kho dùng để chọn tuyến. */
 export interface RouteWarehouse {
   id: string;
   code: string;
@@ -13,6 +16,7 @@ export interface RouteWarehouse {
   longitude?: number | null;
 }
 
+/** Địa chỉ cần ghép kho. */
 export interface RouteAddress {
   province: string | null;
   district: string | null;
@@ -21,6 +25,7 @@ export interface RouteAddress {
   longitude?: number | null;
 }
 
+/** Hai đầu của một chặng. */
 export interface RouteLegLocation {
   leg_type: string;
   from_warehouse_id: string | null;
@@ -39,6 +44,7 @@ export function normalizeArea(value: string | null | undefined): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
+/** Địa chỉ và kho cùng tỉnh. */
 export function sameProvince(address: RouteAddress, warehouse: RouteWarehouse): boolean {
   const addressProvince = normalizeArea(address.province);
   const warehouseProvince = normalizeArea(warehouse.province);
@@ -52,12 +58,14 @@ export function matchesProvince(value: string | null | undefined, province: stri
   return Boolean(normalizedValue && normalizedProvince && normalizedValue === normalizedProvince);
 }
 
+/** Địa chỉ và kho cùng phường/xã. */
 export function sameWard(address: RouteAddress, warehouse: RouteWarehouse): boolean {
   const addressWard = normalizeArea(address.ward);
   const warehouseWard = normalizeArea(warehouse.ward);
   return Boolean(addressWard && warehouseWard && addressWard === warehouseWard);
 }
 
+/** Địa chỉ và kho cùng quận/huyện. */
 export function sameDistrict(address: RouteAddress, warehouse: RouteWarehouse): boolean {
   const addressDistrict = normalizeArea(address.district);
   const warehouseDistrict = normalizeArea(warehouse.district);
@@ -116,10 +124,12 @@ export function selectNearestWarehouse<T extends RouteWarehouse>(
   warehouses: T[],
 ): T | null {
   const addressPoint = toMapPoint(address.latitude, address.longitude);
+  /** Khoảng cách từ địa chỉ đến kho; vô cực nếu thiếu tọa độ. */
   const distanceTo = (warehouse: T): number => {
     const warehousePoint = toMapPoint(warehouse.latitude, warehouse.longitude);
     return addressPoint && warehousePoint ? distanceMeters(addressPoint, warehousePoint) : Number.POSITIVE_INFINITY;
   };
+  /** Các kho phù hợp, kèm điểm khớp và khoảng cách. */
   const candidates = warehouses
     .map((warehouse) => ({ warehouse, score: warehouseMatchScore(address, warehouse), distance: distanceTo(warehouse) }))
     .filter((candidate): candidate is { warehouse: T; score: number; distance: number } => candidate.score !== null)
@@ -157,6 +167,7 @@ export function legResponsibilityProvince(
   return fromProvince ?? toProvince;
 }
 
+/** Tên tiếng Việt của loại chặng. */
 export function legTypeLabel(legType: string, isReturn = false): string {
   switch (legType) {
     case ShipmentLegType.PICKUP:
@@ -170,6 +181,7 @@ export function legTypeLabel(legType: string, isReturn = false): string {
   }
 }
 
+/** Tên tiếng Việt của trạng thái chặng. */
 export function legStatusLabel(status: string): string {
   switch (status) {
     case ShipmentLegStatusCode.PENDING:

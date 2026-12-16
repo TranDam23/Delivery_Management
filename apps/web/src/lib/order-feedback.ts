@@ -1,9 +1,14 @@
+// Đánh giá và khiếu nại của khách hàng.
+
 import { z } from "zod";
 import { OrderStatusCode } from "@delivery/shared";
 
+/** Các nhóm phản hồi. */
 export const FEEDBACK_CATEGORIES = ["SHIPPER_ATTITUDE", "DELIVERY_TIME", "PACKAGE_CONDITION", "OTHER"] as const;
+/** Kiểu nhóm phản hồi. */
 export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
 
+/** Tên tiếng Việt của nhóm. */
 export const FEEDBACK_CATEGORY_LABEL: Record<FeedbackCategory, string> = {
   SHIPPER_ATTITUDE: "Thái độ shipper",
   DELIVERY_TIME: "Thời gian giao",
@@ -11,8 +16,10 @@ export const FEEDBACK_CATEGORY_LABEL: Record<FeedbackCategory, string> = {
   OTHER: "Khác",
 };
 
+/** Độ dài tối đa của nội dung. */
 export const FEEDBACK_MESSAGE_MAX = 500;
 
+/** Kiểm tra dữ liệu phản hồi. */
 export const customerFeedbackSchema = z.object({
   kind: z.enum(["REVIEW", "COMPLAINT"]),
   rating: z.number().int().min(1).max(5).nullable(),
@@ -23,8 +30,10 @@ export const customerFeedbackSchema = z.object({
     context.addIssue({ code: "custom", path: ["rating"], message: "Đánh giá cần chọn từ 1 đến 5 sao; phản ánh không dùng số sao." });
   }
 });
+/** Dữ liệu phản hồi. */
 export type CustomerFeedbackInput = z.infer<typeof customerFeedbackSchema>;
 
+/** Người phản hồi là người gửi hay người nhận. */
 export type FeedbackAuthorRole = "SENDER" | "RECEIVER";
 
 /** Xác định vai trò của khách trên đơn; null nếu không liên quan tới đơn. */

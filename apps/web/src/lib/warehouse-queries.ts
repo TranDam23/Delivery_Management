@@ -1,6 +1,9 @@
+// Đọc đầy đủ danh sách kho cấp xã đang hoạt động.
+
 import { WarehouseLevelCode, WarehouseStatusCode } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Số dòng đọc mỗi lần. */
 const PAGE_SIZE = 1000;
 
 /**

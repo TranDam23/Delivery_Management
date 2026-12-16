@@ -1,3 +1,5 @@
+// Đọc các đơn đang vận chuyển để chấm rủi ro.
+
 import { RoleCode, type AuthTokenPayload } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getVisibleOrderIds } from "@/lib/order-access";
@@ -7,8 +9,10 @@ import type { RiskLegInput, RiskOrderInput } from "@/lib/ai/delivery-risk-rules"
 
 /** Giới hạn số đơn đang vận chuyển được phân tích mỗi lần để thời gian phản hồi ổn định. */
 export const MAX_RISK_ORDERS = 400;
+/** Số mã đơn tối đa trong một truy vấn. */
 const CHUNK = 150;
 
+/** Dòng đơn hàng đọc từ database. */
 interface OrderRow {
   id: string;
   tracking_code: string;
@@ -22,11 +26,13 @@ interface OrderRow {
   delivery_warehouse: ZoneWarehouse | ZoneWarehouse[] | null;
 }
 
+/** Các cột cần đọc. */
 const ORDER_SELECT = `id, tracking_code, service_type, cod_amount, created_at, updated_at, expected_delivery_date,
   order_statuses!inner(code, name, is_final),
   pickup_warehouse:warehouses!orders_pickup_warehouse_id_fkey(province, region_code),
   delivery_warehouse:warehouses!orders_delivery_warehouse_id_fkey(province, region_code)`;
 
+/** Chia danh sách thành phần nhỏ. */
 function chunked<T>(items: T[]): T[][] {
   const out: T[][] = [];
   for (let index = 0; index < items.length; index += CHUNK) out.push(items.slice(index, index + CHUNK));
@@ -89,6 +95,7 @@ export async function loadActiveOrdersForRisk(auth: AuthTokenPayload): Promise<{
     }
   }
 
+  /** Danh sách đơn đã đổi sang dạng đầu vào chấm rủi ro. */
   const orders = rows.map((row): RiskOrderInput => {
     const status = relationValue(row.order_statuses);
     return {

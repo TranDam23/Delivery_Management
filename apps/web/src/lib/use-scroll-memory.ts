@@ -1,3 +1,5 @@
+// Hook nhớ vị trí cuộn.
+
 "use client";
 
 import { useCallback } from "react";
@@ -11,6 +13,7 @@ export function useScrollMemory(key: string): {
   ref: (element: HTMLElement | null) => void;
   onScroll: (event: React.UIEvent<HTMLElement>) => void;
 } {
+  /** Khôi phục vị trí cuộn khi phần tử xuất hiện. */
   const ref = useCallback((element: HTMLElement | null): void => {
     if (!element) return;
     try {
@@ -21,6 +24,7 @@ export function useScrollMemory(key: string): {
     }
   }, [key]);
 
+  /** Lưu vị trí cuộn. */
   const onScroll = useCallback((event: React.UIEvent<HTMLElement>): void => {
     try {
       window.sessionStorage.setItem(key, String(event.currentTarget.scrollTop));

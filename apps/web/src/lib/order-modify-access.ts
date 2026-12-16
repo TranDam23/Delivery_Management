@@ -1,13 +1,18 @@
+// Quyền sửa và hủy đơn hàng.
+
 import { RoleCode, type AuthTokenPayload } from "@delivery/shared";
 import type { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { checkOrderViewAccess } from "@/lib/order-access";
 import { isOrderLocked } from "@/lib/order-lock";
 import { relationValue } from "@/lib/order-ui";
 
+/** Client Supabase dùng khóa service. */
 type ServiceClient = ReturnType<typeof getSupabaseServiceClient>;
 
+/** Tỉnh và phường của một địa chỉ. */
 type AddressInfo = { province: string | null; ward: string | null };
 
+/** Thông tin đơn cần để xét quyền sửa. */
 export interface ModifiableOrder {
   id: string;
   trackingCode: string;
@@ -19,6 +24,7 @@ export interface ModifiableOrder {
   deliveryAddress: AddressInfo | null;
 }
 
+/** Kết quả xét quyền sửa đơn. */
 export type OrderModifyAccess =
   | { allowed: true; order: ModifiableOrder }
   | { allowed: false; error: string; status: number };

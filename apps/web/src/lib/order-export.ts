@@ -1,6 +1,7 @@
 /** Hàm tìm đơn trong CSDL (search_orders_page_filtered) từ chối trang lớn hơn 100 dòng. */
 export const SEARCH_PAGE_SIZE = 100;
 
+/** Một trang kết quả truy vấn. */
 type PageResult<E> = { data: Array<{ order_id: string | null }> | null; error: E | null };
 
 /** Gom mã đơn qua nhiều trang cho đến khi hết dữ liệu hoặc đủ maxRows. */

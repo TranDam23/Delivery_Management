@@ -1,5 +1,8 @@
+// Tính cước vận chuyển theo vùng, cân nặng và phụ phí địa bàn.
+
 import type { RouteZone } from "@/lib/tracking-estimate";
 
+/** Loại dịch vụ. */
 export type ShippingServiceType = "standard" | "express" | "same_day";
 
 /** Hệ số quy đổi thể tích mặc định (cm³ / kg): kiện cồng kềnh tính theo thể tích. */
@@ -7,6 +10,7 @@ export const VOLUMETRIC_DIVISOR = 6000;
 /** Cước tính theo bậc 0,5 kg như bưu chính: bậc đầu nằm trong cước cơ bản. */
 export const WEIGHT_STEP_KG = 0.5;
 
+/** Biểu giá của một vùng. */
 export interface ZoneTariff {
   /** Cước cơ bản cho bậc cân đầu tiên. */
   base: number;
@@ -14,6 +18,7 @@ export interface ZoneTariff {
   step: number;
 }
 
+/** Phụ phí theo địa bàn. */
 export interface AreaSurcharge {
   province: string;
   /** Phường/xã; để trống nghĩa là áp dụng cho cả tỉnh. */
@@ -23,6 +28,7 @@ export interface AreaSurcharge {
   note: string | null;
 }
 
+/** Toàn bộ cấu hình giá. */
 export interface PricingConfig {
   tariffs: Record<ShippingServiceType, Partial<Record<RouteZone, ZoneTariff>>>;
   weightStepKg: number;
@@ -61,12 +67,14 @@ export const DEFAULT_PRICING_CONFIG: PricingConfig = {
   surcharges: [],
 };
 
+/** Tên tiếng Việt của vùng cước. */
 export const ZONE_LABEL: Record<RouteZone, string> = {
   same_province: "Nội tỉnh",
   same_region: "Nội vùng",
   inter_region: "Liên vùng",
 };
 
+/** Cân nặng và kích thước một kiện. */
 export interface FeeItem {
   weight?: number;
   /** Kích thước kiện, đơn vị cm. */
@@ -76,6 +84,7 @@ export interface FeeItem {
   quantity: number;
 }
 
+/** Địa bàn lấy và giao. */
 export interface FeeAreas {
   pickup?: { province?: string | null; ward?: string | null };
   delivery?: { province?: string | null; ward?: string | null };
@@ -99,6 +108,7 @@ export function isServiceAvailable(
   return Boolean(config.tariffs[service]?.[zone ?? "inter_region"]);
 }
 
+/** Chi tiết cách tính cước. */
 export interface ShippingFeeBreakdown {
   fee: number;
   zone: RouteZone;
@@ -117,6 +127,7 @@ export interface ShippingFeeBreakdown {
   volumetric: boolean;
 }
 
+/** Chuẩn hóa tên địa bàn để so sánh. */
 function normalizeText(value: string | null | undefined): string {
   return (value ?? "").trim().toLocaleLowerCase("vi-VN").replace(/\s+/g, " ");
 }
@@ -130,6 +141,7 @@ function matchSurcharge(
   if (!area?.province) return null;
   const province = normalizeText(area.province);
   const ward = normalizeText(area.ward);
+  /** Phụ phí cùng loại và cùng tỉnh. */
   const candidates = surcharges.filter((item) => item.applyTo === applyTo && normalizeText(item.province) === province);
   return candidates.find((item) => item.ward && normalizeText(item.ward) === ward)
     ?? candidates.find((item) => !item.ward)
@@ -170,10 +182,12 @@ export function calculateShippingFeeBreakdown(
     && items.some((item) => Math.max(item.length ?? 0, item.width ?? 0, item.height ?? 0) >= config.oversizeSideCm);
   const oversizeFee = oversize ? config.oversizeFee : 0;
 
+  /** Phụ phí áp dụng cho đầu lấy và đầu giao. */
   const matched = [
     matchSurcharge(config.surcharges, "PICKUP", areas?.pickup),
     matchSurcharge(config.surcharges, "DELIVERY", areas?.delivery),
   ].filter((item): item is AreaSurcharge => item !== null);
+  /** Tổng phụ phí địa bàn. */
   const areaSurchargeFee = matched.reduce((sum, item) => sum + item.fee, 0);
 
   return {
@@ -190,6 +204,7 @@ export function calculateShippingFeeBreakdown(
   };
 }
 
+/** Tính cước và trả chi tiết từng phần. */
 export function calculateShippingFee(
   service: ShippingServiceType,
   items: FeeItem[],

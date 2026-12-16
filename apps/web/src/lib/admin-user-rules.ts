@@ -1,3 +1,5 @@
+// Quy tắc khi quản trị viên tạo và sửa tài khoản.
+
 import { RoleCode, WarehouseLevelCode, WarehouseStatusCode } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
@@ -13,8 +15,10 @@ export async function isPhoneInUse(phone: string, excludeUserId?: string): Promi
   return { inUse: (data ?? []).length > 0, error: null };
 }
 
+/** Thông báo khi số điện thoại đã được dùng. */
 export const PHONE_IN_USE_MESSAGE = "Số điện thoại này đã được dùng cho tài khoản khác";
 
+/** Kết quả kiểm tra việc gán kho cho tài khoản. */
 export interface WarehouseAssignment {
   province: string | null;
   error: string | null;

@@ -1,3 +1,5 @@
+// Phát hiện đơn quá hạn, gửi email cảnh báo và khóa đơn.
+
 import { looseDb } from "@/lib/correction-service";
 import { escapeHtml } from "@/lib/invoice";
 import { isMailConfigured, sendMail } from "@/lib/mailer";
@@ -6,13 +8,16 @@ import { estimateDeliveryDate, routeZone, type ZoneWarehouse } from "@/lib/track
 
 /** Số email tối đa gửi trong một lượt quét: giữ thời gian xử lý trong giới hạn máy chủ; phần còn lại gửi ở lượt sau. */
 const MAX_EMAIL_ORDERS_PER_RUN = 15;
+/** Số lần thử gửi thông báo tối đa. */
 export const MAX_NOTICE_ATTEMPTS = 5;
 /** Thời gian tối đa cho việc gửi email trong một lượt; phần còn lại để lượt sau. */
 const SEND_BUDGET_MS = 30_000;
 /** Hồ sơ đã được một lượt quét giữ chỗ để gửi; quá thời gian này coi như lượt đó đã chết và được gửi lại. */
 const CLAIM_LEASE_MS = 10 * 60 * 1000;
+/** Số đơn tối đa mỗi lượt quét. */
 const MAX_ORDERS_PER_RUN = 1000;
 
+/** Số lượng xử lý sau một lượt. */
 export interface OverdueResult {
   detected: number;
   noticed: number;
@@ -22,12 +27,15 @@ export interface OverdueResult {
   mailMissing: boolean;
 }
 
+/** Loại email: quá hạn hoặc đã khóa. */
 export type OverdueEmailKind = "overdue" | "locked";
 
+/** Định dạng thời gian theo giờ Việt Nam. */
 function formatVietnamTime(iso: string): string {
   return new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
 
+/** Soạn nội dung email quá hạn. */
 export function buildOverdueEmail(
   kind: OverdueEmailKind,
   info: { trackingCode: string; dueAt: string; lockDueAt: string | null; trackingUrl: string | null },
@@ -71,10 +79,12 @@ export async function orderEmails(orderId: string): Promise<string[]> {
     const { data: users } = await db.from("users").select("email").in("id", userIds).eq("status", "active");
     for (const user of users ?? []) emails.push(user.email);
   }
+  /** Các địa chỉ email hợp lệ. */
   const valid = emails.map((email) => email?.trim().toLowerCase()).filter((email): email is string => Boolean(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)));
   return [...new Set(valid)];
 }
 
+/** Gửi email riêng cho từng người nhận. */
 async function sendToAll(recipients: string[], mail: { subject: string; text: string; html: string }): Promise<boolean> {
   let delivered = 0;
   // Gửi riêng từng người để người gửi và người nhận không thấy email của nhau.
@@ -89,17 +99,20 @@ async function sendToAll(recipients: string[], mail: { subject: string; text: st
   return delivered > 0;
 }
 
+/** Tạo đường dẫn tra cứu đơn. */
 function trackingUrlFor(token: string | null | undefined): string | null {
   const base = process.env.NEXT_PUBLIC_APP_URL;
   return base && token ? `${base.replace(/\/+$/, "")}/tra-cuu/${encodeURIComponent(token)}` : null;
 }
 
+/** Đọc cài đặt dạng số. */
 async function numberSetting(key: string, fallback: number): Promise<number> {
   const { data } = await looseDb().from("system_settings").select("value").eq("key", key).maybeSingle();
   const value = Number(data?.value);
   return Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
+/** Báo cho điều phối viên và quản trị viên. */
 async function notifyStaff(orderId: string, title: string, message: string): Promise<void> {
   const db = looseDb();
   const [{ data: dispatchers }, { data: adminRole }] = await Promise.all([
@@ -126,6 +139,7 @@ export async function processOverdueOrders(now: Date = new Date()): Promise<Over
   const db = looseDb();
   const nowIso = now.toISOString();
   const startedAt = Date.now();
+  /** Kiểm tra đã hết thời gian gửi của lượt này chưa. */
   const outOfTime = (): boolean => Date.now() - startedAt > SEND_BUDGET_MS;
   const claimExpired = new Date(now.getTime() - CLAIM_LEASE_MS).toISOString();
 

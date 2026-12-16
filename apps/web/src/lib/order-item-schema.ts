@@ -1,6 +1,9 @@
+// Kiểm tra dữ liệu hàng hóa.
+
 import { z } from "zod";
 import { DIMENSIONS_REQUIRED_MESSAGE, dimensionsRequired, WEIGHT_REQUIRED_MESSAGE } from "@/lib/item-types";
 
+/** Kiểm tra số có tối đa 2 chữ số thập phân. */
 const hasAtMostTwoDecimals = (value: number): boolean => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001;
 
 /** Một mặt hàng trong đơn; dùng chung cho tạo đơn và sửa đơn. */
@@ -23,4 +26,5 @@ export const orderItemSchema = z.object({
   }
 });
 
+/** Dữ liệu một mặt hàng. */
 export type OrderItemInput = z.infer<typeof orderItemSchema>;

@@ -1,3 +1,5 @@
+// Nghiệp vụ điều chỉnh dữ liệu: yêu cầu, duyệt, từ chối.
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 import { BlockchainEventType, OrderStatusCode, PackageCondition, RoleCode, type AuthTokenPayload } from "@delivery/shared";
@@ -18,9 +20,12 @@ export function looseDb(): SupabaseClient {
   return getSupabaseServiceClient() as unknown as SupabaseClient;
 }
 
+/** Lỗi nghiệp vụ kèm mã HTTP. */
 export interface ServiceFailure { error: string; status: number }
+/** Kiểm tra kết quả có phải lỗi. */
 export const isFailure = (value: unknown): value is ServiceFailure => typeof value === "object" && value !== null && "error" in value && "status" in value;
 
+/** Bảng đổi mã lỗi database sang thông báo tiếng Việt. */
 const RPC_ERRORS: Array<[string, string, number]> = [
   ["CORRECTION_EMPTY", "Chưa chọn nội dung cần điều chỉnh.", 400],
   ["CORRECTION_TABLE_NOT_ALLOWED", "Bảng dữ liệu này không được phép điều chỉnh.", 400],
@@ -34,6 +39,7 @@ const RPC_ERRORS: Array<[string, string, number]> = [
   ["CORRECTION_REJECT_NOTE_REQUIRED", "Từ chối phải kèm lý do.", 400],
 ];
 
+/** Đổi lỗi database thành thông báo dễ hiểu. */
 export function friendlyRpcError(message: string): ServiceFailure | null {
   for (const [code, text, status] of RPC_ERRORS) if (message.includes(code)) return { error: text, status };
   return null;
@@ -63,6 +69,7 @@ export function validateChanges(table: CorrectionTable, changes: Record<string, 
   return null;
 }
 
+/** Đọc giá trị hiện tại của bản ghi sắp sửa. */
 async function currentValues(db: SupabaseClient, table: CorrectionTable, targetId: string, keys: string[]): Promise<Record<string, unknown> | null> {
   if (table === "orders") {
     const { data } = await db.from("orders").select("cod_amount, total_fee, order_statuses(code)").eq("id", targetId).maybeSingle();
@@ -75,6 +82,7 @@ async function currentValues(db: SupabaseClient, table: CorrectionTable, targetI
   return (data as unknown as Record<string, unknown> | null) ?? null;
 }
 
+/** Đếm số ADMIN khác đang hoạt động, để biết có người duyệt thứ hai không. */
 async function otherActiveAdminCount(db: SupabaseClient, exceptUserId: string): Promise<number> {
   const { data: role } = await db.from("roles").select("id").eq("code", RoleCode.ADMIN).maybeSingle();
   if (!role) return 0;
@@ -82,6 +90,7 @@ async function otherActiveAdminCount(db: SupabaseClient, exceptUserId: string): 
   return count ?? 0;
 }
 
+/** Kết quả áp dụng điều chỉnh. */
 interface ApplyResult {
   order_id: string;
   target_table: CorrectionTable;
@@ -132,6 +141,7 @@ async function afterApplied(db: SupabaseClient, correctionId: string, result: Ap
   return { chainStatus };
 }
 
+/** Dữ liệu của yêu cầu điều chỉnh. */
 export interface RequestCorrectionInput {
   orderId: string;
   targetTable: CorrectionTable;
@@ -141,6 +151,7 @@ export interface RequestCorrectionInput {
   reason: string;
 }
 
+/** Tạo yêu cầu điều chỉnh, áp dụng ngay nếu không cần duyệt. */
 export async function requestCorrection(
   auth: AuthTokenPayload,
   input: RequestCorrectionInput,
@@ -157,6 +168,7 @@ export async function requestCorrection(
   const keys = Object.keys(input.changes);
   const old = await currentValues(db, input.targetTable, input.targetId, keys);
   if (!old) return { error: "Không tìm thấy bản ghi cần điều chỉnh.", status: 404 };
+  /** Cho biết giá trị mới có trùng giá trị cũ không. */
   const unchanged = keys.every((key) => String(old[key] ?? "") === String(input.changes[key]));
   if (unchanged) return { error: "Giá trị mới giống giá trị hiện tại, không có gì để điều chỉnh.", status: 409 };
 
@@ -186,6 +198,7 @@ export async function requestCorrection(
   return { id: correctionId, status: "pending", singleAdminOverride: false, chainStatus: null, reasons: risk.reasons };
 }
 
+/** Duyệt và áp dụng một yêu cầu điều chỉnh. */
 export async function approveCorrection(
   auth: AuthTokenPayload,
   correctionId: string,
@@ -215,6 +228,7 @@ export async function approveCorrection(
   return { applied: true, singleAdminOverride: selfReview, chainStatus };
 }
 
+/** Từ chối một yêu cầu điều chỉnh. */
 export async function rejectCorrection(auth: AuthTokenPayload, correctionId: string, note: string, request?: NextRequest): Promise<{ rejected: true } | ServiceFailure> {
   if (auth.roleCode !== RoleCode.ADMIN) return { error: "Forbidden", status: 403 };
   const db = looseDb();

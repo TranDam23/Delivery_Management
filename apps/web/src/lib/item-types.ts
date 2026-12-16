@@ -5,10 +5,13 @@
  */
 export const ITEM_TYPE_OPTIONS = ["Hàng hóa", "Thư/Tài liệu"] as const;
 
+/** Loại hàng "Khác". */
 export const ITEM_TYPE_OTHER = "Khác";
 
+/** Độ dài tối đa của tên loại hàng. */
 export const ITEM_TYPE_MAX_LENGTH = 100;
 
+/** Loại hàng thư/tài liệu. */
 export const ITEM_TYPE_DOCUMENT = "Thư/Tài liệu";
 
 /**
@@ -19,9 +22,12 @@ export function dimensionsRequired(itemType: string | null | undefined): boolean
   return (itemType ?? "").trim() !== ITEM_TYPE_DOCUMENT;
 }
 
+/** Thông báo thiếu khối lượng. */
 export const WEIGHT_REQUIRED_MESSAGE = "Vui lòng nhập khối lượng (kg) của hàng hóa để tính cước.";
+/** Thông báo thiếu kích thước. */
 export const DIMENSIONS_REQUIRED_MESSAGE = "Hàng hóa cần nhập đủ chiều dài, chiều rộng và chiều cao (cm) để tính cước. Riêng thư/tài liệu chỉ cần khối lượng.";
 
+/** Kiểm tra loại hàng có trong danh sách chuẩn. */
 export function isStandardItemType(value: string): boolean {
   return (ITEM_TYPE_OPTIONS as readonly string[]).includes(value);
 }

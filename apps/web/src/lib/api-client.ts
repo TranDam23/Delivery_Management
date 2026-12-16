@@ -1,9 +1,14 @@
+// Gọi API từ trình duyệt và quản lý token, thông tin người dùng đã đăng nhập.
+
 "use client";
 
 import type { ApiResponse } from "@delivery/shared";
 
+/** Khóa lưu token trong trình duyệt. */
 const TOKEN_KEY = "delivertrust_token";
+/** Khóa lưu thông tin người dùng. */
 const USER_KEY = "delivertrust_user";
+/** Tên sự kiện báo token thay đổi. */
 const AUTH_TOKEN_CHANGED_EVENT = "delivertrust:auth-token-changed";
 
 /**
@@ -17,6 +22,7 @@ function getStoredValue(key: string): string | null {
   return window.localStorage.getItem(key) ?? window.sessionStorage.getItem(key);
 }
 
+/** Lấy token đăng nhập hiện tại. */
 export function getToken(): string | null {
   return getStoredValue(TOKEN_KEY);
 }
@@ -31,6 +37,7 @@ export function subscribeAuthToken(listener: () => void): () => void {
   };
 }
 
+/** Lưu token; "ghi nhớ" thì lưu lâu dài, không thì chỉ trong phiên. */
 export function setToken(token: string, remember = true): void {
   const target = remember ? window.localStorage : window.sessionStorage;
   const other = remember ? window.sessionStorage : window.localStorage;
@@ -40,6 +47,7 @@ export function setToken(token: string, remember = true): void {
   window.dispatchEvent(new Event(AUTH_TOKEN_CHANGED_EVENT));
 }
 
+/** Đọc thông tin người dùng đã lưu; dữ liệu hỏng thì xóa. */
 export function getStoredUser<T>(): T | null {
   const raw = getStoredValue(USER_KEY);
   if (!raw) return null;
@@ -52,6 +60,7 @@ export function getStoredUser<T>(): T | null {
   }
 }
 
+/** Lưu thông tin người dùng. */
 export function setStoredUser<T>(user: T, remember = true): void {
   const target = remember ? window.localStorage : window.sessionStorage;
   const other = remember ? window.sessionStorage : window.localStorage;
@@ -66,12 +75,14 @@ export function updateStoredUser<T>(user: T): void {
   setStoredUser(user, remember);
 }
 
+/** Xóa thông tin người dùng. */
 export function clearStoredUser(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(USER_KEY);
   window.sessionStorage.removeItem(USER_KEY);
 }
 
+/** Đăng xuất: xóa token và thông tin người dùng. */
 export function clearAuth(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(TOKEN_KEY);
@@ -80,6 +91,7 @@ export function clearAuth(): void {
   window.dispatchEvent(new Event(AUTH_TOKEN_CHANGED_EVENT));
 }
 
+/** Lỗi trả về từ API kèm mã HTTP. */
 export class ApiError extends Error {
   readonly status: number;
 

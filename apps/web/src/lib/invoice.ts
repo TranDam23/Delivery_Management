@@ -1,15 +1,20 @@
+// Lập hóa đơn vận chuyển và nội dung email.
+
 import type { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { addressText, formatDateTime, formatVnd, relationValue, statusLabel } from "@/lib/order-ui";
 import { SHIPPING_FEE_PAYER_LABEL, SHIPPING_PAYMENT_METHOD_LABEL } from "@/lib/shipping-payment";
 
+/** Client Supabase dùng khóa service. */
 type ServiceClient = ReturnType<typeof getSupabaseServiceClient>;
 
+/** Thông tin người gửi hoặc người nhận. */
 export interface InvoiceParty {
   name: string;
   phone: string;
   address: string;
 }
 
+/** Một mặt hàng trên hóa đơn. */
 export interface InvoiceItem {
   name: string;
   type: string | null;
@@ -37,12 +42,14 @@ export interface InvoiceData {
   note: string | null;
 }
 
+/** Tên tiếng Việt của loại dịch vụ. */
 const SERVICE_LABEL: Record<string, string> = {
   standard: "Tiêu chuẩn",
   express: "Nhanh",
   same_day: "Trong ngày",
 };
 
+/** Đọc dữ liệu hóa đơn của một đơn. */
 export async function loadInvoice(supabase: ServiceClient, orderId: string): Promise<InvoiceData | null> {
   const { data: order, error } = await supabase.from("orders")
     .select(`id, tracking_code, service_type, cod_amount, total_fee, shipping_fee_payer, shipping_payment_method,
@@ -91,6 +98,7 @@ export async function loadInvoice(supabase: ServiceClient, orderId: string): Pro
   };
 }
 
+/** Thay ký tự đặc biệt để tránh chèn mã HTML. */
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -100,6 +108,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/** Tiêu đề email hóa đơn. */
 export function invoiceEmailSubject(invoice: InvoiceData): string {
   return `Hóa đơn vận chuyển ${invoice.invoiceNumber}`;
 }
@@ -114,6 +123,7 @@ export function renderInvoiceEmailHtml(invoice: InvoiceData, trackingUrl: string
       <td style="${cell}text-align:right;">${item.weightKg === null ? "—" : `${item.weightKg} kg`}</td>
       <td style="${cell}text-align:right;">${item.declaredValue === null ? "—" : e(formatVnd(item.declaredValue))}</td>
     </tr>`).join("");
+  /** Đoạn HTML thông tin một bên. */
   const party = (title: string, value: InvoiceParty) => `<td style="vertical-align:top;width:50%;padding:0 8px 0 0;">
       <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;color:#6b7280;">${title}</p>
       <p style="margin:0;font-size:14px;font-weight:600;">${e(value.name)}</p>
@@ -151,6 +161,7 @@ export function renderInvoiceEmailHtml(invoice: InvoiceData, trackingUrl: string
 </body></html>`;
 }
 
+/** Nội dung email dạng chữ thuần. */
 export function renderInvoiceEmailText(invoice: InvoiceData, trackingUrl: string | null): string {
   const lines = [
     `HÓA ĐƠN VẬN CHUYỂN ${invoice.invoiceNumber}`,

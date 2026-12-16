@@ -1,10 +1,15 @@
+// Danh mục địa bàn hành chính: tỉnh, quận/huyện, xã/phường.
+
 import { RoleCode, type AuthTokenPayload } from "@delivery/shared";
 import { getUserOperationalScope } from "@/lib/dispatcher-scope";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Cấp địa bàn. */
 export type AreaLevel = "PROVINCE" | "DISTRICT" | "WARD";
+/** Trạng thái sử dụng của địa bàn. */
 export type AreaStatus = "active" | "inactive";
 
+/** Một địa bàn hành chính. */
 export interface AdministrativeArea {
   id: string;
   level: AreaLevel;
@@ -15,14 +20,17 @@ export interface AdministrativeArea {
   updated_at: string;
 }
 
+/** Client Supabase dùng cho bảng địa bàn. */
 export function areaDb(): ReturnType<typeof getSupabaseServiceClient> {
   return getSupabaseServiceClient();
 }
 
+/** Chuẩn hóa tên địa bàn (bỏ khoảng trắng thừa). */
 export function normalizeAreaName(value: string): string {
   return value.trim().replace(/\s+/g, " ");
 }
 
+/** Kiểm tra vai trò được xem danh mục địa bàn. */
 export function canViewAreas(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN || roleCode === RoleCode.DISPATCHER;
 }
@@ -37,6 +45,7 @@ export async function resolveAreaPath(area: AdministrativeArea): Promise<{ provi
     chain.unshift(data as AdministrativeArea);
     parentId = (data as AdministrativeArea).parent_id;
   }
+  /** Lấy tên địa bàn ở một cấp trong chuỗi cha con. */
   const nameOf = (level: AreaLevel): string | undefined => chain.find((item) => item.level === level)?.name;
   const province = nameOf("PROVINCE");
   if (!province) return null;

@@ -1,3 +1,5 @@
+// Băm mật khẩu, tạo và kiểm tra JWT đăng nhập.
+
 import bcrypt from "bcryptjs";
 import { createHash } from "node:crypto";
 import jwt from "jsonwebtoken";
@@ -8,16 +10,19 @@ import { normalizeRoleCode, type AuthTokenPayload } from "@delivery/shared";
 // code cu trong apps/web van import tu day duoc.
 export type { AuthTokenPayload };
 
+/** Đọc khóa ký JWT; thiếu thì báo lỗi. */
 function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error("Missing JWT_SECRET env var");
   return secret;
 }
 
+/** Băm mật khẩu bằng bcrypt. */
 export async function hashPassword(plainPassword: string): Promise<string> {
   return bcrypt.hash(plainPassword, 10);
 }
 
+/** So mật khẩu nhập vào với bản băm. */
 export async function verifyPassword(
   plainPassword: string,
   passwordHash: string,
@@ -25,10 +30,12 @@ export async function verifyPassword(
   return bcrypt.compare(plainPassword, passwordHash);
 }
 
+/** Băm refresh token trước khi lưu database. */
 export function hashRefreshToken(refreshToken: string): string {
   return createHash("sha256").update(refreshToken, "utf8").digest("hex");
 }
 
+/** Tạo JWT: access sống 15 phút, refresh sống 7 ngày. */
 export function signAuthToken(
   payload: AuthTokenPayload & { tokenType: "access" | "refresh" },
 ): string {
@@ -37,6 +44,7 @@ export function signAuthToken(
   });
 }
 
+/** Lấy thời điểm hết hạn của token. */
 export function getAuthTokenExpiresAt(token: string): string {
   const decoded = jwt.decode(token);
   if (!decoded || typeof decoded !== "object" || typeof decoded.exp !== "number") {
@@ -46,6 +54,7 @@ export function getAuthTokenExpiresAt(token: string): string {
   return new Date(decoded.exp * 1000).toISOString();
 }
 
+/** Kiểm tra chữ ký, hạn và dữ liệu bên trong token. */
 export function verifyAuthToken(token: string): AuthTokenPayload {
   const decoded = jwt.verify(token, getJwtSecret()) as unknown;
   if (!decoded || typeof decoded !== "object") {

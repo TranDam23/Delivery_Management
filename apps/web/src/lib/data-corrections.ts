@@ -1,15 +1,20 @@
+// Định nghĩa các trường được phép điều chỉnh và mức rủi ro.
+
 import { z } from "zod";
 import { OrderStatusCode } from "@delivery/shared";
 
 /** Dùng chung cho giao diện và máy chủ: bảng/cột được phép điều chỉnh, nhóm lý do và đánh giá mức rủi ro. */
 export type CorrectionTable = "orders" | "delivery_events" | "warehouse_events" | "cod_transactions";
+/** Kiểu của trường được sửa. */
 export type FieldKind = "status" | "number" | "text" | "datetime" | "condition";
 
+/** Mô tả một trường được sửa. */
 export interface CorrectionField {
   label: string;
   kind: FieldKind;
 }
 
+/** Tên tiếng Việt của bảng dữ liệu. */
 export const CORRECTION_TABLE_LABEL: Record<CorrectionTable, string> = {
   orders: "Đơn hàng",
   delivery_events: "Sự kiện giao nhận",
@@ -39,9 +44,12 @@ export const CORRECTION_FIELDS: Record<CorrectionTable, Record<string, Correctio
   },
 };
 
+/** Các nhóm lý do điều chỉnh. */
 export const CORRECTION_CATEGORIES = ["DATA_ENTRY_ERROR", "SYSTEM_ERROR", "CUSTOMER_REQUEST", "DISPUTE_RESOLUTION", "OTHER"] as const;
+/** Kiểu nhóm lý do. */
 export type CorrectionCategory = (typeof CORRECTION_CATEGORIES)[number];
 
+/** Tên tiếng Việt của nhóm lý do. */
 export const CORRECTION_CATEGORY_LABEL: Record<CorrectionCategory, string> = {
   DATA_ENTRY_ERROR: "Nhập sai dữ liệu",
   SYSTEM_ERROR: "Lỗi hệ thống",
@@ -50,6 +58,7 @@ export const CORRECTION_CATEGORY_LABEL: Record<CorrectionCategory, string> = {
   OTHER: "Lý do khác",
 };
 
+/** Tên trạng thái của yêu cầu. */
 export const CORRECTION_STATUS_LABEL: Record<string, string> = {
   pending: "Chờ duyệt",
   applying: "Đang áp dụng",
@@ -57,8 +66,10 @@ export const CORRECTION_STATUS_LABEL: Record<string, string> = {
   rejected: "Đã từ chối",
 };
 
+/** Số ký tự tối thiểu của lý do. */
 export const MIN_REASON_LENGTH = 20;
 
+/** Kiểm tra dữ liệu yêu cầu điều chỉnh. */
 export const correctionRequestSchema = z.object({
   orderId: z.string().uuid(),
   targetTable: z.enum(["orders", "delivery_events", "warehouse_events", "cod_transactions"]),
@@ -68,8 +79,10 @@ export const correctionRequestSchema = z.object({
   reason: z.string().trim().min(MIN_REASON_LENGTH, `Lý do phải có ít nhất ${MIN_REASON_LENGTH} ký tự để người duyệt hiểu rõ.`).max(1000),
 });
 
+/** Các trạng thái kết thúc của đơn. */
 const TERMINAL_STATUSES: string[] = [OrderStatusCode.DELIVERED, OrderStatusCode.RETURNED, OrderStatusCode.CANCELLED];
 
+/** Đánh giá rủi ro của một điều chỉnh. */
 export interface CorrectionRisk {
   highRisk: boolean;
   reasons: string[];
@@ -94,10 +107,12 @@ export function assessCorrectionRisk(table: CorrectionTable, changes: Record<str
   return { highRisk: reasons.length > 0, reasons };
 }
 
+/** Cần người duyệt thứ hai khi do điều phối viên gửi hoặc rủi ro cao. */
 export function requiresSecondApproval(requesterRole: string, risk: CorrectionRisk): boolean {
   return requesterRole === "DISPATCHER" || risk.highRisk;
 }
 
+/** Một yêu cầu điều chỉnh để hiển thị. */
 export interface CorrectionItem {
   id: string;
   orderId: string;
@@ -121,6 +136,7 @@ export interface CorrectionItem {
   appliedAt: string | null;
 }
 
+/** Một sự cố toàn vẹn dữ liệu. */
 export interface IncidentItem {
   id: string;
   orderId: string;
@@ -140,6 +156,7 @@ export interface IncidentItem {
   acknowledgeNote: string | null;
 }
 
+/** Tên trạng thái sự cố. */
 export const INCIDENT_STATUS_LABEL: Record<IncidentItem["status"], string> = {
   open: "Đang tồn tại",
   reverted: "Đã hoàn tác dữ liệu (vẫn lưu vết)",

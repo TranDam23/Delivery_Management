@@ -1,3 +1,5 @@
+// Đồng bộ kết quả quét toàn vẹn thành danh sách sự cố.
+
 import { looseDb } from "@/lib/correction-service";
 import { analyzeOrder, type IntegrityFinding } from "@/lib/blockchain/integrity-analysis";
 import { loadOrderBundles, ORDER_COLUMNS, type OrderRowForBundle } from "@/lib/blockchain/integrity-data";
@@ -8,6 +10,7 @@ export function isIncidentWorthy(finding: IntegrityFinding): boolean {
   return finding.severity === "critical" && !finding.auditExplained && !finding.explainedByCorrection;
 }
 
+/** Khóa nhận diện một sự cố, tránh tạo trùng. */
 export function incidentFingerprint(finding: Pick<IntegrityFinding, "orderId" | "code" | "eventId">): string {
   return `${finding.orderId}:${finding.code}:${finding.eventId ?? "-"}`;
 }
@@ -15,8 +18,10 @@ export function incidentFingerprint(finding: Pick<IntegrityFinding, "orderId" | 
 /** Mã phát hiện chỉ có thể xác nhận đã hết khi lượt quét có đối chiếu blockchain (tránh báo "đã hoàn tác" nhầm ở lượt quét chỉ đọc database). */
 const CHAIN_DEPENDENT_CODES = new Set(["CHAIN_EVENT_MISSING", "CHAIN_HASH_MISMATCH", "CHAIN_TYPE_MISMATCH", "CHAIN_EXTRA_EVENT", "STATUS_MISMATCH"]);
 
+/** Số sự cố tạo mới, mở lại, đã hoàn tác. */
 export interface IncidentSyncResult { created: number; reopened: number; reverted: number }
 
+/** Sự cố đã có trong database. */
 interface ExistingIncident {
   id: string;
   fingerprint: string;
@@ -123,6 +128,7 @@ export async function syncIncidents(
   return result;
 }
 
+/** Khóa lưu vị trí quét. */
 const CURSOR_KEY = "INTEGRITY_SCAN_CURSOR";
 
 /**

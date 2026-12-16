@@ -1,7 +1,11 @@
+// Xuất một phần giao diện thành file PDF.
+
 "use client";
 
+/** Kích thước giấy A4 (mm). */
 const A4 = { width: 210, height: 297 };
 import type { jsPDF as JsPdfDocument } from "jspdf";
+/** Lề giấy (mm). */
 const MARGIN_MM = 8;
 
 /**
@@ -34,6 +38,7 @@ async function buildPdf(element: HTMLElement, format: "a4" | "label"): Promise<J
   return pdf;
 }
 
+/** Chụp phần tử và tải về dạng PDF. */
 export async function downloadElementAsPdf(element: HTMLElement, fileName: string, format: "a4" | "label"): Promise<void> {
   (await buildPdf(element, format)).save(fileName);
 }

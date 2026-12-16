@@ -4,12 +4,15 @@
  */
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+/** Thời gian tối đa chờ Gemini trả lời. */
 const REQUEST_TIMEOUT_MS = 25_000;
 /** Đã thử với khóa miễn phí tháng 11/2026: gemini-2.5-flash không còn cấp cho khóa mới (404), các bản 3.x lite trả lời trong vài giây. */
 const DEFAULT_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"];
 
+/** Các lý do gọi Gemini thất bại. */
 export type GeminiFailureReason = "not_configured" | "model_not_found" | "busy" | "http_error" | "timeout" | "empty" | "invalid_json";
 
+/** Lỗi khi gọi Gemini, kèm lý do. */
 export class GeminiError extends Error {
   constructor(readonly reason: GeminiFailureReason, message: string, readonly status?: number) {
     super(message);
@@ -17,15 +20,18 @@ export class GeminiError extends Error {
   }
 }
 
+/** Kiểm tra đã cấu hình khóa API chưa. */
 export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 
+/** Danh sách model sẽ thử lần lượt. */
 export function geminiModelCandidates(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim();
   return Array.from(new Set([...(configured ? [configured] : []), ...DEFAULT_MODELS]));
 }
 
+/** Yêu cầu gửi tới Gemini. */
 export interface GeminiJsonRequest {
   systemInstruction: string;
   userContent: string;
@@ -33,11 +39,13 @@ export interface GeminiJsonRequest {
   responseSchema: Record<string, unknown>;
 }
 
+/** Kết quả JSON nhận được. */
 export interface GeminiJsonResult {
   model: string;
   data: unknown;
 }
 
+/** Gọi một model Gemini. */
 async function callModel(model: string, request: GeminiJsonRequest, apiKey: string): Promise<unknown> {
   let response: Response;
   try {
@@ -78,6 +86,7 @@ async function callModel(model: string, request: GeminiJsonRequest, apiKey: stri
   }
 }
 
+/** Lấy phần chữ trong phản hồi của Gemini. */
 export function extractText(payload: unknown): string | null {
   if (typeof payload !== "object" || payload === null) return null;
   const candidates = (payload as { candidates?: unknown }).candidates;

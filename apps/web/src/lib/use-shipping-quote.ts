@@ -1,9 +1,12 @@
+// Hook lấy cước tạm tính khi người dùng nhập đơn.
+
 "use client";
 
 import { useEffect, useState } from "react";
 import type { FeeItem, ShippingServiceType } from "@/lib/shipping-fee";
 import type { RouteZone } from "@/lib/tracking-estimate";
 
+/** Kết quả cước tạm tính. */
 export interface ShippingQuote {
   fee: number | null;
   zone: RouteZone | null;
@@ -25,6 +28,7 @@ export interface ShippingQuote {
 export function describeQuote(quote: ShippingQuote | null): string | null {
   const parts = quote?.breakdown;
   if (!quote || !parts || quote.fee === null) return null;
+  /** Định dạng số tiền. */
   const money = (value: number): string => `${value.toLocaleString("vi-VN")}đ`;
   const lines = [`Cước cơ bản ${money(parts.baseFee)}`];
   if (parts.weightFee > 0) lines.push(`+ ${money(parts.weightFee)} cân nặng (${(quote.chargeableKg ?? 0).toFixed(2)} kg tính cước${parts.volumetric ? ", quy đổi theo kích thước" : ""})`);
@@ -54,6 +58,7 @@ export function useShippingQuote(input: {
     }
     let active = true;
     setLoading(true);
+    /** Chờ người dùng ngừng nhập rồi mới gọi API. */
     const timer = setTimeout(() => {
       fetch("/api/shipping-quote", {
         method: "POST",

@@ -1,12 +1,17 @@
+// Tính tiến độ đơn từ các chặng vận chuyển.
+
 import { OrderStatusCode, ShipmentLegStatusCode, ShipmentLegType, WarehouseEventType } from "@delivery/shared";
 import type { OrderProgress, ProgressLeg, ProgressPhase } from "@/lib/order-progress-types";
 import { relationValue } from "@/lib/order-ui";
 import type { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Client Supabase dùng khóa service. */
 type ServiceClient = ReturnType<typeof getSupabaseServiceClient>;
 
+/** Tên và tỉnh của kho. */
 interface WarehouseRef { name: string; province: string }
 
+/** Dòng chặng vận chuyển đọc từ database. */
 interface LegRow {
   sequence_no: number;
   leg_type: "PICKUP" | "TRANSFER" | "LAST_MILE";
@@ -20,6 +25,7 @@ interface LegRow {
   id: string;
 }
 
+/** Tên vai trò phụ trách một loại chặng. */
 function roleLabel(type: LegRow["leg_type"]): string {
   return type === ShipmentLegType.TRANSFER ? "Nhân viên kho" : "Nhân viên giao nhận";
 }
@@ -61,6 +67,7 @@ export async function buildOrderProgress(
   if (inboundError) return { progress: null, error: inboundError.message };
   const inboundKeys = new Set((inbound ?? []).map((event) => `${event.shipment_leg_id}:${event.attempt_no}`));
 
+  /** Đổi dòng database sang dạng hiển thị. */
   const toLeg = (row: LegRow): ProgressLeg => {
     const staff = relationValue(row.staff)?.full_name ?? null;
     return {
@@ -77,10 +84,13 @@ export async function buildOrderProgress(
   };
   const legs = rows.map(toLeg);
 
+  /** Vị trí chặng đang thực hiện. */
   const inProgressIndex = rows.findIndex((row) => row.status === ShipmentLegStatusCode.IN_PROGRESS);
+  /** Các chặng đã kết thúc (xong hoặc thất bại). */
   const settled = rows.map((row, index) => ({ row, index }))
     .filter(({ row }) => row.status === ShipmentLegStatusCode.COMPLETED || row.status === ShipmentLegStatusCode.FAILED);
   const lastSettled = settled[settled.length - 1];
+  /** Đơn có đang hoàn hàng không. */
   const returning = rows.some((row) => row.is_return);
 
   let phase: ProgressPhase;

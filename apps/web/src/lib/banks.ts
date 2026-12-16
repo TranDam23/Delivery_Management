@@ -10,6 +10,7 @@ export type Bank = {
   name: string;
 };
 
+/** Danh sách ngân hàng kèm mã BIN. */
 export const BANKS: Bank[] = [
   { bin: "970422", code: "MB", name: "MB Bank (Quân đội)" },
   { bin: "970436", code: "VCB", name: "Vietcombank" },
@@ -46,6 +47,7 @@ export const BANKS: Bank[] = [
   { bin: "963388", code: "TIMO", name: "Timo by Bản Việt" },
 ];
 
+/** Tìm ngân hàng theo mã BIN. */
 export function findBank(bin: string): Bank | undefined {
   return BANKS.find((bank) => bank.bin === bin);
 }

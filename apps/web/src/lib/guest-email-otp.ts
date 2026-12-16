@@ -1,3 +1,5 @@
+// Gửi và kiểm tra mã OTP qua email cho khách.
+
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@delivery/database";
 
@@ -11,6 +13,7 @@ function otpClient() {
   });
 }
 
+/** Gửi mã OTP tới email. */
 export async function sendEmailOtp(email: string): Promise<string | null> {
   const { error } = await otpClient().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
   if (error) {
@@ -20,6 +23,7 @@ export async function sendEmailOtp(email: string): Promise<string | null> {
   return null;
 }
 
+/** Kiểm tra mã OTP. */
 export async function verifyEmailOtp(
   email: string,
   token: string,
@@ -32,8 +36,10 @@ export async function verifyEmailOtp(
   };
 }
 
+/** Gửi OTP cho khách vãng lai. */
 export const sendGuestEmailOtp = sendEmailOtp;
 
+/** Kiểm tra OTP của khách vãng lai. */
 export async function verifyGuestEmailOtp(
   email: string,
   token: string,

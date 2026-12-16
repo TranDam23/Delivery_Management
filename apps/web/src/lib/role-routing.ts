@@ -1,3 +1,5 @@
+// Tên vai trò và trang chủ của từng vai trò.
+
 import { RoleCode } from "@delivery/shared";
 
 /** Trang dau vao cua tung vai tro sau khi dang nhap thanh cong. */
@@ -9,6 +11,7 @@ export const ROLE_HOME_PATH: Record<RoleCode, string> = {
   [RoleCode.CUSTOMER]: "/customer",
 };
 
+/** Tên tiếng Việt của vai trò. */
 export const ROLE_LABEL: Record<RoleCode, string> = {
   [RoleCode.ADMIN]: "Quản trị viên",
   [RoleCode.DISPATCHER]: "Điều phối viên",
@@ -17,6 +20,7 @@ export const ROLE_LABEL: Record<RoleCode, string> = {
   [RoleCode.CUSTOMER]: "Khách hàng",
 };
 
+/** Trang chủ sau khi đăng nhập theo vai trò. */
 export function roleHomePath(roleCode: RoleCode): string {
   return ROLE_HOME_PATH[roleCode];
 }

@@ -1,3 +1,5 @@
+// Tạo báo cáo rủi ro giao hàng bằng Gemini, có dự phòng bằng quy tắc.
+
 import { z } from "zod";
 import {
   assessOrderByRules,
@@ -13,8 +15,10 @@ export const AI_ORDER_LIMIT = 20;
 /** Số đơn hiển thị trên trang gợi ý. */
 export const REPORT_ITEM_LIMIT = 30;
 
+/** Tình trạng gọi AI. */
 export type AiStatus = "ok" | "not_configured" | "unavailable" | "rate_limited";
 
+/** Một đơn trong báo cáo rủi ro. */
 export interface RiskItem extends RiskAssessment {
   riskLevel: RiskLevel;
   riskPercent: number;
@@ -24,6 +28,7 @@ export interface RiskItem extends RiskAssessment {
   priorityRank: number | null;
 }
 
+/** Báo cáo rủi ro hoàn chỉnh. */
 export interface RiskReport {
   generatedAt: string;
   aiStatus: AiStatus;
@@ -33,6 +38,7 @@ export interface RiskReport {
   items: RiskItem[];
 }
 
+/** Kiểm tra định dạng từng mục AI trả về. */
 const aiItemSchema = z.object({
   ref: z.string(),
   risk_level: z.enum(["low", "medium", "high"]),
@@ -41,12 +47,15 @@ const aiItemSchema = z.object({
   reasons: z.array(z.string()).default([]),
   actions: z.array(z.string()).default([]),
 });
+/** Kiểm tra định dạng toàn bộ câu trả lời của AI. */
 const aiResponseSchema = z.object({
   summary: z.string().default(""),
   items: z.array(aiItemSchema),
 });
+/** Kiểu câu trả lời của AI. */
 export type AiResponse = z.infer<typeof aiResponseSchema>;
 
+/** Cấu trúc JSON bắt Gemini trả về. */
 export const GEMINI_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -70,6 +79,7 @@ export const GEMINI_RESPONSE_SCHEMA = {
   required: ["summary", "items"],
 };
 
+/** Chỉ dẫn vai trò và quy tắc cho AI. */
 export const SYSTEM_INSTRUCTION = `Bạn là trợ lý hỗ trợ điều phối viên của hệ thống giao nhận hàng DeliverTrust.
 Nhiệm vụ: dựa trên số liệu từng đơn đang vận chuyển, đánh giá nguy cơ GIAO TRỄ và đề xuất việc điều phối nên làm.
 
@@ -85,6 +95,7 @@ Quy tắc bắt buộc:
 - summary là 2 đến 3 câu tiếng Việt tóm tắt tình hình chung và việc nên làm trước.
 - Trả về đúng JSON theo schema, ref phải trùng với ref của đơn đã cho.`;
 
+/** Dữ liệu một đơn gửi cho AI, không chứa thông tin cá nhân. */
 interface AiPayloadOrder {
   ref: string;
   status: string;
@@ -105,6 +116,7 @@ export function buildAiPayload(
   pairs: Array<{ order: RiskOrderInput; assessment: RiskAssessment }>,
 ): { ordersByRef: Map<string, RiskAssessment>; payload: AiPayloadOrder[] } {
   const ordersByRef = new Map<string, RiskAssessment>();
+  /** Dữ liệu gửi cho AI; mỗi đơn dùng mã tạm O1, O2... */
   const payload = pairs.map(({ order, assessment }, index) => {
     const ref = `O${index + 1}`;
     ordersByRef.set(ref, assessment);
@@ -130,14 +142,17 @@ export function buildAiPayload(
   return { ordersByRef, payload };
 }
 
+/** Cắt gọn danh sách câu do AI trả về. */
 function cleanLines(lines: string[], limit: number): string[] {
   return lines.map((line) => line.trim().slice(0, 160)).filter((line) => line.length > 0).slice(0, limit);
 }
 
+/** Ép phần trăm vào khoảng 0 đến 100. */
 function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, Math.round(Number.isFinite(value) ? value : 0)));
 }
 
+/** Tạo mục báo cáo từ kết quả chấm bằng quy tắc. */
 function ruleItem(assessment: RiskAssessment): RiskItem {
   return { ...assessment, riskLevel: assessment.ruleLevel, riskPercent: assessment.ruleScore, source: "rules", priorityRank: null };
 }
@@ -178,8 +193,10 @@ export function mergeAiAssessments(
   return Array.from(byOrderId.values());
 }
 
+/** Thứ tự ưu tiên của mức rủi ro. */
 const LEVEL_ORDER: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 };
 
+/** Sắp xếp đơn theo mức ưu tiên. */
 export function sortRiskItems(items: RiskItem[]): RiskItem[] {
   return [...items].sort((a, b) => {
     const rankA = a.priorityRank ?? Number.MAX_SAFE_INTEGER;
@@ -191,6 +208,7 @@ export function sortRiskItems(items: RiskItem[]): RiskItem[] {
   });
 }
 
+/** Tùy chọn khi lập báo cáo. */
 export interface BuildReportOptions {
   now?: number;
   /** false khi bị giới hạn tần suất hoặc người dùng không cần gọi AI. */
@@ -201,7 +219,9 @@ export interface BuildReportOptions {
 /** Dựng báo cáo: chấm điểm bằng quy tắc, rồi nhờ Gemini lập luận cho nhóm nguy cơ cao nhất. */
 export async function buildRiskReport(orders: RiskOrderInput[], options: BuildReportOptions = {}): Promise<RiskReport> {
   const now = options.now ?? Date.now();
+  /** Ghép mỗi đơn với đánh giá bằng quy tắc. */
   const pairs = orders.map((order) => ({ order, assessment: assessOrderByRules(order, now) }));
+  /** Danh sách đánh giá bằng quy tắc. */
   const assessments = pairs.map((pair) => pair.assessment);
   const totals = {
     scanned: assessments.length,
@@ -211,6 +231,7 @@ export async function buildRiskReport(orders: RiskOrderInput[], options: BuildRe
   };
 
   const base = { generatedAt: new Date(now).toISOString(), totals };
+  /** Tạo báo cáo chỉ dùng quy tắc khi không gọi được AI. */
   const ruleOnly = (aiStatus: AiStatus): RiskReport => ({
     ...base,
     aiStatus,

@@ -1,6 +1,9 @@
+// Ghi nhật ký thao tác của người dùng.
+
 import type { NextRequest } from "next/server";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Nội dung một bản ghi nhật ký. */
 export interface AuditEntry {
   userId: string | null;
   action: string;

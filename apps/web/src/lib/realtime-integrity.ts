@@ -1,3 +1,5 @@
+// Kiểm tra toàn vẹn ngay khi một đơn bị thay đổi.
+
 import { analyzeOrder, type ChainEvent, type IntegrityFinding, type OrderBundle } from "@/lib/blockchain/integrity-analysis";
 import { fetchChainEvents, loadOrderBundles, ORDER_COLUMNS, type OrderRowForBundle } from "@/lib/blockchain/integrity-data";
 import { incidentFingerprint, syncIncidents, type IncidentSyncResult } from "@/lib/integrity-incidents";
@@ -6,7 +8,9 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 /** Giá trị của dòng orders tại đúng lần thay đổi (bản ghi mới do database phát ra). */
 export type ObservedOrderRow = Record<string, unknown>;
 
+/** Các trường chữ của đơn được so sánh. */
 const TEXT_FIELDS = ["sender_id", "receiver_id", "pickup_address_id", "delivery_address_id", "pickup_warehouse_id", "delivery_warehouse_id", "service_type"] as const;
+/** Các trường số của đơn được so sánh. */
 const NUMBER_FIELDS = ["cod_amount", "total_fee"] as const;
 
 /**
@@ -32,6 +36,7 @@ export function mergeFindings(observed: IntegrityFinding[], current: IntegrityFi
   return [...merged.values()];
 }
 
+/** Kết quả kiểm tra một đơn. */
 export interface OrderCheckResult extends IncidentSyncResult { found: boolean; chainChecked: boolean; findings: number }
 
 /** Đối chiếu một đơn vừa thay đổi với blockchain và ghi sổ sự cố ngay. */

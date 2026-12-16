@@ -1,7 +1,11 @@
+// Tài khoản nhận tiền của hệ thống.
+
 import { vietQrImageUrl } from "@/lib/banks";
 
+/** Loại tài khoản: ngân hàng hoặc MoMo. */
 export type PaymentAccountKind = "bank" | "momo";
 
+/** Một tài khoản nhận tiền. */
 export interface PaymentAccount {
   id: string;
   kind: PaymentAccountKind;
@@ -17,6 +21,7 @@ export interface PaymentAccount {
   created_at: string;
 }
 
+/** Các cột cần đọc. */
 export const PAYMENT_ACCOUNT_FIELDS =
   "id, kind, bank_bin, bank_code, bank_name, account_number, account_name, qr_image_url, note, is_active, created_at";
 
@@ -30,6 +35,7 @@ export interface ShippingPayee {
   shipping_payee_qr_url: string | null;
 }
 
+/** Các cột người nhận cước lưu trên đơn. */
 export const SHIPPING_PAYEE_FIELDS =
   "shipping_payee_kind, shipping_payee_bank_bin, shipping_payee_bank_name, shipping_payee_account_number, shipping_payee_account_name, shipping_payee_qr_url, shipping_transferred_at, shipping_paid_at";
 

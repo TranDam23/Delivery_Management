@@ -1,3 +1,5 @@
+// Quét đơn hàng để sinh cảnh báo giao trễ, kẹt trạng thái và sai quy trình.
+
 import { after } from "next/server";
 import { OrderStatusCode, RoleCode } from "@delivery/shared";
 import { shipperTypeAllows, type ShipperType } from "@/lib/shipper-ui";
@@ -7,8 +9,10 @@ import { runIntegrityPass } from "@/lib/integrity-incidents";
 import { processOverdueOrders, type OverdueResult } from "@/lib/overdue-orders";
 import { estimateDeliveryDate, routeZone, type ZoneWarehouse } from "@/lib/tracking-estimate";
 
+/** Khóa lưu thời điểm quét gần nhất. */
 const LAST_SCAN_KEY = "ALERT_LAST_SCAN";
 
+/** Các loại cảnh báo. */
 export const ALERT_TYPE = {
   LATE: "DELIVERY_LATE",
   STUCK: "STUCK_STATUS",
@@ -19,6 +23,7 @@ export const ALERT_TYPE = {
   NO_SHIPPER: "NO_SHIPPER",
 } as const;
 
+/** Số lượng phát hiện sau một lượt quét. */
 export interface AlertScanResult {
   scanned: number;
   late: number;
@@ -36,6 +41,7 @@ export interface AlertScanResult {
   overdue: OverdueResult | null;
 }
 
+/** Thông tin đơn cần để quét. */
 interface ScanOrder {
   id: string;
   tracking_code: string;
@@ -48,16 +54,21 @@ interface ScanOrder {
   delivery_warehouse: ZoneWarehouse | ZoneWarehouse[] | null;
 }
 
+/** Các trạng thái kết thúc, không cần cảnh báo. */
 const FINAL_STATUS_CODES: string[] = [OrderStatusCode.DELIVERED, OrderStatusCode.RETURNED, OrderStatusCode.CANCELLED];
+/** Số đơn tối đa mỗi lượt quét. */
 const MAX_ORDERS_PER_SCAN = 3000;
+/** Số ngày gần đây được kiểm tra sai quy trình. */
 const INVALID_FLOW_WINDOW_DAYS = 14;
 
+/** Chia danh sách thành phần nhỏ. */
 function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let index = 0; index < items.length; index += size) out.push(items.slice(index, index + size));
   return out;
 }
 
+/** Đọc một cài đặt dạng số, không có thì dùng giá trị mặc định. */
 async function numberSetting(key: string, fallback: number): Promise<number> {
   const { data } = await getSupabaseServiceClient().from("system_settings").select("value").eq("key", key).maybeSingle();
   const value = Number(data?.value);
@@ -104,6 +115,7 @@ export async function scanOperationalAlerts(now = new Date(), options: { deferOv
 
   // 2) Đơn bị giữ ở một trạng thái quá lâu: không có cập nhật nào trong N giờ.
   const staleBefore = now.getTime() - stuckHours * 60 * 60 * 1000;
+  /** Đơn quá lâu không đổi trạng thái. */
   const staleOrders = orders.filter((order) => Date.parse(order.updated_at) < staleBefore);
   const lastActivity = new Map<string, number>();
   for (const group of chunk(staleOrders.map((order) => order.id), 150)) {
@@ -217,6 +229,7 @@ export async function scanOperationalAlerts(now = new Date(), options: { deferOv
     .in("alert_type", [ALERT_TYPE.LATE, ALERT_TYPE.STUCK]).eq("status", "open")
     .eq("orders.order_statuses.is_final", true).limit(500);
   if (openAlertsError) throw new Error(openAlertsError.message);
+  /** Cảnh báo cần đóng. */
   const resolvedIds = (openAlerts ?? []).map((row) => row.id);
   if (resolvedIds.length > 0) {
     const { error: resolveError } = await db.from("alerts")
@@ -229,6 +242,7 @@ export async function scanOperationalAlerts(now = new Date(), options: { deferOv
   const { data: openShipper, error: openShipperError } = await db.from("alerts")
     .select("id, order_id").eq("alert_type", ALERT_TYPE.NO_SHIPPER).in("status", ["open", "acknowledged"]).limit(500);
   if (openShipperError) throw new Error(openShipperError.message);
+  /** Cảnh báo thiếu shipper đã được khắc phục. */
   const fixedIds = (openShipper ?? []).filter((row) => !stillMissing.has(row.order_id as string)).map((row) => row.id);
   if (fixedIds.length > 0) {
     const { error: fixError } = await db.from("alerts").update({ status: "resolved", resolved_at: now.toISOString() }).in("id", fixedIds);
@@ -245,6 +259,7 @@ export async function scanOperationalAlerts(now = new Date(), options: { deferOv
       .select("order_id").in("order_id", (openCash ?? []).map((row) => row.order_id as string)).not("handed_over_at", "is", null);
     if (settledError) throw new Error(settledError.message);
     const settledOrders = new Set((settled ?? []).map((row) => row.order_id));
+    /** Cảnh báo tiền mặt đã được xử lý. */
     const settledAlertIds = (openCash ?? []).filter((row) => settledOrders.has(row.order_id as string)).map((row) => row.id);
     if (settledAlertIds.length > 0) {
       const { error: settleError } = await db.from("alerts").update({ status: "resolved", resolved_at: now.toISOString() }).in("id", settledAlertIds);

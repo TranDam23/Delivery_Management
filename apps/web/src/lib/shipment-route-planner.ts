@@ -1,3 +1,5 @@
+// Lập tuyến vận chuyển tự động qua các cấp kho.
+
 import {
   OrderStatusCode,
   ShipmentLegStatusCode,
@@ -8,6 +10,7 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { matchesProvince, selectNearestWarehouse } from "@/lib/shipment-routing";
 import { fetchActiveCommuneWarehouses } from "@/lib/warehouse-queries";
 
+/** Kho dùng khi lập tuyến. */
 export interface PlannerWarehouse {
   id: string;
   code: string;
@@ -23,6 +26,7 @@ export interface PlannerWarehouse {
   longitude?: number | null;
 }
 
+/** Đơn cần lập tuyến. */
 export interface PlannerOrder {
   id: string;
   tracking_code: string;
@@ -51,6 +55,7 @@ export interface PlannerOrder {
   } | null;
 }
 
+/** Các kho ở mỗi cấp của hai đầu tuyến. */
 interface ResolvedWarehousePath {
   pickupChild: PlannerWarehouse;
   pickupParent: PlannerWarehouse;
@@ -60,6 +65,7 @@ interface ResolvedWarehousePath {
   deliveryRegional: PlannerWarehouse | null;
 }
 
+/** Một chặng sắp được lưu. */
 interface PlannedLegRow {
   order_id: string;
   sequence_no: number;
@@ -71,6 +77,7 @@ interface PlannedLegRow {
   is_return?: boolean;
 }
 
+/** Kết quả lập tuyến. */
 export interface AutomaticRouteResult {
   order_id: string;
   legs: unknown[];
@@ -85,6 +92,7 @@ export interface AutomaticRouteResult {
   strategy: "SAME_WAREHOUSE" | "SAME_PROVINCE" | "CROSS_PROVINCE" | "CROSS_REGION";
 }
 
+/** Các cột đơn cần đọc. */
 function orderSelect(): string {
   return `id, tracking_code, status_id, created_at, pickup_warehouse_id, delivery_warehouse_id,
     order_statuses(code, name),
@@ -94,6 +102,7 @@ function orderSelect(): string {
     delivery_address:addresses!orders_delivery_address_id_fkey(address_line, ward, district, province, latitude, longitude)`;
 }
 
+/** Xác định chuỗi kho lấy và giao của đơn. */
 async function resolveWarehousePath(
   order: PlannerOrder,
 ): Promise<{ path: ResolvedWarehousePath | null; error: string | null }> {
@@ -135,6 +144,7 @@ async function resolveWarehousePath(
 
   const parents = (parentRows ?? []) as PlannerWarehouse[];
   const parentById = new Map(parents.map((warehouse) => [warehouse.id, warehouse]));
+  /** Tìm kho cấp trên của kho cơ sở. */
   const parentForChild = (child: PlannerWarehouse): PlannerWarehouse | null => {
     const linkedParent = child.parent_warehouse_id ? parentById.get(child.parent_warehouse_id) : null;
     if (linkedParent && matchesProvince(linkedParent.province, child.province)) return linkedParent;
@@ -155,6 +165,7 @@ async function resolveWarehousePath(
 
   const regionals = (regionalRows ?? []) as PlannerWarehouse[];
   const regionalById = new Map(regionals.map((warehouse) => [warehouse.id, warehouse]));
+  /** Tìm kho vùng của kho tỉnh. */
   const regionalForParent = (parent: PlannerWarehouse): PlannerWarehouse | null => {
     const linkedRegional = parent.parent_warehouse_id ? regionalById.get(parent.parent_warehouse_id) : null;
     if (linkedRegional) return linkedRegional;
@@ -212,6 +223,7 @@ function buildOptimizedLegRows(
   let sequenceNo = 2;
   let lastWarehouseId = pickupChild.id;
 
+  /** Thêm một chặng trung chuyển giữa hai kho. */
   function appendTransfer(from: PlannerWarehouse, to: PlannerWarehouse, responsibilityProvince: string | null): void {
     if (from.id === to.id || from.id !== lastWarehouseId) return;
     rows.push({
@@ -254,6 +266,7 @@ function buildOptimizedLegRows(
   return { rows, strategy };
 }
 
+/** Lập và lưu tuyến cho một đơn. */
 export async function createAutomaticShipmentRoute(
   orderId: string,
   options: { allowedPickupWarehouseId?: string; allowedPickupProvince?: string } = {},
@@ -336,6 +349,7 @@ export async function createAutomaticShipmentRoute(
   };
 }
 
+/** Kết quả lập tuyến hoàn. */
 export interface ReturnRouteResult {
   order_id: string;
   legs: unknown[];
@@ -389,6 +403,7 @@ export async function createReturnShipmentRoute(
 
   // Bỏ chặng lấy hàng đầu tiên: kiện đang ở kho phát, chỉ cần trung chuyển ngược.
   const { rows } = buildOptimizedLegRows(order, reversedPath);
+  /** Các chặng hoàn hàng, đi ngược tuyến ban đầu. */
   const returnRows = rows
     .filter((row) => row.leg_type !== ShipmentLegType.PICKUP)
     .map((row, index) => ({ ...row, sequence_no: lastSequenceNo + index + 1, is_return: true }));

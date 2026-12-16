@@ -1,5 +1,8 @@
+// Xử lý tọa độ địa chỉ, kho và tính khoảng cách.
+
 import type { LocationSource, MapPoint } from "@delivery/shared";
 
+/** Tọa độ do client gửi lên. */
 export interface AddressGeoInput {
   latitude?: number | null;
   longitude?: number | null;
@@ -8,6 +11,7 @@ export interface AddressGeoInput {
   location_source?: LocationSource | null;
 }
 
+/** Các cột tọa độ trong database. */
 export interface AddressGeoColumns {
   latitude: number | null;
   longitude: number | null;
@@ -17,6 +21,7 @@ export interface AddressGeoColumns {
   geocoded_at: string | null;
 }
 
+/** Giá trị dùng để xóa tọa độ. */
 const EMPTY_ADDRESS_GEO: AddressGeoColumns = {
   latitude: null,
   longitude: null,
@@ -58,15 +63,18 @@ export function addressGeoChanges(
   return addressTextChanged ? EMPTY_ADDRESS_GEO : {};
 }
 
+/** Tạo điểm bản đồ, null nếu thiếu tọa độ. */
 export function toMapPoint(latitude: number | null | undefined, longitude: number | null | undefined): MapPoint | null {
   if (latitude === null || latitude === undefined || longitude === null || longitude === undefined) return null;
   return { latitude, longitude };
 }
 
+/** Bán kính Trái Đất tính bằng mét. */
 const EARTH_RADIUS_M = 6371008.8;
 
 /** Khoảng cách đường chim bay giữa hai điểm (mét), công thức Haversine. */
 export function distanceMeters(a: MapPoint, b: MapPoint): number {
+  /** Đổi độ sang radian. */
   const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
   const dLat = toRadians(b.latitude - a.latitude);
   const dLng = toRadians(b.longitude - a.longitude);
@@ -75,6 +83,7 @@ export function distanceMeters(a: MapPoint, b: MapPoint): number {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** Các cột tọa độ của kho. */
 export type WarehouseGeoColumns = Pick<AddressGeoColumns, "latitude" | "longitude" | "place_id" | "geocoded_at">;
 
 /** Cột vị trí khi tạo kho. */

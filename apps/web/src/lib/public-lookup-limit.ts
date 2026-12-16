@@ -1,3 +1,5 @@
+// Giới hạn tần suất tra cứu công khai.
+
 import { createHmac } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";

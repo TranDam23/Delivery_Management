@@ -1,3 +1,5 @@
+// Hook cho biết hình thức thanh toán nào đang dùng được.
+
 "use client";
 
 import { useEffect, useState } from "react";

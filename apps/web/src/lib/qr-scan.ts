@@ -1,6 +1,9 @@
+// Đổi nội dung mã QR quét được thành mã vận đơn.
+
 import { apiFetch } from "@/lib/api-client";
 import type { TrackingResult } from "@/lib/order-ui";
 
+/** Mẫu đường dẫn tra cứu trong mã QR. */
 const QR_TOKEN_PATH = /^\/tra-cuu\/(trk_[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/?$/i;
 
 /**

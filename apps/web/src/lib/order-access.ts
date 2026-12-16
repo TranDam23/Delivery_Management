@@ -1,11 +1,16 @@
+// Quyết định mỗi vai trò được xem những đơn hàng nào.
+
 import { RoleCode, WarehouseLevelCode, WarehouseStatusCode, type AuthTokenPayload } from "@delivery/shared";
 import type { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getUserOperationalScope } from "@/lib/dispatcher-scope";
 
+/** Client Supabase dùng khóa service. */
 type ServiceClient = ReturnType<typeof getSupabaseServiceClient>;
 
+/** Số dòng đọc mỗi lần khi phân trang. */
 const ACCESS_BATCH_SIZE = 1000;
 
+/** Thông tin đơn cần để kiểm tra quyền. */
 type OrderAccessRow = {
   id: string;
   sender_user_id: string | null;
@@ -14,15 +19,18 @@ type OrderAccessRow = {
   delivery_warehouse_id: string | null;
 };
 
+/** Kết quả đọc dữ liệu kèm lỗi. */
 type AccessResult<T> = {
   rows: T[];
   error: string | null;
 };
 
+/** Kết quả kiểm tra quyền xem một đơn. */
 export type OrderViewAccess =
   | { allowed: true; canConfirmReceipt: boolean; isCustomerParticipant: boolean }
   | { allowed: false; error: string; status: number };
 
+/** Đọc hết dữ liệu theo từng trang, tránh bị giới hạn số dòng. */
 async function fetchAllRows<T>(
   load: (from: number, to: number) => Promise<{ data: T[] | null; error: { message: string } | null }>,
 ): Promise<AccessResult<T>> {
@@ -36,6 +44,7 @@ async function fetchAllRows<T>(
   }
 }
 
+/** Lấy các đơn có đi qua danh sách kho. */
 async function orderIdsForWarehouses(
   supabase: ServiceClient,
   warehouseIds: string[],
@@ -177,11 +186,14 @@ export async function checkOrderViewAccess(
   auth: AuthTokenPayload,
   orderId: string,
 ): Promise<OrderViewAccess> {
+  /** Truy vấn thông tin đơn cần kiểm tra. */
   const orderQuery = () => supabase.from("orders")
     .select("id, sender_user_id, receiver_user_id, pickup_warehouse_id, delivery_warehouse_id")
     .eq("id", orderId)
     .maybeSingle();
+  /** Trả về kết quả từ chối. */
   const denied = (): OrderViewAccess => ({ allowed: false, error: "Forbidden", status: 403 });
+  /** Trả về kết quả cho phép. */
   const allowed = (canConfirmReceipt = false, isCustomerParticipant = false): OrderViewAccess => ({
     allowed: true,
     canConfirmReceipt,

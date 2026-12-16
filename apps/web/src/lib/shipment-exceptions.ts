@@ -1,6 +1,9 @@
+// Xử lý sự cố vận chuyển và lập lại chặng.
+
 import { ShipmentLegType, WarehouseLevelCode, WarehouseStatusCode } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Các loại sự cố. */
 export const ExceptionType = {
   WRONG_WAREHOUSE: "WRONG_WAREHOUSE",
   WRONG_AREA: "WRONG_AREA",
@@ -8,8 +11,10 @@ export const ExceptionType = {
   REASSIGNED: "REASSIGNED",
   MANUAL_RETURN: "MANUAL_RETURN",
 } as const;
+/** Kiểu mã loại sự cố. */
 export type ExceptionType = (typeof ExceptionType)[keyof typeof ExceptionType];
 
+/** Kho trong cây phân cấp. */
 export interface TreeWarehouse {
   id: string;
   code: string;
@@ -20,6 +25,7 @@ export interface TreeWarehouse {
   parent_warehouse_id: string | null;
 }
 
+/** Một chặng mới được đề xuất. */
 export interface PlannedNewLeg {
   leg_type: string;
   from_warehouse_id: string | null;
@@ -27,8 +33,10 @@ export interface PlannedNewLeg {
   responsibility_province: string | null;
 }
 
+/** Các cột kho cần đọc. */
 const COLUMNS = "id, code, name, province, status, warehouse_level, parent_warehouse_id";
 
+/** Đọc một kho theo mã. */
 async function loadWarehouse(id: string): Promise<TreeWarehouse | null> {
   const { data } = await getSupabaseServiceClient().from("warehouses").select(COLUMNS).eq("id", id).maybeSingle();
   return (data as TreeWarehouse | null) ?? null;
@@ -67,6 +75,7 @@ export async function planLegsFromWarehouse(
   if (!to.province) return { legs: [], error: "Kho giao hàng chưa có kho tỉnh cha" };
 
   const path: TreeWarehouse[] = [source];
+  /** Thêm kho vào đường đi nếu khác kho liền trước. */
   const push = (warehouse: TreeWarehouse | null): void => {
     if (warehouse && path[path.length - 1]?.id !== warehouse.id) path.push(warehouse);
   };

@@ -1,3 +1,5 @@
+// Gửi email qua SMTP.
+
 import nodemailer from "nodemailer";
 
 /**
@@ -8,6 +10,7 @@ export function isMailConfigured(): boolean {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
+/** Nội dung một email. */
 export interface MailMessage {
   to: string;
   subject: string;
@@ -16,6 +19,7 @@ export interface MailMessage {
   attachments?: Array<{ filename: string; content: Buffer; contentType: string }>;
 }
 
+/** Gửi email; báo lỗi nếu chưa cấu hình SMTP. */
 export async function sendMail(message: MailMessage): Promise<void> {
   if (!isMailConfigured()) throw new Error("MAIL_NOT_CONFIGURED");
   const port = Number(process.env.SMTP_PORT ?? "587");

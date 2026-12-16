@@ -1,3 +1,5 @@
+// Đọc cấu hình giá từ database, có bộ nhớ đệm.
+
 import {
   DEFAULT_PRICING_CONFIG,
   type AreaSurcharge,
@@ -8,9 +10,12 @@ import {
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import type { RouteZone } from "@/lib/tracking-estimate";
 
+/** Thời gian giữ bộ nhớ đệm. */
 const CACHE_MS = 30 * 1000;
+/** Bộ nhớ đệm cấu hình giá. */
 let cache: { at: number; config: PricingConfig } | null = null;
 
+/** Khóa các cài đặt liên quan tới cước. */
 export const SETTING_KEYS = {
   weightStepKg: "SHIPPING_WEIGHT_STEP_KG",
   volumetricDivisor: "SHIPPING_VOLUMETRIC_DIVISOR",
@@ -18,17 +23,22 @@ export const SETTING_KEYS = {
   oversizeFee: "SHIPPING_OVERSIZE_FEE",
 } as const;
 
+/** Client Supabase dùng cho bảng giá. */
 export function pricingDb(): ReturnType<typeof getSupabaseServiceClient> {
   return getSupabaseServiceClient();
 }
 
+/** Xóa bộ nhớ đệm sau khi sửa giá. */
 export function invalidatePricingCache(): void {
   cache = null;
 }
 
+/** Dòng biểu giá trong database. */
 interface TariffRow { service_type: ShippingServiceType; zone: RouteZone; base_fee: number | string; step_fee: number | string; status: string }
+/** Dòng phụ phí trong database. */
 interface SurchargeRow { province: string; ward: string | null; apply_to: "DELIVERY" | "PICKUP"; surcharge_fee: number | string; note: string | null; status: string }
 
+/** Đọc số dương, không hợp lệ thì dùng mặc định. */
 function positive(value: string | null | undefined, fallback: number, allowZero = false): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;

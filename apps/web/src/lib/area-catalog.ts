@@ -1,13 +1,18 @@
+// Danh mục địa bàn có bộ nhớ đệm, dùng để kiểm tra địa chỉ.
+
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Bộ ba tỉnh, quận, xã. */
 export interface AreaRef {
   province?: string | null;
   district?: string | null;
   ward?: string | null;
 }
 
+/** Trạng thái địa bàn. */
 type Status = "active" | "inactive";
 
+/** Danh mục địa bàn để tra cứu nhanh. */
 export interface AreaCatalog {
   provinces: Map<string, Status>;
   districts: Map<string, Status>;
@@ -17,6 +22,7 @@ export interface AreaCatalog {
   wardAnyActive: Map<string, boolean>;
 }
 
+/** Một dòng địa bàn trong database. */
 export interface AreaRow {
   id: string;
   level: "PROVINCE" | "DISTRICT" | "WARD";
@@ -25,17 +31,22 @@ export interface AreaRow {
   status: Status;
 }
 
+/** Thời gian giữ bộ nhớ đệm. */
 const CACHE_MS = 60 * 1000;
+/** Bộ nhớ đệm danh mục. */
 let cache: { at: number; catalog: AreaCatalog | null; rows: AreaRow[] } | null = null;
 
+/** Xóa bộ nhớ đệm sau khi sửa danh mục. */
 export function invalidateAreaCatalogCache(): void {
   cache = null;
 }
 
+/** Chuẩn hóa tên để so sánh. */
 function norm(value: string | null | undefined): string {
   return (value ?? "").trim().toLocaleLowerCase("vi-VN").replace(/\s+/g, " ");
 }
 
+/** Đọc toàn bộ địa bàn theo từng trang. */
 async function loadRows(): Promise<AreaRow[]> {
   const db = getSupabaseServiceClient();
   const pageSize = 1000;
@@ -66,6 +77,7 @@ export async function loadAreaRows(): Promise<AreaRow[]> {
   return (await loadCache()).rows;
 }
 
+/** Lấy danh mục từ bộ nhớ đệm, hết hạn thì đọc lại. */
 async function loadCache(): Promise<{ catalog: AreaCatalog | null; rows: AreaRow[] }> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache;
   let catalog: AreaCatalog | null = null;
@@ -102,6 +114,7 @@ async function loadCache(): Promise<{ catalog: AreaCatalog | null; rows: AreaRow
   return cache;
 }
 
+/** Ghép địa bàn thành chuỗi để hiển thị. */
 function label(ref: AreaRef): string {
   return [ref.ward, ref.district, ref.province].filter((part) => part && part.trim()).join(", ");
 }

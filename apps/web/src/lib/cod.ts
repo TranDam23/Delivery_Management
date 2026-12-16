@@ -1,6 +1,7 @@
 /** "void": đơn không thu COD (đã hoàn về người gửi hoặc đã hủy) nên không có giao dịch thu hộ. */
 export type CodState = "pending" | "collected" | "reconciled" | "void";
 
+/** Tên trạng thái tiền thu hộ. */
 export const COD_LABEL: Record<CodState, string> = {
   pending: "Chưa thu",
   collected: "Đã thu",
@@ -8,10 +9,13 @@ export const COD_LABEL: Record<CodState, string> = {
   void: "Không thu hộ (đơn hoàn/hủy)",
 };
 
+/** Nhãn khi đã chuyển tiền cho người gửi. */
 export const COD_REMITTED_LABEL = "Đã chuyển trả người gửi";
 
+/** Hình thức chuyển trả. */
 export type RemitMethod = "bank_transfer" | "cash" | "other";
 
+/** Tên tiếng Việt của hình thức chuyển trả. */
 export const REMIT_METHOD_LABEL: Record<RemitMethod, string> = {
   bank_transfer: "Chuyển khoản",
   cash: "Tiền mặt",
@@ -36,6 +40,7 @@ export function codStateLabel(state: CodState, remittedAt: string | null, handed
   return COD_LABEL[state];
 }
 
+/** Một dòng trong danh sách thu hộ. */
 export interface CodListItem {
   id: string;
   trackingCode: string;

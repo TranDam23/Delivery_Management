@@ -1,3 +1,5 @@
+// Đổi địa chỉ thành tọa độ và ngược lại bằng Photon, dự phòng Nominatim.
+
 import { NominatimError, nominatimGet } from "@/lib/nominatim";
 
 /**
@@ -7,14 +9,21 @@ import { NominatimError, nominatimGet } from "@/lib/nominatim";
  * Thứ tự đổi được bằng biến GEOCODER_PROVIDERS (ví dụ "nominatim,photon").
  */
 const PHOTON_URL = process.env.PHOTON_BASE_URL?.trim() || "https://photon.komoot.io";
+/** Tên ứng dụng gửi kèm yêu cầu. */
 const USER_AGENT = process.env.NOMINATIM_USER_AGENT?.trim() || "DeliverTrust/1.0 (do an tot nghiep quan ly giao nhan)";
+/** Thời gian chờ tối đa. */
 const TIMEOUT_MS = 8000;
+/** Thời gian giữ kết quả. */
 const CACHE_TTL_MS = 10 * 60 * 1000;
+/** Số kết quả tối đa được giữ. */
 const CACHE_MAX = 500;
+/** Khung tọa độ giới hạn trong Việt Nam. */
 const VIETNAM_BBOX = "102.1,8.4,109.5,23.4";
 
+/** Dịch vụ định vị được hỗ trợ. */
 type Provider = "photon" | "nominatim";
 
+/** Tùy chọn tìm địa chỉ. */
 export interface GeoSearchOptions {
   /** Tỉnh/thành phố người dùng đã chọn: kết quả không thuộc tỉnh này bị loại để tránh ghim sai nơi. */
   province?: string;
@@ -33,11 +42,13 @@ function provinceCore(value: string | undefined): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
+/** Kiểm tra kết quả có thuộc tỉnh đã chọn. */
 function inProvince(text: string, province: string | undefined): boolean {
   const core = provinceCore(province);
   return !core || provinceCore(text).includes(core);
 }
 
+/** Kết quả tìm tọa độ. */
 export interface GeoSearchResult {
   latitude: number;
   longitude: number;
@@ -45,13 +56,16 @@ export interface GeoSearchResult {
   placeId: string | null;
 }
 
+/** Kết quả tìm địa chỉ từ tọa độ. */
 export interface GeoReverseResult {
   formattedAddress: string;
   placeId: string | null;
 }
 
+/** Bộ nhớ đệm kết quả. */
 const cache = new Map<string, { at: number; value: unknown }>();
 
+/** Danh sách dịch vụ sẽ thử theo thứ tự. */
 function providers(): Provider[] {
   const configured = (process.env.GEOCODER_PROVIDERS ?? "photon,nominatim")
     .split(",").map((item) => item.trim().toLowerCase())
@@ -59,6 +73,7 @@ function providers(): Provider[] {
   return configured.length > 0 ? configured : ["photon", "nominatim"];
 }
 
+/** Gọi API Photon. */
 async function photonGet<T>(path: string, params: Record<string, string>): Promise<T> {
   const url = new URL(`${PHOTON_URL}/${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
@@ -87,6 +102,7 @@ async function photonGet<T>(path: string, params: Record<string, string>): Promi
   return value;
 }
 
+/** Một địa điểm Photon trả về. */
 interface PhotonFeature {
   geometry?: { coordinates?: [number, number] };
   properties?: {
@@ -104,8 +120,10 @@ interface PhotonFeature {
   };
 }
 
+/** Loại đối tượng OpenStreetMap. */
 const OSM_TYPE: Record<string, string> = { N: "node", W: "way", R: "relation" };
 
+/** Ghép chuỗi địa chỉ từ kết quả Photon. */
 function photonAddress(feature: PhotonFeature, fallback: string): string {
   const p = feature.properties ?? {};
   const street = p.street ? [p.housenumber, p.street].filter(Boolean).join(" ") : p.housenumber;
@@ -113,6 +131,7 @@ function photonAddress(feature: PhotonFeature, fallback: string): string {
   return (parts.join(", ") || fallback).slice(0, 500);
 }
 
+/** Tạo mã địa điểm. */
 function photonPlaceId(feature: PhotonFeature): string | null {
   const type = OSM_TYPE[feature.properties?.osm_type ?? ""];
   return type && feature.properties?.osm_id ? `osm:${type}/${feature.properties.osm_id}` : null;
@@ -135,6 +154,7 @@ async function firstAnswer<T>(attempts: Array<{ name: string; run: () => Promise
   return null;
 }
 
+/** Tìm tọa độ của một địa chỉ. */
 export async function geocodeSearch(query: string, options: GeoSearchOptions = {}): Promise<GeoSearchResult | null> {
   return firstAnswer<GeoSearchResult>(providers().map((provider) => ({
     name: provider,
@@ -169,6 +189,7 @@ export async function geocodeSearch(query: string, options: GeoSearchOptions = {
   })));
 }
 
+/** Tìm địa chỉ của một tọa độ. */
 export async function geocodeReverse(latitude: number, longitude: number): Promise<GeoReverseResult | null> {
   return firstAnswer<GeoReverseResult>(providers().map((provider) => ({
     name: provider,

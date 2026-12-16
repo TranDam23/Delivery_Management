@@ -1,12 +1,17 @@
+// Giới hạn số đơn mỗi shipper được nhận trong ngày.
+
 import { ShipmentLegStatusCode, ShipmentLegType } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { SHIPPER_TYPE_LABEL, shipperTypeAllows, type ShipperType } from "@/lib/shipper-ui";
 
 export { SHIPPER_TYPE_LABEL, shipperTypeAllows, type ShipperType };
 
+/** Giới hạn mặc định. */
 export const DEFAULT_DAILY_LIMIT = 20;
+/** Khóa cài đặt giới hạn. */
 export const SHIPPER_LIMIT_SETTING = "SHIPPER_DAILY_ASSIGNMENT_LIMIT";
 
+/** Sức chứa hiện tại của shipper. */
 export interface ShipperCapacity {
   shipperType: ShipperType;
   /** Giới hạn đơn mỗi ngày đang áp dụng (riêng hoặc mặc định). */
@@ -23,6 +28,7 @@ export function vietnamDayStartIso(now: Date = new Date()): string {
   return new Date(startLocal - offsetMs).toISOString();
 }
 
+/** Chuẩn hóa loại shipper. */
 function normalizeType(value: unknown): ShipperType {
   return value === "PICKUP" || value === "DELIVERY" ? value : "BOTH";
 }
@@ -76,6 +82,7 @@ export async function loadShipperCapacities(staffIds: string[]): Promise<Map<str
   return result;
 }
 
+/** Kết quả kiểm tra shipper còn nhận được đơn không. */
 export type ShipperCheck =
   | { ok: true; capacity: ShipperCapacity }
   | { ok: false; status: 409; error: string; capacity: ShipperCapacity };

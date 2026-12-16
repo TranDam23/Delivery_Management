@@ -1,5 +1,8 @@
+// Tải ảnh lên Cloudinary bằng chữ ký phía server.
+
 import { createHash } from "node:crypto";
 
+/** Cấu hình tài khoản Cloudinary. */
 export interface CloudinaryConfig {
   cloudName: string;
   apiKey: string;
@@ -8,6 +11,7 @@ export interface CloudinaryConfig {
   rootFolder: string;
 }
 
+/** Thông tin ảnh sau khi tải lên. */
 export interface CloudinaryUploadResult {
   url: string;
   public_id: string;

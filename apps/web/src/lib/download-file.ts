@@ -1,3 +1,5 @@
+// Tải file từ API có xác thực về máy.
+
 "use client";
 
 import { getToken } from "@/lib/api-client";

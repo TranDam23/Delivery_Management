@@ -1,18 +1,23 @@
+// Kiểu dữ liệu và hàm hiển thị đơn hàng trên giao diện.
+
 import { OrderStatusCode } from "@delivery/shared";
 import type { OrderProgress } from "@/lib/order-progress-types";
 
+/** Trạng thái đơn. */
 export interface OrderStatusSummary {
   code: string;
   name: string;
   is_final?: boolean;
 }
 
+/** Thông tin liên hệ. */
 export interface OrderContactSummary {
   id: string;
   name: string;
   phone: string;
 }
 
+/** Thông tin địa chỉ. */
 export interface OrderAddressSummary {
   id: string;
   recipient_name: string;
@@ -23,6 +28,7 @@ export interface OrderAddressSummary {
   province: string | null;
 }
 
+/** Thông tin kho. */
 export interface OrderWarehouseSummary {
   id: string;
   code: string;
@@ -33,6 +39,7 @@ export interface OrderWarehouseSummary {
   warehouse_level: string;
 }
 
+/** Đơn trong danh sách. */
 export interface OrderListItem {
   id: string;
   tracking_code: string;
@@ -53,6 +60,7 @@ export interface OrderListItem {
   delivery_warehouse?: OrderWarehouseSummary | OrderWarehouseSummary[] | null;
 }
 
+/** Chi tiết đơn. */
 export interface OrderDetail extends OrderListItem {
   shipping_fee_payer: "sender" | "receiver" | null;
   shipping_payment_method: "cash" | "vietqr" | "momo" | null;
@@ -83,6 +91,7 @@ export interface OrderDetail extends OrderListItem {
   }>;
 }
 
+/** Một mốc giao hàng. */
 export interface OrderEvent {
   id?: string;
   event_time: string;
@@ -93,6 +102,7 @@ export interface OrderEvent {
   order_statuses: OrderStatusSummary | OrderStatusSummary[] | null;
 }
 
+/** Thông tin đơn trên trang tra cứu. */
 export interface TrackingOrder {
   tracking_code: string;
   service_type: string;
@@ -102,6 +112,7 @@ export interface TrackingOrder {
   order_statuses: OrderStatusSummary | OrderStatusSummary[] | null;
 }
 
+/** Một mốc trên dòng thời gian tra cứu. */
 export interface TrackingTimelineEntry {
   kind: "created" | "status" | "warehouse";
   time: string;
@@ -110,6 +121,7 @@ export interface TrackingTimelineEntry {
   actor: string;
 }
 
+/** Kết quả tra cứu đơn. */
 export interface TrackingResult {
   order: TrackingOrder;
   timeline: TrackingTimelineEntry[];
@@ -123,11 +135,13 @@ export interface TrackingResult {
   }>;
 }
 
+/** Lấy bản ghi quan hệ, dù Supabase trả về mảng hay object. */
 export function relationValue<T>(value: T | T[] | null | undefined): T | null {
   if (!value) return null;
   return Array.isArray(value) ? value[0] ?? null : value;
 }
 
+/** Tên tiếng Việt của trạng thái đơn. */
 export const STATUS_LABEL: Record<string, string> = {
   [OrderStatusCode.CREATED]: "Đã tạo đơn",
   [OrderStatusCode.PENDING_ASSIGNMENT]: "Chờ phân công",
@@ -144,15 +158,18 @@ export const STATUS_LABEL: Record<string, string> = {
   [OrderStatusCode.CANCELLED]: "Đã hủy",
 };
 
+/** Lấy mã trạng thái. */
 export function statusCode(value: OrderStatusSummary | OrderStatusSummary[] | null): string {
   return relationValue(value)?.code ?? "";
 }
 
+/** Lấy tên trạng thái để hiển thị. */
 export function statusLabel(value: OrderStatusSummary | OrderStatusSummary[] | null): string {
   const status = relationValue(value);
   return STATUS_LABEL[status?.code ?? ""] ?? status?.name ?? "Chưa cập nhật";
 }
 
+/** Chọn màu nhãn theo trạng thái. */
 export function statusClass(value: OrderStatusSummary | OrderStatusSummary[] | null): string {
   switch (statusCode(value)) {
     case OrderStatusCode.DELIVERED:
@@ -168,6 +185,7 @@ export function statusClass(value: OrderStatusSummary | OrderStatusSummary[] | n
   }
 }
 
+/** Định dạng tiền Việt Nam. */
 export function formatVnd(value: number): string {
   return new Intl.NumberFormat("vi-VN", {
     style: "currency",
@@ -176,6 +194,7 @@ export function formatVnd(value: number): string {
   }).format(value);
 }
 
+/** Định dạng ngày giờ kiểu Việt Nam. */
 export function formatDateTime(value: string): string {
   return new Date(value).toLocaleString("vi-VN", {
     day: "2-digit",
@@ -186,6 +205,7 @@ export function formatDateTime(value: string): string {
   });
 }
 
+/** Ghép địa chỉ thành một chuỗi. */
 export function addressText(address: OrderAddressSummary | null): string {
   if (!address) return "Chưa có địa chỉ";
   return [address.address_line, address.ward, address.district, address.province]

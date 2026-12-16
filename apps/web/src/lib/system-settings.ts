@@ -12,6 +12,7 @@ export interface SettingDefinition {
   integer: boolean;
 }
 
+/** Danh sách cài đặt ADMIN được sửa, kèm giới hạn giá trị. */
 export const SETTING_DEFINITIONS: SettingDefinition[] = [
   { key: "MAX_DELIVERY_ATTEMPTS", label: "Số lần giao tối đa", description: "Sau số lần giao thất bại này, đơn tự chuyển sang tuyến hoàn về người gửi.", unit: "lần", group: "Giao hàng", min: 1, max: 10, fallback: 3, integer: true },
   { key: "OVERDUE_LOCK_ENABLED", label: "Tự gửi email và khóa đơn quá hạn", description: "1 là bật, 0 là tắt. Khi bật, đơn quá hạn giao được gửi email cho người gửi, người nhận và bị khóa sau thời gian ân hạn.", unit: "0/1", group: "Giao hàng", min: 0, max: 1, fallback: 1, integer: true },
@@ -26,6 +27,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   { key: "COD_FEE_MIN", label: "Phí thu hộ COD tối thiểu", description: "Mức phí tối thiểu mỗi đơn khi phí dịch vụ COD lớn hơn 0.", unit: "đồng", group: "COD", min: 0, max: 1_000_000, fallback: 0, integer: true },
 ];
 
+/** Tìm định nghĩa cài đặt theo khóa. */
 export function findSettingDefinition(key: string): SettingDefinition | undefined {
   return SETTING_DEFINITIONS.find((definition) => definition.key === key);
 }

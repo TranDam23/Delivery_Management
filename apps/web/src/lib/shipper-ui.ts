@@ -1,6 +1,7 @@
 /** Loại shipper và nhãn hiển thị dùng chung cho giao diện và máy chủ (không phụ thuộc cơ sở dữ liệu). */
 export type ShipperType = "PICKUP" | "DELIVERY" | "BOTH";
 
+/** Tên tiếng Việt của loại shipper. */
 export const SHIPPER_TYPE_LABEL: Record<ShipperType, string> = {
   PICKUP: "Lấy hàng",
   DELIVERY: "Giao hàng",
@@ -21,6 +22,7 @@ export function shipperTypeAllows(shipperType: ShipperType, legType: string): bo
   return true;
 }
 
+/** Kiểm tra shipper đã đủ đơn trong ngày. */
 export function shipperIsFull(member: ShipperLoad): boolean {
   return member.daily_limit !== undefined && member.assigned_today !== undefined && member.assigned_today >= member.daily_limit;
 }

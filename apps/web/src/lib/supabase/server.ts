@@ -1,3 +1,5 @@
+// Client Supabase phía server dùng khóa service (bỏ qua RLS).
+
 import { createSupabaseServiceClient, type Database } from "@delivery/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 

@@ -1,6 +1,9 @@
+// Gửi và kiểm tra OTP khôi phục mật khẩu qua Supabase Auth.
+
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@delivery/database";
 
+/** Tạo client Supabase dùng cho khôi phục mật khẩu. */
 function createRecoveryClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -17,6 +20,7 @@ function createRecoveryClient() {
   });
 }
 
+/** Gửi mã khôi phục tới email. */
 export async function sendPasswordRecoveryOtp(email: string): Promise<void> {
   try {
     const { error } = await createRecoveryClient().auth.resetPasswordForEmail(email);
@@ -41,6 +45,7 @@ export async function sendPasswordRecoveryOtp(email: string): Promise<void> {
   }
 }
 
+/** Kiểm tra mã khôi phục. */
 export async function verifyPasswordRecoveryOtp(
   email: string,
   token: string,

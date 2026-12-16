@@ -1,3 +1,5 @@
+// Lấy danh sách mã đơn thuộc phạm vi của người dùng.
+
 import type { AuthTokenPayload } from "@delivery/shared";
 import { getVisibleOrderIds } from "@/lib/order-access";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";

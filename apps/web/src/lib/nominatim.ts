@@ -4,15 +4,23 @@
  * và nhớ tạm kết quả để không gọi lặp.
  */
 const BASE_URL = process.env.NOMINATIM_BASE_URL?.trim() || "https://nominatim.openstreetmap.org";
+/** Tên ứng dụng gửi kèm yêu cầu. */
 const USER_AGENT = process.env.NOMINATIM_USER_AGENT?.trim() || "DeliverTrust/1.0 (do an tot nghiep quan ly giao nhan)";
+/** Khoảng cách tối thiểu giữa hai yêu cầu. */
 const MIN_INTERVAL_MS = 1100;
+/** Thời gian chờ tối đa. */
 const TIMEOUT_MS = 8000;
+/** Thời gian giữ kết quả. */
 const CACHE_TTL_MS = 10 * 60 * 1000;
+/** Số kết quả tối đa được giữ. */
 const CACHE_MAX = 500;
 
+/** Thời điểm được phép gửi yêu cầu tiếp theo. */
 let nextAllowedAt = 0;
+/** Bộ nhớ đệm kết quả. */
 const cache = new Map<string, { at: number; value: unknown }>();
 
+/** Lỗi từ dịch vụ Nominatim. */
 export class NominatimError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -20,6 +28,7 @@ export class NominatimError extends Error {
   }
 }
 
+/** Chờ đủ khoảng cách giữa các yêu cầu. */
 async function throttle(): Promise<void> {
   const wait = Math.max(0, nextAllowedAt - Date.now());
   nextAllowedAt = Date.now() + wait + MIN_INTERVAL_MS;

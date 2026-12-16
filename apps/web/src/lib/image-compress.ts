@@ -1,8 +1,13 @@
+// Nén ảnh trên trình duyệt trước khi tải lên.
+
 "use client";
 
+/** Cạnh dài tối đa của ảnh (px). */
 const MAX_EDGE = 1600;
+/** Chất lượng ảnh JPEG. */
 const JPEG_QUALITY = 0.8;
 
+/** Đọc file ảnh, xoay đúng chiều. */
 async function decodeImage(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   if (typeof createImageBitmap === "function") {
     try {
