@@ -150,6 +150,7 @@ export function InvoiceView({ orderId }: { orderId: string }): React.JSX.Element
             <tr><td className="px-2 py-1 text-[11px] text-gray-600" colSpan={2}>{[invoice.shippingFeePayer, invoice.shippingPaymentMethod, invoice.shippingPaid ? "Đã xác nhận thanh toán" : "Chưa xác nhận thanh toán"].filter(Boolean).join(" · ")}</td></tr>
             <tr className="border-t border-gray-300"><td className="px-2 py-1">Tiền thu hộ COD</td><td className="px-2 py-1 text-right">{formatVnd(invoice.codAmount)}</td></tr>
             <tr><td className="px-2 pb-1 text-[11px] text-gray-600" colSpan={2}>COD là tiền hộ người gửi, tách riêng khỏi phí vận chuyển.</td></tr>
+            <tr className="border-t-2 border-gray-900 text-[15px] font-bold"><td className="px-2 py-2">Tổng thu người nhận</td><td className="px-2 py-2 text-right">{formatVnd(invoice.receiverTotal)}</td></tr>
           </tbody>
         </table>
 
@@ -276,6 +277,12 @@ function ShippingLabel({ invoice, qr }: { invoice: InvoiceData; qr: string | nul
             <p className="text-[10px] text-gray-600">Người nhận ký:</p>
           </div>
         </div>
+      </div>
+
+      {/* Tổng tiền shipper phải thu khi giao */}
+      <div className="flex items-center justify-between border-b-2 border-gray-900 px-2 py-2">
+        <span className="text-[12px] font-black uppercase">Tổng thu người nhận</span>
+        <span className="text-[20px] font-black">{formatVnd(invoice.receiverTotal)}</span>
       </div>
 
       {/* Nhận xét */}

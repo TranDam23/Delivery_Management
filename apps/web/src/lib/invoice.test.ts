@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, invoiceEmailSubject, renderInvoiceEmailHtml, renderInvoiceEmailText, type InvoiceData } from "./invoice";
+import { escapeHtml, invoiceEmailSubject, renderInvoiceEmailHtml, renderInvoiceEmailText, type InvoiceData, receiverTotalDue } from "./invoice";
 
 const invoice: InvoiceData = {
   invoiceNumber: "HD-DH20261120ABC123",
@@ -16,6 +16,7 @@ const invoice: InvoiceData = {
   shippingPaymentMethod: "Tiền mặt",
   shippingPaid: false,
   codAmount: 300000,
+  receiverTotal: 300000,
   note: "Gọi trước <script>alert(1)</script>",
 };
 
@@ -51,5 +52,23 @@ describe("email văn bản thuần và tiêu đề", () => {
     const text = renderInvoiceEmailText(invoice, null);
     expect(text).toContain("Phí vận chuyển");
     expect(text).toContain("Tiền thu hộ COD");
+  });
+});
+
+describe("receiverTotalDue", () => {
+  const base = { codAmount: 50000, shippingFee: 20000, feePayer: "receiver", shippingPaid: false, statusCode: "CREATED" };
+
+  it("người nhận trả phí thì cộng COD và phí", () => {
+    expect(receiverTotalDue(base)).toBe(70000);
+  });
+
+  it("người gửi trả hoặc phí đã thu thì chỉ còn COD", () => {
+    expect(receiverTotalDue({ ...base, feePayer: "sender" })).toBe(50000);
+    expect(receiverTotalDue({ ...base, shippingPaid: true })).toBe(50000);
+  });
+
+  it("đơn hủy hoặc hoàn thì người nhận không phải trả", () => {
+    expect(receiverTotalDue({ ...base, statusCode: "RETURNING" })).toBe(0);
+    expect(receiverTotalDue({ ...base, statusCode: "CANCELLED" })).toBe(0);
   });
 });

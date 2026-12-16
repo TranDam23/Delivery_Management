@@ -39,7 +39,18 @@ export interface InvoiceData {
   shippingPaymentMethod: string | null;
   shippingPaid: boolean;
   codAmount: number;
+  /** Số tiền người nhận phải trả khi nhận hàng. */
+  receiverTotal: number;
   note: string | null;
+}
+
+/**
+ * Tiền người nhận phải trả khi nhận hàng: COD, cộng phí vận chuyển nếu người nhận trả và chưa thanh toán.
+ * Đơn hủy hoặc hoàn thì người nhận không phải trả gì.
+ */
+export function receiverTotalDue(input: { codAmount: number; shippingFee: number; feePayer: string | null; shippingPaid: boolean; statusCode: string | null }): number {
+  if (["CANCELLED", "RETURNING", "RETURNED"].includes(input.statusCode ?? "")) return 0;
+  return input.codAmount + (input.feePayer === "receiver" && !input.shippingPaid ? input.shippingFee : 0);
 }
 
 /** Tên tiếng Việt của loại dịch vụ. */
@@ -94,6 +105,13 @@ export async function loadInvoice(supabase: ServiceClient, orderId: string): Pro
       : null,
     shippingPaid: order.shipping_payment_status === "paid",
     codAmount: Number(order.cod_amount) || 0,
+    receiverTotal: receiverTotalDue({
+      codAmount: Number(order.cod_amount) || 0,
+      shippingFee: Number(order.total_fee) || 0,
+      feePayer: order.shipping_fee_payer,
+      shippingPaid: order.shipping_payment_status === "paid",
+      statusCode: status?.code ?? null,
+    }),
     note: order.note,
   };
 }
@@ -152,6 +170,7 @@ export function renderInvoiceEmailHtml(invoice: InvoiceData, trackingUrl: string
         <tr><td style="${cell}">Phí vận chuyển</td><td style="${cell}text-align:right;font-weight:600;">${e(formatVnd(invoice.shippingFee))}</td></tr>
         <tr><td style="${cell}color:#6b7280;" colspan="2">${e(paymentLine)}</td></tr>
         <tr><td style="${cell}">Tiền thu hộ COD (tách riêng, không phải phí vận chuyển)</td><td style="${cell}text-align:right;">${e(formatVnd(invoice.codAmount))}</td></tr>
+        <tr><td style="${cell}font-weight:700;">Tổng thu người nhận</td><td style="${cell}text-align:right;font-weight:700;">${e(formatVnd(invoice.receiverTotal))}</td></tr>
       </table>
       ${invoice.note ? `<p style="margin:16px 0 0;font-size:12px;color:#374151;"><strong>Ghi chú:</strong> ${e(invoice.note)}</p>` : ""}
       ${trackingUrl ? `<p style="margin:20px 0 0;font-size:13px;"><a href="${e(trackingUrl)}" style="color:#b45309;">Tra cứu hành trình đơn hàng</a></p>` : ""}
@@ -174,6 +193,7 @@ export function renderInvoiceEmailText(invoice: InvoiceData, trackingUrl: string
     "",
     `Phí vận chuyển: ${formatVnd(invoice.shippingFee)}`,
     `Tiền thu hộ COD: ${formatVnd(invoice.codAmount)}`,
+    `Tổng thu người nhận: ${formatVnd(invoice.receiverTotal)}`,
   ];
   if (trackingUrl) lines.push("", `Tra cứu hành trình: ${trackingUrl}`);
   return lines.join("\n");
