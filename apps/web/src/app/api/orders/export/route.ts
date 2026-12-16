@@ -1,3 +1,5 @@
+// API /api/orders/export: Xuất danh sách đơn ra CSV.
+
 import type { NextRequest } from "next/server";
 import { OrderStatusCode, RoleCode } from "@delivery/shared";
 import { fail } from "@/lib/api-response";
@@ -10,8 +12,10 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
 /** Tối đa số đơn mỗi lần xuất, để tệp và thời gian xử lý nằm trong giới hạn của máy chủ. */
 const MAX_EXPORT_ROWS = 5000;
+/** Số đơn đọc chi tiết mỗi lần. */
 const DETAIL_BATCH = 200;
 
+/** Đổi ngày thành mốc thời gian giờ Việt Nam để lọc. */
 function dateOnlyBoundary(value: string | null, endExclusive = false): string | null | undefined {
   if (!value) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -24,6 +28,7 @@ function dateOnlyBoundary(value: string | null, endExclusive = false): string | 
   return new Date(Date.UTC(year, month - 1, day + (endExclusive ? 1 : 0)) - 7 * 60 * 60 * 1000).toISOString();
 }
 
+/** Định dạng thời gian theo giờ Việt Nam. */
 function formatLocal(iso: string | null | undefined): string {
   return iso ? new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
 }

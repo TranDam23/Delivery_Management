@@ -1,3 +1,5 @@
+// API /api/contacts/[id]/addresses/[addressId]: Sửa một địa chỉ của liên hệ.
+
 import type { NextRequest } from "next/server";
 import type { Database } from "@delivery/database";
 import { RoleCode, updateAddressSchema } from "@delivery/shared";
@@ -7,20 +9,25 @@ import { ok, fail } from "@/lib/api-response";
 import { addressGeoChanges } from "@/lib/geo";
 import { suspendedAreaError } from "@/lib/area-catalog";
 
+/** Kiểu dữ liệu thêm địa chỉ. */
 type AddressInsert = Database["public"]["Tables"]["addresses"]["Insert"];
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string; addressId: string }>;
 }
 
+/** Vai trò được xem mọi liên hệ. */
 function seesAllContacts(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN;
 }
 
+/** Kiểm tra vai trò được quản lý liên hệ. */
 function canManageContacts(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN || roleCode === RoleCode.CUSTOMER || roleCode === RoleCode.DISPATCHER;
 }
 
+/** Đọc địa chỉ nếu người dùng có quyền. */
 async function getAccessibleAddress(contactId: string, addressId: string, userId: string, roleCode: RoleCode) {
   const supabase = getSupabaseServiceClient();
   const { data: address, error } = await supabase
@@ -96,6 +103,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     .select("id", { count: "exact", head: true })
     .or(`pickup_address_id.eq.${addressId},delivery_address_id.eq.${addressId}`);
   if (usageError) return fail(usageError.message, 500);
+  /** Cho biết nội dung địa chỉ có thay đổi. */
   const contentChanged = Object.keys(parsed.data).some((key) => key !== "is_default");
   const copyOnWrite = (usedInOrders ?? 0) > 0 && contentChanged && access.address;
 

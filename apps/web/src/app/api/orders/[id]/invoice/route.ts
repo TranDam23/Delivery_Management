@@ -1,3 +1,5 @@
+// API /api/orders/[id]/invoice: Lấy dữ liệu hóa đơn.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -8,6 +10,7 @@ import { checkOrderViewAccess } from "@/lib/order-access";
 import { loadInvoice } from "@/lib/invoice";
 import { isMailConfigured } from "@/lib/mailer";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }

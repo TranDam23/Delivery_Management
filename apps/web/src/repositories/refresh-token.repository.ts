@@ -1,15 +1,21 @@
+// Truy vấn refresh token.
+
 import type { Database } from "@delivery/database";
 import type { DatabaseService } from "@/database/database.service";
 
+/** Một dòng refresh token. */
 export type RefreshTokenRecord =
   Database["public"]["Tables"]["refresh_tokens"]["Row"];
 
+/** Dữ liệu thêm refresh token. */
 type RefreshTokenInsert =
   Database["public"]["Tables"]["refresh_tokens"]["Insert"];
 
+/** Repository refresh token. */
 export class RefreshTokenRepository {
   constructor(private readonly database: DatabaseService) {}
 
+  /** Lưu refresh token. */
   async create(input: {
     user_id: RefreshTokenInsert["user_id"];
     token_hash: RefreshTokenInsert["token_hash"];
@@ -26,6 +32,7 @@ export class RefreshTokenRepository {
     return data;
   }
 
+  /** Tìm token theo mã băm. */
   async findByTokenHash(
     tokenHash: RefreshTokenRecord["token_hash"],
   ): Promise<RefreshTokenRecord | null> {
@@ -40,6 +47,7 @@ export class RefreshTokenRepository {
     return data;
   }
 
+  /** Thu hồi một token. */
   async revokeById(id: RefreshTokenRecord["id"]): Promise<void> {
     const { error } = await this.database
       .getClient()
@@ -50,6 +58,7 @@ export class RefreshTokenRepository {
     if (error) throw new Error("Failed to revoke refresh token record");
   }
 
+  /** Thu hồi mọi token của người dùng. */
   async revokeAllByUserId(userId: RefreshTokenRecord["user_id"]): Promise<void> {
     const { error } = await this.database
       .getClient()

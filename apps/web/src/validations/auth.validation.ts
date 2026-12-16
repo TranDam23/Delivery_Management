@@ -1,8 +1,12 @@
+// Kiểm tra dữ liệu đầu vào của các API tài khoản.
+
 import { z } from "zod";
 import type { RegisterOtpReqBody, RegisterReqBody } from "@/requests/auth.requests";
 
+/** Mẫu số điện thoại hợp lệ. */
 const phonePattern = /^\+?[0-9\s().-]{9,20}$/;
 
+/** Quy tắc dữ liệu đăng ký. */
 export const registerSchema = z
   .object({
     full_name: z.string().trim().min(1, "Vui lòng nhập họ và tên").max(120),
@@ -41,6 +45,7 @@ export const registerSchema = z
     }
   });
 
+/** Quy tắc dữ liệu xin OTP đăng ký. */
 export const registerOtpSchema = z
   .object({
     email: z
@@ -52,6 +57,7 @@ export const registerOtpSchema = z
   })
   .strict();
 
+/** Quy tắc dữ liệu đăng nhập. */
 export const loginSchema = z
   .object({
     email: z.string().trim().email("Email không hợp lệ"),
@@ -59,6 +65,7 @@ export const loginSchema = z
   })
   .strict();
 
+/** Quy tắc dữ liệu đổi mật khẩu. */
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "Vui lòng nhập mật khẩu hiện tại"),
@@ -72,6 +79,7 @@ export const changePasswordSchema = z
   })
   .strict();
 
+/** Quy tắc dữ liệu quên mật khẩu. */
 export const forgotPasswordSchema = z
   .object({
     email: z
@@ -83,6 +91,7 @@ export const forgotPasswordSchema = z
   })
   .strict();
 
+/** Quy tắc dữ liệu kiểm tra OTP khôi phục. */
 export const verifyPasswordRecoveryOtpSchema = z
   .object({
     email: z
@@ -95,6 +104,7 @@ export const verifyPasswordRecoveryOtpSchema = z
   })
   .strict();
 
+/** Quy tắc dữ liệu đặt lại mật khẩu. */
 export const resetPasswordSchema = z
   .object({
     newPassword: z
@@ -116,6 +126,7 @@ export const resetPasswordSchema = z
     }
   });
 
+/** Quy tắc dữ liệu sửa hồ sơ. */
 export const updateUserProfileSchema = z
   .object({
     fullName: z.string().trim().min(1, "fullName must not be empty").optional(),
@@ -131,10 +142,12 @@ export const updateUserProfileSchema = z
     { message: "At least one profile field is required" },
   );
 
+/** Kết quả kiểm tra dữ liệu đăng ký. */
 export type RegisterValidationResult =
   | { success: true; data: RegisterReqBody }
   | { success: false; error: string };
 
+/** Kiểm tra dữ liệu đăng ký. */
 export function validateRegisterInput(body: unknown): RegisterValidationResult {
   const result = registerSchema.safeParse(body);
   if (result.success) return { success: true, data: result.data };
@@ -145,10 +158,12 @@ export function validateRegisterInput(body: unknown): RegisterValidationResult {
   return { success: false, error: `Validation failed: ${message}` };
 }
 
+/** Kết quả kiểm tra dữ liệu xin OTP đăng ký. */
 export type RegisterOtpValidationResult =
   | { success: true; data: RegisterOtpReqBody }
   | { success: false; error: string };
 
+/** Kiểm tra dữ liệu xin OTP đăng ký. */
 export function validateRegisterOtpInput(
   body: unknown,
 ): RegisterOtpValidationResult {
@@ -161,10 +176,12 @@ export function validateRegisterOtpInput(
   return { success: false, error: `Validation failed: ${message}` };
 }
 
+/** Kết quả kiểm tra dữ liệu đăng nhập. */
 export type LoginValidationResult =
   | { success: true; data: import("@/requests/auth.requests").LoginReqBody }
   | { success: false; error: string };
 
+/** Kiểm tra dữ liệu đăng nhập. */
 export function validateLoginInput(body: unknown): LoginValidationResult {
   const result = loginSchema.safeParse(body);
   if (result.success) return { success: true, data: result.data };
@@ -175,6 +192,7 @@ export function validateLoginInput(body: unknown): LoginValidationResult {
   return { success: false, error: `Validation failed: ${message}` };
 }
 
+/** Kết quả kiểm tra dữ liệu đổi mật khẩu. */
 export type ChangePasswordValidationResult =
   | {
       success: true;
@@ -182,6 +200,7 @@ export type ChangePasswordValidationResult =
     }
   | { success: false; error: string };
 
+/** Kiểm tra dữ liệu đổi mật khẩu. */
 export function validateChangePasswordInput(
   body: unknown,
 ): ChangePasswordValidationResult {
@@ -194,6 +213,7 @@ export function validateChangePasswordInput(
   return { success: false, error: `Validation failed: ${message}` };
 }
 
+/** Kết quả kiểm tra dữ liệu quên mật khẩu. */
 export type ForgotPasswordValidationResult =
   | {
       success: true;
@@ -201,6 +221,7 @@ export type ForgotPasswordValidationResult =
     }
   | { success: false; error: string };
 
+/** Kiểm tra dữ liệu quên mật khẩu. */
 export function validateForgotPasswordInput(
   body: unknown,
 ): ForgotPasswordValidationResult {
@@ -213,6 +234,7 @@ export function validateForgotPasswordInput(
   return { success: false, error: `Validation failed: ${message}` };
 }
 
+/** Kết quả kiểm tra dữ liệu kiểm tra OTP khôi phục. */
 export type VerifyPasswordRecoveryOtpValidationResult =
   | {
       success: true;
@@ -220,6 +242,7 @@ export type VerifyPasswordRecoveryOtpValidationResult =
     }
   | { success: false; error: string };
 
+/** Kiểm tra dữ liệu kiểm tra OTP khôi phục. */
 export function validateVerifyPasswordRecoveryOtpInput(
   body: unknown,
 ): VerifyPasswordRecoveryOtpValidationResult {
@@ -232,6 +255,7 @@ export function validateVerifyPasswordRecoveryOtpInput(
   return { success: false, error: `Validation failed: ${message}` };
 }
 
+/** Kết quả kiểm tra dữ liệu đặt lại mật khẩu. */
 export type ResetPasswordValidationResult =
   | {
       success: true;
@@ -239,6 +263,7 @@ export type ResetPasswordValidationResult =
     }
   | { success: false; error: string };
 
+/** Kiểm tra dữ liệu đặt lại mật khẩu. */
 export function validateResetPasswordInput(
   body: unknown,
 ): ResetPasswordValidationResult {
@@ -251,6 +276,7 @@ export function validateResetPasswordInput(
   return { success: false, error: `Validation failed: ${message}` };
 }
 
+/** Kết quả kiểm tra dữ liệu sửa hồ sơ. */
 export type UpdateUserProfileValidationResult =
   | {
       success: true;
@@ -258,6 +284,7 @@ export type UpdateUserProfileValidationResult =
     }
   | { success: false; error: string };
 
+/** Kiểm tra dữ liệu sửa hồ sơ. */
 export function validateUpdateUserProfileInput(
   body: unknown,
 ): UpdateUserProfileValidationResult {
@@ -270,6 +297,7 @@ export function validateUpdateUserProfileInput(
   return { success: false, error: `Validation failed: ${message}` };
 }
 
+/** Kiểm tra header Authorization. */
 export function validateAuthorizationHeader(
   header: string | null,
 ): { success: true; token: string } | { success: false; error: string } {

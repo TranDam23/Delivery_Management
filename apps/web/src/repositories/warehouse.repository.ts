@@ -1,6 +1,9 @@
+// Truy vấn kho.
+
 import { WarehouseStatusCode } from "@delivery/shared";
 import type { DatabaseService } from "@/database/database.service";
 
+/** Kho đang hoạt động. */
 export interface ActiveWarehouse {
   id: string;
   code: string;
@@ -13,9 +16,11 @@ export interface ActiveWarehouse {
   region_code: string | null;
 }
 
+/** Repository kho. */
 export class WarehouseRepository {
   constructor(private readonly database: DatabaseService) {}
 
+  /** Danh sách kho đang hoạt động. */
   async listActive(): Promise<ActiveWarehouse[]> {
     const { data, error } = await this.database
       .getClient()

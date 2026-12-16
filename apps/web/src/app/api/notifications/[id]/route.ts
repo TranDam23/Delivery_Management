@@ -1,10 +1,14 @@
+// API /api/notifications/[id]: Đánh dấu một thông báo đã đọc.
+
 import type { NextRequest } from "next/server";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams { params: Promise<{ id: string }> }
 
+/** Đánh dấu một thông báo đã đọc. */
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);

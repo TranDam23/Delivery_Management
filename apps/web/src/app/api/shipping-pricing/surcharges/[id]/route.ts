@@ -1,3 +1,5 @@
+// API /api/shipping-pricing/surcharges/[id]: Sửa phụ phí.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -6,10 +8,12 @@ import { writeAuditLog } from "@/lib/audit";
 import { getAuthFromRequest } from "@/lib/auth";
 import { invalidatePricingCache, pricingDb } from "@/lib/shipping-pricing";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu cập nhật. */
 const patchSchema = z.object({
   surcharge_fee: z.number().int().nonnegative().max(100_000_000).optional(),
   note: z.string().trim().max(200).nullable().optional(),

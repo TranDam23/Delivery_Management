@@ -1,3 +1,5 @@
+// API /api/contacts/[id]: Xem một liên hệ.
+
 import type { NextRequest } from "next/server";
 import {
   RoleCode,
@@ -8,24 +10,29 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthFromRequest } from "@/lib/auth";
 import { ok, fail } from "@/lib/api-response";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Các cột liên hệ cần đọc. */
 const CONTACT_SELECT =
   "id, user_id, type, name, phone, email, default_address_id, created_at, updated_at, " +
   "default_address:addresses!contacts_default_address_id_fkey(" +
   "id, contact_id, recipient_name, phone, address_line, ward, district, province, " +
   "latitude, longitude, place_id, formatted_address, location_source, is_default, created_at, updated_at)";
 
+/** Vai trò được xem mọi liên hệ. */
 function seesAllContacts(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN;
 }
 
+/** Kiểm tra vai trò được quản lý liên hệ. */
 function canManageContacts(roleCode: RoleCode): boolean {
   return seesAllContacts(roleCode) || roleCode === RoleCode.CUSTOMER || roleCode === RoleCode.DISPATCHER;
 }
 
+/** Đọc liên hệ nếu người dùng có quyền. */
 async function getAccessibleContact(contactId: string, userId: string, roleCode: RoleCode) {
   const supabase = getSupabaseServiceClient();
   const { data: contactData, error } = await supabase

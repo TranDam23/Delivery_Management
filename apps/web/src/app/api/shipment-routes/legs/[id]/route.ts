@@ -1,3 +1,5 @@
+// API /api/shipment-routes/legs/[id]: Phân công hoặc cập nhật một chặng.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { OrderStatusCode, RoleCode, ShipmentLegStatusCode, ShipmentLegType } from "@delivery/shared";
@@ -10,20 +12,24 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { ExceptionType } from "@/lib/shipment-exceptions";
 import { checkShipperCanTake, friendlyCapacityError } from "@/lib/shipper-capacity";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu phân công chặng. */
 const assignmentSchema = z.object({
   assigned_staff_id: z.string().uuid(),
   /** Lý do khi phân công lại shipper cho chặng đã có người phụ trách (ghi vào nhật ký ngoại lệ). */
   reason: z.string().trim().max(500).optional(),
 });
 
+/** Vai trò được phân công chặng. */
 function canAssignLeg(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN || roleCode === RoleCode.DISPATCHER;
 }
 
+/** Chặng cần phân công. */
 interface AssignmentLeg {
   id: string;
   order_id: string;
@@ -37,6 +43,7 @@ interface AssignmentLeg {
   is_return: boolean;
 }
 
+/** Kho liên quan khi phân công. */
 interface AssignmentWarehouse {
   id: string;
   province: string | null;
@@ -188,6 +195,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     .eq("order_id", assignmentLeg.order_id);
   if (orderLegsError) return fail(orderLegsError.message, 500);
 
+  /** Cho biết chặng lấy hàng đã được phân công. */
   const pickupLegAssigned = (orderLegs ?? []).some((item) =>
     item.leg_type === ShipmentLegType.PICKUP
       && item.status !== ShipmentLegStatusCode.CANCELLED

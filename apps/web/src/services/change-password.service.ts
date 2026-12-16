@@ -1,3 +1,5 @@
+// Nghiệp vụ đổi mật khẩu.
+
 import { UserStatus } from "@delivery/shared";
 import {
   hashPassword,
@@ -6,9 +8,11 @@ import {
 import type { ChangePasswordReqBody } from "@/requests/auth.requests";
 import { UserRepository } from "@/repositories/user.repository";
 
+/** Service đổi mật khẩu. */
 export class ChangePasswordService {
   constructor(private readonly users: UserRepository) {}
 
+  /** Kiểm tra mật khẩu cũ rồi lưu mật khẩu mới. */
   async changePassword(
     userId: string,
     input: ChangePasswordReqBody,

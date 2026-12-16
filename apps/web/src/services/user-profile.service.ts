@@ -1,8 +1,11 @@
+// Nghiệp vụ xem hồ sơ.
+
 import { normalizeRoleCode, type RoleCode } from "@delivery/shared";
 import type { PublicUser } from "@/models/schemas/User.schema";
 import { RoleRepository } from "@/repositories/role.repository";
 import { UserRepository } from "@/repositories/user.repository";
 
+/** Hồ sơ người dùng. */
 export interface UserProfile {
   id: string;
   role: RoleCode;
@@ -16,12 +19,14 @@ export interface UserProfile {
   lastLoginAt: string | null;
 }
 
+/** Service hồ sơ. */
 export class UserProfileService {
   constructor(
     private readonly users: UserRepository,
     private readonly roles: RoleRepository,
   ) {}
 
+  /** Lấy hồ sơ theo id. */
   async getProfile(userId: string): Promise<UserProfile> {
     const user = await this.users.findById(userId);
     if (!user) throw new Error("User not found");

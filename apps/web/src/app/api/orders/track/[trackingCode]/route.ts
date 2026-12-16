@@ -1,3 +1,5 @@
+// API /api/orders/track/[trackingCode]: Tra cứu công khai hành trình đơn.
+
 import type { NextRequest } from "next/server";
 import { OrderStatusCode, RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
@@ -9,6 +11,7 @@ import { takePublicLookupSlot } from "@/lib/public-lookup-limit";
 import { estimateDeliveryDate, routeZone } from "@/lib/tracking-estimate";
 import { relationValue, statusLabel, type TrackingTimelineEntry } from "@/lib/order-ui";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ trackingCode: string }>;
 }

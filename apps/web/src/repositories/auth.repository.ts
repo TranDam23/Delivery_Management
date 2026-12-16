@@ -1,6 +1,9 @@
+// Truy vấn database cho đăng nhập.
+
 import type { DatabaseService } from "@/database/database.service";
 import type { User } from "@/models/schemas/User.schema";
 
+/** Người dùng kèm mật khẩu băm. */
 export interface AuthUserRecord {
   id: string;
   full_name: string;
@@ -14,9 +17,11 @@ export interface AuthUserRecord {
   roleCode: string | null;
 }
 
+/** Repository đăng nhập. */
 export class AuthRepository {
   constructor(private readonly database: DatabaseService) {}
 
+  /** Tìm người dùng theo email. */
   async findUserByEmail(email: string): Promise<AuthUserRecord | null> {
     const { data, error } = await this.database
       .getClient()
@@ -58,6 +63,7 @@ export class AuthRepository {
       : null;
   }
 
+  /** Ghi thời điểm đăng nhập gần nhất. */
   async updateLastLoginAt(userId: string): Promise<void> {
     const { error } = await this.database
       .getClient()

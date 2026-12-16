@@ -1,3 +1,5 @@
+// API /api/dispatch-escalations: Danh sách cảnh báo điều phối.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -10,7 +12,9 @@ import { getVisibleOrderIds } from "@/lib/order-access";
 import { relationValue, statusLabel } from "@/lib/order-ui";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Số dòng mỗi trang. */
 const PAGE_SIZE = 20;
+/** Các kiểu xem và trạng thái tương ứng. */
 const VIEWS: Record<string, EscalationStatus[]> = {
   red: ["red"],
   active: ["warned", "reported", "red"],
@@ -18,6 +22,7 @@ const VIEWS: Record<string, EscalationStatus[]> = {
   resolved: ["resolved"],
 };
 
+/** Đọc số lần cảnh báo tối đa. */
 async function warningLimit(): Promise<number> {
   const { data } = await looseDb().from("system_settings").select("value").eq("key", "DISPATCH_WARNING_LIMIT").maybeSingle();
   const value = Number(data?.value);
@@ -72,6 +77,7 @@ export async function GET(request: NextRequest) {
   const { data, error, count } = await query;
   if (error) return fail(error.message, 500);
 
+  /** Danh sách đã đổi sang dạng trả cho giao diện. */
   const items: EscalationItem[] = (data ?? []).map((row) => {
     const order = relationValue(row.orders) as { tracking_code: string; order_statuses: { code: string; name: string } | { code: string; name: string }[] | null } | null;
     return {
@@ -96,6 +102,7 @@ export async function GET(request: NextRequest) {
   return ok({ items, total: count ?? 0, page, pageSize: PAGE_SIZE, limit });
 }
 
+/** Kiểm tra dữ liệu gửi cảnh báo. */
 const warnSchema = z.object({ orderId: z.string().uuid(), note: z.string().trim().max(500).optional() });
 
 /** POST /api/dispatch-escalations — Admin bấm cảnh báo điều phối viên cho một đơn; mỗi lần bấm đếm một lần. */

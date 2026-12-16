@@ -1,3 +1,5 @@
+// API /api/deliveries: Phân công nhân viên giao hàng.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode, ShipmentLegType } from "@delivery/shared";
@@ -10,6 +12,7 @@ import { getUserOperationalScope, warehouseBelongsToScope } from "@/lib/dispatch
 import { checkLegAssignable } from "@/lib/shipment-leg-rules";
 import { checkShipperCanTake, friendlyCapacityError } from "@/lib/shipper-capacity";
 
+/** Kiểm tra dữ liệu phân công. */
 const assignSchema = z.object({
   order_id: z.string().uuid(),
   /** Bắt buộc gắn phân công với một chặng, không tạo delivery rời khỏi tuyến. */
@@ -17,6 +20,7 @@ const assignSchema = z.object({
   delivery_staff_id: z.string().uuid(),
 });
 
+/** Ghi log và trả lỗi khi truy vấn phân công hỏng. */
 function assignmentDatabaseFailure(context: string) {
   console.error(`Delivery assignment query failed: ${context}`);
   return fail("Không thể xử lý phân công giao hàng", 500);

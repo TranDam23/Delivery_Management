@@ -1,3 +1,5 @@
+// Nghiệp vụ đăng ký và đăng nhập.
+
 import {
   normalizeRoleCode,
   RoleCode,
@@ -20,6 +22,7 @@ import { UserRepository } from "@/repositories/user.repository";
 import { RefreshTokenRepository } from "@/repositories/refresh-token.repository";
 import { sendEmailOtp, verifyEmailOtp } from "@/lib/guest-email-otp";
 
+/** Service xác thực. */
 export class AuthService {
   constructor(
     private readonly users?: UserRepository,
@@ -28,6 +31,7 @@ export class AuthService {
     private readonly refreshTokenRepository?: RefreshTokenRepository,
   ) {}
 
+  /** Gửi OTP nếu email chưa đăng ký. */
   async requestRegistrationOtp(emailInput: string): Promise<void> {
     if (!this.users) {
       throw new Error("Registration repositories are not configured");
@@ -43,6 +47,7 @@ export class AuthService {
     if (sendError) throw new Error("Unable to send verification code");
   }
 
+  /** Kiểm tra OTP và tạo tài khoản khách hàng. */
   async register(input: RegisterReqBody): Promise<PublicUser> {
     if (!this.users || !this.roles) {
       throw new Error("Registration repositories are not configured");
@@ -77,6 +82,7 @@ export class AuthService {
     });
   }
 
+  /** Kiểm tra mật khẩu và cấp token. */
   async login(input: LoginReqBody): Promise<{
     user: AuthenticatedUser;
     accessToken: string;
@@ -135,6 +141,7 @@ export class AuthService {
     };
   }
 
+  /** Kết thúc phiên đăng nhập. */
   logout(accessToken: string): { message: string } {
     const token = verifyAuthToken(accessToken);
     if (token.tokenType !== "access") {

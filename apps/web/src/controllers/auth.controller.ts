@@ -1,3 +1,5 @@
+// Controller đăng ký, đăng nhập, đăng xuất.
+
 import { fail, ok } from "@/lib/api-response";
 import { DatabaseService } from "@/database/database.service";
 import { RoleRepository } from "@/repositories/role.repository";
@@ -7,6 +9,7 @@ import { AuthRepository } from "@/repositories/auth.repository";
 import { RefreshTokenRepository } from "@/repositories/refresh-token.repository";
 import type { LoginReqBody, RegisterReqBody } from "@/requests/auth.requests";
 
+/** Xử lý đăng ký tài khoản. */
 export async function registerController(input: RegisterReqBody) {
   try {
     const database = new DatabaseService();
@@ -37,6 +40,7 @@ export async function registerController(input: RegisterReqBody) {
   }
 }
 
+/** Xử lý gửi OTP đăng ký. */
 export async function requestRegistrationOtpController(email: string) {
   try {
     const database = new DatabaseService();
@@ -60,6 +64,7 @@ export async function requestRegistrationOtpController(email: string) {
   }
 }
 
+/** Xử lý đăng nhập. */
 export async function loginController(input: LoginReqBody) {
   try {
     const database = new DatabaseService();
@@ -84,6 +89,7 @@ export async function loginController(input: LoginReqBody) {
   }
 }
 
+/** Xử lý đăng xuất. */
 export async function logoutController(accessToken: string) {
   try {
     const result = new AuthService().logout(accessToken);

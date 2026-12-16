@@ -1,3 +1,5 @@
+// API /api/alerts/scan: Quét cảnh báo theo lịch.
+
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
@@ -8,6 +10,7 @@ import { getAuthFromRequest } from "@/lib/auth";
 /** Lượt quét có thể gửi email nên cần nhiều thời gian hơn mặc định. */
 export const maxDuration = 60;
 
+/** So khóa bí mật theo cách chống dò thời gian. */
 function sameSecret(provided: string | null, secret: string): boolean {
   if (!provided) return false;
   const left = Buffer.from(provided);

@@ -1,3 +1,5 @@
+// API /api/cash-handovers/[id]: Bưu cục xác nhận hoặc từ chối phiếu nộp tiền.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { fail, ok } from "@/lib/api-response";
@@ -6,8 +8,10 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { handoverWarehouseScope } from "@/lib/cash-handover";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams { params: Promise<{ id: string }> }
 
+/** Kiểm tra hành động được yêu cầu. */
 const actionSchema = z.object({
   action: z.enum(["confirm", "reject"]),
   note: z.string().trim().max(300).optional(),

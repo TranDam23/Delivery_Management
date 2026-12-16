@@ -1,3 +1,5 @@
+// API /api/admin/users/[id]: Xem một tài khoản.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode, UserStatus } from "@delivery/shared";
@@ -8,10 +10,12 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu cập nhật. */
 const patchSchema = z.object({
   warehouse_id: z.string().uuid().nullable().optional(),
   status: z.enum([UserStatus.ACTIVE, UserStatus.INACTIVE, UserStatus.SUSPENDED]).optional(),
@@ -33,6 +37,7 @@ export async function GET(
   return adminUserDetailController(request, id);
 }
 
+/** Sửa tài khoản, vai trò, kho hoặc trạng thái. */
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);

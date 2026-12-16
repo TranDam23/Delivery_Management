@@ -1,3 +1,5 @@
+// API /api/delivery-staff: Danh sách nhân viên giao hàng.
+
 import { RoleCode } from "@delivery/shared";
 import type { NextRequest } from "next/server";
 import { getAuthFromRequest } from "@/lib/auth";

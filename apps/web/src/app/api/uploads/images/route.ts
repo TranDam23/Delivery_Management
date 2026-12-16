@@ -1,3 +1,5 @@
+// API /api/uploads/images: Tải ảnh minh chứng lên Cloudinary.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";
@@ -6,6 +8,7 @@ import { getCloudinaryConfig, uploadImageToCloudinary } from "@/lib/cloudinary";
 
 /** Ảnh đã được client nén; chặn file lớn để không đầy bộ nhớ server. */
 const MAX_BYTES = 8 * 1024 * 1024;
+/** Các định dạng ảnh được nhận. */
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
 
 /** Mục đích ảnh quyết định thư mục lưu và vai trò được phép tải. */

@@ -1,3 +1,5 @@
+// API /api/admin/data-corrections/targets: Các bản ghi có thể điều chỉnh của một đơn.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";

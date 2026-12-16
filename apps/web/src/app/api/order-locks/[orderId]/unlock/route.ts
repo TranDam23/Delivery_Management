@@ -1,3 +1,5 @@
+// API /api/order-locks/[orderId]/unlock: Mở khóa đơn quá hạn và đặt hạn giao mới.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -6,6 +8,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { getAuthFromRequest } from "@/lib/auth";
 import { looseDb } from "@/lib/correction-service";
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({
   newDueAt: z.string().refine((value) => !Number.isNaN(Date.parse(value)), "Hạn giao mới không hợp lệ"),
   note: z.string().trim().min(10, "Lý do mở khóa tối thiểu 10 ký tự.").max(1000),

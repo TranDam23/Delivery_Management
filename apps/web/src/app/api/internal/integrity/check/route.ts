@@ -1,16 +1,21 @@
+// API /api/internal/integrity/check: Kiểm tra toàn vẹn một đơn khi database báo có thay đổi.
+
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { fail, ok } from "@/lib/api-response";
 import { checkOrderChange } from "@/lib/realtime-integrity";
 
+/** Thời gian chạy tối đa của API (giây). */
 export const maxDuration = 60;
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({
   orderId: z.string().uuid(),
   observed: z.record(z.unknown()).nullable().optional(),
 }).strict();
 
+/** Kiểm tra khóa bí mật của tác vụ nội bộ. */
 function hasSecret(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
   const provided = request.headers.get("x-cron-secret");

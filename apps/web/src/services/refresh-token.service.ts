@@ -1,9 +1,12 @@
+// Nghiệp vụ làm mới token.
+
 import { normalizeRoleCode, UserStatus } from "@delivery/shared";
 import { hashRefreshToken, signAuthToken } from "@/lib/auth";
 import { RefreshTokenRepository } from "@/repositories/refresh-token.repository";
 import { RoleRepository } from "@/repositories/role.repository";
 import { UserRepository } from "@/repositories/user.repository";
 
+/** Service làm mới token. */
 export class RefreshTokenService {
   constructor(
     private readonly refreshTokens: RefreshTokenRepository,
@@ -11,6 +14,7 @@ export class RefreshTokenService {
     private readonly roles: RoleRepository,
   ) {}
 
+  /** Kiểm tra refresh token và cấp access token mới. */
   async refreshAccessToken(
     refreshToken: string,
   ): Promise<{ accessToken: string }> {

@@ -1,3 +1,5 @@
+// API /api/admin/settings: Đọc cài đặt hệ thống.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -42,6 +44,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await db.from("system_settings").select("key, value, updated_at").in("key", SETTING_DEFINITIONS.map((definition) => definition.key));
   if (error) return fail(error.message, 500);
   const byKey = new Map((data ?? []).map((row) => [row.key, row]));
+  /** Ghép định nghĩa cài đặt với giá trị hiện tại. */
   const settings = SETTING_DEFINITIONS.map((definition) => {
     const row = byKey.get(definition.key);
     const stored = Number(row?.value);
@@ -51,6 +54,7 @@ export async function GET(request: NextRequest) {
   return ok({ settings, status: await loadSystemStatus() });
 }
 
+/** Kiểm tra dữ liệu cập nhật. */
 const patchSchema = z.object({ key: z.string().min(1).max(100), value: z.number() });
 
 /** PATCH /api/admin/settings — Admin đổi một thông số. Chỉ nhận các khóa nằm trong danh sách cho phép; ghi nhật ký thao tác. */

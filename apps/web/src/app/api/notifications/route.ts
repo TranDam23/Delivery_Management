@@ -1,3 +1,5 @@
+// API /api/notifications: Danh sách thông báo.
+
 import type { NextRequest } from "next/server";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";

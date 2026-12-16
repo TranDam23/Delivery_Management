@@ -1,9 +1,12 @@
+// API /api/orders/feedback/[orderId]: Trao đổi phản hồi của một đơn.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Trao đổi phản hồi của một đơn. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);

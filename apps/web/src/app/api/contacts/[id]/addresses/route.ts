@@ -1,3 +1,5 @@
+// API /api/contacts/[id]/addresses: Danh sách địa chỉ của liên hệ.
+
 import type { NextRequest } from "next/server";
 import { RoleCode, createAddressSchema } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
@@ -6,18 +8,22 @@ import { ok, fail } from "@/lib/api-response";
 import { addressGeoColumns } from "@/lib/geo";
 import { suspendedAreaError } from "@/lib/area-catalog";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Vai trò được xem mọi liên hệ. */
 function seesAllContacts(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN;
 }
 
+/** Kiểm tra vai trò được quản lý liên hệ. */
 function canManageContacts(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN || roleCode === RoleCode.CUSTOMER || roleCode === RoleCode.DISPATCHER;
 }
 
+/** Đọc liên hệ nếu người dùng có quyền. */
 async function getAccessibleContact(contactId: string, userId: string, roleCode: RoleCode) {
   const supabase = getSupabaseServiceClient();
   const { data: contact, error } = await supabase

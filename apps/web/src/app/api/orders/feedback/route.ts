@@ -1,3 +1,5 @@
+// API /api/orders/feedback: Gửi phản hồi về đơn hàng.
+
 import type { NextRequest } from "next/server";
 import { OrderStatusCode } from "@delivery/shared";
 import { z } from "zod";
@@ -7,6 +9,7 @@ import { guestEmailSchema } from "@/lib/guest-order-schema";
 import { takePublicLookupSlot } from "@/lib/public-lookup-limit";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Kiểm tra dữ liệu gửi lên. */
 const schema = z.object({
   trackingCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{8,40}$/),
   email: guestEmailSchema,

@@ -1,3 +1,5 @@
+// API /api/admin/integrity/incidents/[id]: Cập nhật trạng thái xử lý một sự cố toàn vẹn.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -6,6 +8,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { getAuthFromRequest } from "@/lib/auth";
 import { looseDb } from "@/lib/correction-service";
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({ note: z.string().trim().min(10, "Ghi nhận nguyên nhân tối thiểu 10 ký tự.").max(1000) });
 
 /**

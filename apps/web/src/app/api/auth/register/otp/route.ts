@@ -1,9 +1,12 @@
+// API /api/auth/register/otp: Gửi OTP đăng ký tới email.
+
 import type { NextRequest } from "next/server";
 import { requestRegistrationOtpController } from "@/controllers/auth.controller";
 import { fail } from "@/lib/api-response";
 import { takePublicLookupSlot } from "@/lib/public-lookup-limit";
 import { validateRegisterOtpInput } from "@/validations/auth.validation";
 
+/** Gửi OTP đăng ký tới email. */
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const validation = validateRegisterOtpInput(body);

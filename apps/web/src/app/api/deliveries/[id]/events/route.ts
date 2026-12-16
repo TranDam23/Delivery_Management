@@ -1,3 +1,5 @@
+// API /api/deliveries/[id]/events: Shipper cập nhật mốc giao hàng và đưa vào hàng đợi blockchain.
+
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -10,10 +12,12 @@ import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-t
 import { isOwnCloudinaryImage } from "@/lib/cloudinary";
 import { ok, fail } from "@/lib/api-response";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu shipper cập nhật. */
 const scanEventSchema = z.object({
   status_code: z.enum([
     BlockchainEventType.PICKED_UP,
@@ -30,6 +34,7 @@ const scanEventSchema = z.object({
   cod_collected: z.boolean().optional(),
 });
 
+/** Kết quả hàm database ghi mốc giao hàng. */
 type AtomicResult = {
   event: Record<string, unknown> & { id: string; order_id: string; event_time: string };
   attempt: Record<string, unknown> | null;
@@ -47,10 +52,12 @@ type AtomicResult = {
   cod_collected_amount: number | null;
 };
 
+/** Kiểm tra giá trị là object thường. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Kiểm tra và đọc kết quả từ database. */
 function parseAtomicResult(value: unknown): AtomicResult | null {
   if (!isRecord(value) || !isRecord(value.event)) return null;
   if (
@@ -79,6 +86,7 @@ function parseAtomicResult(value: unknown): AtomicResult | null {
   return value as AtomicResult;
 }
 
+/** Đổi lỗi database thành phản hồi API. */
 function rpcErrorResponse(message: string) {
   if (message.includes("IDEMPOTENCY_KEY_REUSED")) {
     return fail("Idempotency-Key đã được dùng cho nội dung khác.", 409);

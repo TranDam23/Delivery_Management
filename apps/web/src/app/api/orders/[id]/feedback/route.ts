@@ -1,3 +1,5 @@
+// API /api/orders/[id]/feedback: Xem phản hồi của đơn.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -6,10 +8,12 @@ import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { canReceiveFeedback, customerFeedbackSchema, feedbackAuthorRole } from "@/lib/order-feedback";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Đơn hàng đọc từ database. */
 interface OrderRow {
   id: string;
   sender_user_id: string | null;
@@ -17,6 +21,7 @@ interface OrderRow {
   order_statuses: { code: string } | { code: string }[] | null;
 }
 
+/** Đọc đơn để nhận phản hồi. */
 async function loadOrderForFeedback(orderId: string) {
   const db = getSupabaseServiceClient();
   const { data, error } = await db.from("orders")

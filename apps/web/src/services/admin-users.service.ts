@@ -1,3 +1,5 @@
+// Nghiệp vụ danh sách tài khoản.
+
 import { normalizeRoleCode, type RoleCode } from "@delivery/shared";
 import type { PublicUser } from "@/models/schemas/User.schema";
 import {
@@ -7,6 +9,7 @@ import {
 } from "@/repositories/user.repository";
 import { WarehouseRepository } from "@/repositories/warehouse.repository";
 
+/** Một tài khoản trong danh sách. */
 export interface AdminUser {
   id: string;
   role: RoleCode;
@@ -31,12 +34,14 @@ export interface AdminUser {
   } | null;
 }
 
+/** Service danh sách tài khoản. */
 export class AdminUsersService {
   constructor(
     private readonly users: UserRepository,
     private readonly warehouses: WarehouseRepository,
   ) {}
 
+  /** Danh sách tài khoản có phân trang. */
   async listUsers(params: ListUsersParams): Promise<{
     users: AdminUser[];
     warehouses: Awaited<ReturnType<WarehouseRepository["listActive"]>>;
@@ -52,6 +57,7 @@ export class AdminUsersService {
       this.warehouses.listActive(),
     ]);
 
+    /** Đổi dữ liệu sang dạng trả về. */
     const users = result.users.map((user) => {
       const roleCode: RoleCode | null = normalizeRoleCode(user.roles?.code ?? "");
       if (!roleCode) throw new Error("Account role is invalid");

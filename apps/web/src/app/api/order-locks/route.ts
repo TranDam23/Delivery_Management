@@ -1,3 +1,5 @@
+// API /api/order-locks: Danh sách đơn quá hạn.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";
@@ -8,6 +10,7 @@ import { getVisibleOrderIds } from "@/lib/order-access";
 import { relationValue, statusLabel } from "@/lib/order-ui";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Số dòng mỗi trang. */
 const PAGE_SIZE = 20;
 
 /** GET /api/order-locks?view=locked|waiting|history — đơn quá hạn giao (Admin: tất cả; điều phối viên: đơn trong phạm vi). */
@@ -35,6 +38,7 @@ export async function GET(request: NextRequest) {
   const { data, error, count } = await query;
   if (error) return fail(error.message, 500);
 
+  /** Danh sách đã đổi sang dạng trả cho giao diện. */
   const items = (data ?? []).map((row) => {
     const order = relationValue(row.orders) as { tracking_code: string; order_statuses: { code: string; name: string } | { code: string; name: string }[] | null } | null;
     return {

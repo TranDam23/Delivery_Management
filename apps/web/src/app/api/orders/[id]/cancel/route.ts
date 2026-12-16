@@ -1,3 +1,5 @@
+// API /api/orders/[id]/cancel: Hủy đơn hàng.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { BlockchainEventType, canCancelOrderStatus, orderNotCancellableMessage } from "@delivery/shared";
@@ -8,10 +10,12 @@ import { writeAuditLog } from "@/lib/audit";
 import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
 import { checkOrderModifyAccess, mapOrderModifyError } from "@/lib/order-modify-access";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra lý do hủy đơn. */
 const cancelSchema = z.object({
   reason: z.string().trim().min(5, "Lý do hủy cần ít nhất 5 ký tự").max(500),
   refund_note: z.string().trim().max(500).optional(),

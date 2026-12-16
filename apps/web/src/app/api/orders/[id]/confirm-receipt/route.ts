@@ -1,3 +1,5 @@
+// API /api/orders/[id]/confirm-receipt: Người nhận xác nhận đã nhận hàng.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { BlockchainEventType, OrderStatusCode, RoleCode, ShipmentLegType } from "@delivery/shared";
@@ -12,20 +14,24 @@ import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { checkOrderViewAccess } from "@/lib/order-access";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu xác nhận nhận hàng. */
 const confirmReceiptSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
+/** Thông tin đơn cần để xác nhận. */
 interface OrderConfirmationData {
   id: string;
   tracking_code: string;
   order_statuses: { code: string } | { code: string }[] | null;
 }
 
+/** Kiểm tra kết quả database trả về. */
 const confirmationResultSchema = z.object({
   status: z.enum(["confirmed", "already_confirmed"]),
   confirmed_at: z.string().datetime({ offset: true }),

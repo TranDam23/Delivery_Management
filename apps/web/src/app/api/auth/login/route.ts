@@ -1,3 +1,5 @@
+// API /api/auth/login: Đăng nhập và cấp token.
+
 import type { NextRequest } from "next/server";
 import { loginController } from "@/controllers/auth.controller";
 import { validateLoginInput } from "@/validations/auth.validation";

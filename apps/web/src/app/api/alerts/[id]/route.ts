@@ -1,3 +1,5 @@
+// API /api/alerts/[id]: Cập nhật trạng thái một cảnh báo.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -7,8 +9,10 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { checkOrderViewAccess } from "@/lib/order-access";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams { params: Promise<{ id: string }> }
 
+/** Kiểm tra dữ liệu cập nhật. */
 const patchSchema = z.object({ status: z.enum(["acknowledged", "resolved", "dismissed"]) });
 
 /** PATCH /api/alerts/:id — tiếp nhận, xử lý xong hoặc bỏ qua một cảnh báo. */

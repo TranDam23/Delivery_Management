@@ -1,3 +1,5 @@
+// API /api/shipment-routes/legs/[id]/locations: Gửi vị trí GPS của shipper.
+
 import type { NextRequest } from "next/server";
 import {
   courierLocationSchema,
@@ -10,6 +12,7 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { COURIER_CLOCK_SKEW_MS } from "@/lib/geo";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }

@@ -1,3 +1,5 @@
+// API /api/admin/users: Danh sách tài khoản.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -8,14 +10,17 @@ import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { adminUsersController } from "@/controllers/admin-users.controller";
 
+/** Chỉ ADMIN được quản lý tài khoản. */
 function canManageUsers(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN;
 }
 
+/** Danh sách tài khoản. */
 export async function GET(request: NextRequest) {
   return adminUsersController(request);
 }
 
+/** Kiểm tra dữ liệu tạo mới. */
 const createSchema = z.object({
   full_name: z.string().trim().min(2, "Họ tên phải có ít nhất 2 ký tự").max(120),
   email: z.string().trim().toLowerCase().email("Email không hợp lệ").max(255),

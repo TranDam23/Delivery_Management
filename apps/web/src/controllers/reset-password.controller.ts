@@ -1,3 +1,5 @@
+// Controller đặt lại mật khẩu.
+
 import type { NextRequest } from "next/server";
 import { DatabaseService } from "@/database/database.service";
 import { fail, ok } from "@/lib/api-response";
@@ -6,6 +8,7 @@ import { PasswordResetTokenRepository } from "@/repositories/password-reset-toke
 import { ResetPasswordService } from "@/services/reset-password.service";
 import { validateResetPasswordInput } from "@/validations/auth.validation";
 
+/** Đặt mật khẩu mới bằng token khôi phục. */
 export async function resetPasswordController(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const validation = validateResetPasswordInput(body);

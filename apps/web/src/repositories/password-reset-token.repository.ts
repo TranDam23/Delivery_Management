@@ -1,15 +1,21 @@
+// Truy vấn token đặt lại mật khẩu.
+
 import type { Database } from "@delivery/database";
 import type { DatabaseService } from "@/database/database.service";
 
+/** Một dòng token. */
 export type PasswordResetTokenRecord =
   Database["public"]["Tables"]["password_reset_tokens"]["Row"];
 
+/** Dữ liệu thêm token. */
 type PasswordResetTokenInsert =
   Database["public"]["Tables"]["password_reset_tokens"]["Insert"];
 
+/** Repository token đặt lại mật khẩu. */
 export class PasswordResetTokenRepository {
   constructor(private readonly database: DatabaseService) {}
 
+  /** Lưu token mới. */
   async create(input: {
     user_id: PasswordResetTokenInsert["user_id"];
     token_hash: PasswordResetTokenInsert["token_hash"];
@@ -26,6 +32,7 @@ export class PasswordResetTokenRepository {
     return data;
   }
 
+  /** Dùng token một lần và đổi mật khẩu trong cùng một thao tác. */
   async consumeAndUpdatePassword(
     tokenHash: PasswordResetTokenRecord["token_hash"],
     passwordHash: string,

@@ -1,3 +1,5 @@
+// Controller sửa hồ sơ.
+
 import type { NextRequest } from "next/server";
 import { DatabaseService } from "@/database/database.service";
 import { fail, ok } from "@/lib/api-response";
@@ -7,6 +9,7 @@ import { UserRepository } from "@/repositories/user.repository";
 import { UpdateUserProfileService } from "@/services/update-user-profile.service";
 import { validateUpdateUserProfileInput } from "@/validations/auth.validation";
 
+/** Kiểm tra dữ liệu rồi cập nhật hồ sơ. */
 export async function updateUserProfileController(request: NextRequest) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);

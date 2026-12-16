@@ -1,9 +1,12 @@
+// API /api/auth/forgot-password/verify-otp: Kiểm tra OTP và cấp token đặt lại mật khẩu.
+
 import type { NextRequest } from "next/server";
 import { verifyPasswordRecoveryOtpController } from "@/controllers/forgot-password.controller";
 import { fail } from "@/lib/api-response";
 import { takePublicLookupSlot } from "@/lib/public-lookup-limit";
 import { validateVerifyPasswordRecoveryOtpInput } from "@/validations/auth.validation";
 
+/** Kiểm tra OTP và cấp token đặt lại mật khẩu. */
 export async function POST(request: NextRequest) {
   const body = await request.clone().json().catch(() => null);
   const validation = validateVerifyPasswordRecoveryOtpInput(body);

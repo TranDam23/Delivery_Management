@@ -1,3 +1,5 @@
+// API /api/ai/delivery-risk: Báo cáo rủi ro giao trễ cho điều phối viên.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
@@ -9,7 +11,9 @@ import { takePublicLookupSlot } from "@/lib/public-lookup-limit";
 /** Chạy tối đa khoảng này vì phải đợi Gemini phản hồi. */
 export const maxDuration = 60;
 
+/** Thời gian giữ kết quả trong bộ nhớ đệm. */
 const CACHE_TTL_MS = 5 * 60 * 1000;
+/** Bộ nhớ đệm kết quả. */
 const cache = new Map<string, { report: RiskReport; at: number }>();
 
 /**

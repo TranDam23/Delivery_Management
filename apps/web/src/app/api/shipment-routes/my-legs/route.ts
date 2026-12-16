@@ -1,3 +1,5 @@
+// API /api/shipment-routes/my-legs: Các chặng được giao cho tôi.
+
 import type { NextRequest } from "next/server";
 import { RoleCode, ShipmentLegStatusCode } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";

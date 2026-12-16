@@ -1,3 +1,5 @@
+// API /api/geocode/search: Tìm tọa độ từ địa chỉ.
+
 import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";

@@ -1,3 +1,5 @@
+// API /api/orders/[id]: Chi tiết đơn hàng.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { OrderEditLevel, RoleCode, ShipmentLegType, orderEditLevel, orderNotEditableMessage } from "@delivery/shared";
@@ -16,6 +18,7 @@ import { calculateShippingFee, isServiceAvailable } from "@/lib/shipping-fee";
 import { zoneForProvinces } from "@/lib/shipping-zone";
 import { loadPricingConfig } from "@/lib/shipping-pricing";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
@@ -146,6 +149,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   return ok({ order: publicOrder, canModify, events: events ?? [], warehouseEvents: warehouseEvents ?? [], receiverConfirmation, canConfirmReceipt, codTransaction, viewerRole: auth.roleCode, isCustomerParticipant, progress: progressResult.progress, deliveryLock: await getOrderLockInfo(orderId) });
 }
 
+/** Kiểm tra dữ liệu sửa đơn. */
 const patchOrderSchema = z.object({
   note: z.string().trim().max(1000).nullable().optional(),
   receiver_phone: z.string().trim().regex(/^0\d{9}$/, "Số điện thoại phải có 10 chữ số và bắt đầu bằng 0").optional(),

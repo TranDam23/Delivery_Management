@@ -1,3 +1,5 @@
+// API /api/orders/[id]/shipping-payment: Ghi nhận thanh toán cước.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -7,8 +9,10 @@ import { fail, ok } from "@/lib/api-response";
 import { checkOrderViewAccess } from "@/lib/order-access";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams { params: Promise<{ id: string }> }
 
+/** Kiểm tra hành động được yêu cầu. */
 const actionSchema = z.object({ action: z.enum(["transferred", "confirm"]) });
 
 /**

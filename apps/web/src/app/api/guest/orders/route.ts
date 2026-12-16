@@ -1,3 +1,5 @@
+// API /api/guest/orders: Khách tạo đơn không cần tài khoản.
+
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { BlockchainEventType } from "@delivery/shared";
@@ -17,12 +19,14 @@ import { suspendedAreaError } from "@/lib/area-catalog";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { fetchActiveCommuneWarehouses } from "@/lib/warehouse-queries";
 
+/** Kho dùng khi khách tạo đơn. */
 interface Warehouse {
   id: string; code: string; name: string; province: string;
   district: string | null; ward: string | null;
   latitude: number | null; longitude: number | null;
 }
 
+/** Khách tạo đơn không cần tài khoản. */
 export async function POST(request: NextRequest) {
   const slot = await takePublicLookupSlot(request, { scope: "guest-create", limit: 10, windowSeconds: 600 });
   if (slot === "unavailable") return fail("Dịch vụ tạo đơn tạm thời chưa sẵn sàng.", 503);
@@ -42,6 +46,7 @@ export async function POST(request: NextRequest) {
   );
   if (warehousesError) return fail("Không tải được dữ liệu kho.", 503);
 
+  /** Kiểm tra địa chỉ có kho phục vụ. */
   function validLocation(address: typeof input.sender): boolean {
     return warehouses.some((warehouse) =>
       normalizeArea(warehouse.province) === normalizeArea(address.province)

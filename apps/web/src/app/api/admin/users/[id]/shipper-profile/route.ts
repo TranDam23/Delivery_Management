@@ -1,3 +1,5 @@
+// API /api/admin/users/[id]/shipper-profile: Xem hồ sơ shipper.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -7,16 +9,19 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { DEFAULT_DAILY_LIMIT, loadShipperCapacities, SHIPPER_LIMIT_SETTING } from "@/lib/shipper-capacity";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu cập nhật. */
 const patchSchema = z.object({
   shipper_type: z.enum(["PICKUP", "DELIVERY", "BOTH"]).optional(),
   /** null = dùng giới hạn mặc định của hệ thống. */
   daily_assignment_limit: z.number().int().min(1).max(500).nullable().optional(),
 }).refine((value) => value.shipper_type !== undefined || value.daily_assignment_limit !== undefined, "Không có thay đổi nào");
 
+/** Đọc tài khoản và kiểm tra đúng là shipper. */
 async function loadShipper(id: string): Promise<{ id: string; full_name: string } | { error: string; status: number }> {
   const supabase = getSupabaseServiceClient();
   const { data, error } = await supabase.from("users").select("id, full_name, roles(code)").eq("id", id).maybeSingle();
@@ -27,6 +32,7 @@ async function loadShipper(id: string): Promise<{ id: string; full_name: string 
   return { id: data.id, full_name: data.full_name };
 }
 
+/** Trả hồ sơ shipper. */
 async function profileResponse(id: string) {
   const supabase = getSupabaseServiceClient();
   const capacity = (await loadShipperCapacities([id])).get(id);

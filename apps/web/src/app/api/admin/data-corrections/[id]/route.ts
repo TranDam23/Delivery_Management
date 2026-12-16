@@ -1,3 +1,5 @@
+// API /api/admin/data-corrections/[id]: Duyệt hoặc từ chối một yêu cầu điều chỉnh dữ liệu.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -5,6 +7,7 @@ import { fail, ok } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";
 import { approveCorrection, isFailure, rejectCorrection } from "@/lib/correction-service";
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({ action: z.enum(["approve", "reject"]), note: z.string().trim().max(500).optional() });
 
 /** PATCH /api/admin/data-corrections/:id — Admin duyệt (áp dụng ngay) hoặc từ chối yêu cầu điều chỉnh. */

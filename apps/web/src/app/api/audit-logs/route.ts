@@ -1,12 +1,17 @@
+// API /api/audit-logs: Xem nhật ký thao tác.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Số dòng mỗi trang. */
 const PAGE_SIZE = 30;
+/** Số trang tối đa. */
 const MAX_PAGE = 10000;
 
+/** Đọc số trang từ URL. */
 function parsePage(value: string | null) {
   if (value === null || value === "") return 1;
   if (!/^\d+$/.test(value)) return null;
@@ -14,6 +19,7 @@ function parsePage(value: string | null) {
   return Number.isSafeInteger(page) && page >= 1 && page <= MAX_PAGE ? page : null;
 }
 
+/** Đọc ngày dạng YYYY-MM-DD. */
 function parseDateOnly(value: string | null) {
   if (value === null || value === "") return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -25,6 +31,7 @@ function parseDateOnly(value: string | null) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : undefined;
 }
 
+/** Thoát ký tự đặc biệt của phép tìm ILIKE. */
 function escapeIlikeLiteral(value: string) {
   return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
 }

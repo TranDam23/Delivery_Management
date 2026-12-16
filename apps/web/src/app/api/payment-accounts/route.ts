@@ -1,3 +1,5 @@
+// API /api/payment-accounts: Danh sách tài khoản nhận tiền.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -9,6 +11,7 @@ import { isOwnCloudinaryImage } from "@/lib/cloudinary";
 import { PAYMENT_ACCOUNT_FIELDS, type PaymentAccount, type PaymentMethodAvailability } from "@/lib/payment-accounts";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Kiểm tra dữ liệu tạo mới. */
 const createSchema = z.object({
   kind: z.enum(["bank", "momo"]),
   account_name: z.string().trim().min(2).max(100),

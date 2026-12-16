@@ -1,3 +1,5 @@
+// API /api/payment-accounts/[id]: Sửa tài khoản nhận tiền.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -7,8 +9,10 @@ import { fail, ok } from "@/lib/api-response";
 import { PAYMENT_ACCOUNT_FIELDS, type PaymentAccount } from "@/lib/payment-accounts";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams { params: Promise<{ id: string }> }
 
+/** Kiểm tra dữ liệu cập nhật. */
 const patchSchema = z.object({ is_active: z.boolean() });
 
 /** PATCH /api/payment-accounts/:id — bật/tắt nhận tiền; bật thì tắt tài khoản cùng loại đang dùng. */

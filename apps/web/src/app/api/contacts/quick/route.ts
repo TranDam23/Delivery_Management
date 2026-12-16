@@ -1,3 +1,5 @@
+// API /api/contacts/quick: Tạo nhanh liên hệ kèm địa chỉ.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { ContactType, RoleCode, addressGeoFields, refineCoordinatePair } from "@delivery/shared";
@@ -8,6 +10,7 @@ import { addressGeoColumns } from "@/lib/geo";
 import { normalizeArea } from "@/lib/shipment-routing";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Kiểm tra dữ liệu tạo nhanh liên hệ. */
 const quickSchema = z.object({
   role: z.enum([ContactType.SENDER, ContactType.RECEIVER]),
   name: z.string().trim().min(2, "Họ tên phải có ít nhất 2 ký tự").max(120),
@@ -74,6 +77,7 @@ export async function POST(request: NextRequest) {
     .select("id, address_line, ward, province")
     .eq("contact_id", contactId);
   if (addressesError) return fail(addressesError.message, 500);
+  /** Địa chỉ trùng đã có, để khỏi tạo thêm. */
   const sameAddress = (addresses ?? []).find((address) =>
     normalizeArea(address.address_line) === normalizeArea(input.address_line)
     && normalizeArea(address.ward) === normalizeArea(input.ward)

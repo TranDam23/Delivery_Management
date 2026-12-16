@@ -1,3 +1,5 @@
+// API /api/stats: Số liệu thống kê cho bảng điều khiển.
+
 import type { NextRequest } from "next/server";
 import { OrderStatusCode, RoleCode } from "@delivery/shared";
 import { scanAlertsIfDue } from "@/lib/alert-scanner";
@@ -8,10 +10,14 @@ import { scopedOrderIds } from "@/lib/order-scope";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { estimateDeliveryDate, routeZone, type ZoneWarehouse } from "@/lib/tracking-estimate";
 
+/** Độ lệch giờ Việt Nam so với UTC. */
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+/** Số đơn đọc mỗi lần. */
 const ORDER_BATCH_SIZE = 1000;
+/** Số mã mỗi lần lọc theo phạm vi. */
 const SCOPE_ID_BATCH_SIZE = 150;
 
+/** Đơn dùng để thống kê. */
 interface StatsOrder {
   id: string;
   created_at: string;
@@ -22,6 +28,7 @@ interface StatsOrder {
   delivery_warehouse: ZoneWarehouse | ZoneWarehouse[] | null;
 }
 
+/** Một lần giao thành công hoặc thất bại. */
 interface DeliveryOutcomeEvent {
   id: string;
   order_id: string;
@@ -30,12 +37,14 @@ interface DeliveryOutcomeEvent {
   deliveries: { is_return: boolean } | { is_return: boolean }[] | null;
 }
 
+/** Số lần giao theo kết quả. */
 interface DeliveryOutcomeCounts {
   delivered: number;
   failed: number;
   returned: number;
 }
 
+/** Một khoảng thời gian trên biểu đồ. */
 export interface StatsBucket {
   key: string;
   created: number;
@@ -45,11 +54,13 @@ export interface StatsBucket {
   late: number;
 }
 
+/** Xác định khoảng thời gian của một mốc. */
 function bucketKey(iso: string, period: "day" | "month"): string {
   const local = new Date(Date.parse(iso) + VN_OFFSET_MS).toISOString();
   return period === "day" ? local.slice(0, 10) : local.slice(0, 7);
 }
 
+/** Đọc ngày dạng YYYY-MM-DD. */
 function parseDateOnly(value: string | null): Date | undefined {
   if (!value) return undefined;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -79,6 +90,7 @@ function bucketKeys(from: Date, to: Date, period: "day" | "month"): string[] {
   return keys;
 }
 
+/** Đếm kết quả giao hàng trong kỳ. */
 async function fetchDeliveryOutcomeCounts(
   db: ReturnType<typeof getSupabaseServiceClient>,
   scopeIds: string[] | null,
@@ -87,6 +99,7 @@ async function fetchDeliveryOutcomeCounts(
 ): Promise<{ counts: DeliveryOutcomeCounts; error: string | null }> {
   const latestByOrder = new Map<string, "delivered" | "failed" | "returned">();
   const select = "id, order_id, event_time, order_statuses!delivery_events_status_id_fkey(code), deliveries!inner(is_return)";
+  /** Cộng dồn một nhóm sự kiện vào bộ đếm. */
   const consume = (rows: unknown[]) => {
     for (const row of rows as DeliveryOutcomeEvent[]) {
       const status = relationValue(row.order_statuses);
@@ -103,6 +116,7 @@ async function fetchDeliveryOutcomeCounts(
     }
   };
 
+  /** Truy vấn sự kiện giao hàng. */
   const query = async (orderIds?: string[]) => {
     for (let fromRow = 0; ; fromRow += ORDER_BATCH_SIZE) {
       let request = db.from("delivery_events").select(select)
@@ -166,6 +180,7 @@ export async function GET(request: NextRequest) {
     }
 
     const statuses = statusesResult.data ?? [];
+    /** Mã các trạng thái đang xử lý. */
     const inProgressStatusIds = statuses.filter((status) => !status.is_final).map((status) => status.id);
     const deliveredStatusId = statuses.find((status) => status.code === OrderStatusCode.DELIVERED)?.id;
     const [inProgressResult, deliveredResult] = await Promise.all([

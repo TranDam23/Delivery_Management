@@ -1,3 +1,5 @@
+// API /api/dispatch-escalations/[id]: Cập nhật xử lý một cảnh báo điều phối.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -9,6 +11,7 @@ import { MIN_ESCALATION_NOTE } from "@/lib/dispatch-escalations";
 import { checkOrderViewAccess } from "@/lib/order-access";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({
   action: z.enum(["report", "resolve"]),
   note: z.string().trim().min(MIN_ESCALATION_NOTE, `Ghi chú xử lý tối thiểu ${MIN_ESCALATION_NOTE} ký tự.`).max(1000),

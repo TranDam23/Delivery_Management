@@ -1,3 +1,5 @@
+// API /api/guest/orders/lookup: Khách tra cứu đơn bằng email và OTP.
+
 import type { NextRequest } from "next/server";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import { fail, ok } from "@/lib/api-response";
@@ -6,6 +8,7 @@ import { verifyGuestEmailOtp } from "@/lib/guest-email-otp";
 import { takePublicLookupSlot } from "@/lib/public-lookup-limit";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Khách tra cứu đơn bằng email và OTP. */
 export async function POST(request: NextRequest) {
   const slot = await takePublicLookupSlot(request, { scope: "guest-lookup", limit: 10, windowSeconds: 600 });
   if (slot === "unavailable") return fail("Dịch vụ tra cứu tạm thời chưa sẵn sàng.", 503);
@@ -48,6 +51,7 @@ export async function POST(request: NextRequest) {
     .order("created_at", { ascending: false })
     .range(from, from + pageSize - 1);
   if (error) return fail("Không tra được đơn hàng lúc này.", 503);
+  /** Danh sách mã cần tra cứu tiếp. */
   const ids = (matches ?? []).map((row) => row.order_id);
   if (ids.length === 0) return ok({ items: [], total: count ?? 0, page: parsed.data.page, pageSize, lookupToken });
   const { data: orders, error: ordersError } = await supabase.from("orders")

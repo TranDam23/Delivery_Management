@@ -1,11 +1,15 @@
+// API /api/auth/me: Thông tin người đang đăng nhập.
+
 import type { NextRequest } from "next/server";
 import { normalizeRoleCode, RoleCode, updateProfileSchema, type AuthenticatedUser } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
 import { ok, fail } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Các cột người dùng cần đọc. */
 const USER_SELECT = "id, full_name, email, phone, province, warehouse_id, avatar, status, roles(code)";
 
+/** Người dùng kèm vai trò. */
 type UserWithRole = {
   id: string;
   full_name: string;
@@ -18,6 +22,7 @@ type UserWithRole = {
   roles: { code: string } | null;
 };
 
+/** Đổi dữ liệu database sang thông tin người đăng nhập. */
 function toAuthenticatedUser(user: UserWithRole): AuthenticatedUser {
   const roleCode = normalizeRoleCode(user.roles?.code);
 

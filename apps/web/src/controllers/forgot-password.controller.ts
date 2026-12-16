@@ -1,3 +1,5 @@
+// Controller quên mật khẩu.
+
 import type { NextRequest } from "next/server";
 import { DatabaseService } from "@/database/database.service";
 import { fail, ok } from "@/lib/api-response";
@@ -10,6 +12,7 @@ import { UserRepository } from "@/repositories/user.repository";
 import { ForgotPasswordService, PASSWORD_RESET_REQUEST_MESSAGE } from "@/services/forgot-password.service";
 import { validateForgotPasswordInput, validateVerifyPasswordRecoveryOtpInput } from "@/validations/auth.validation";
 
+/** Khởi tạo service quên mật khẩu. */
 function createForgotPasswordService(database: DatabaseService): ForgotPasswordService {
   return new ForgotPasswordService(
     new UserRepository(database),
@@ -17,6 +20,7 @@ function createForgotPasswordService(database: DatabaseService): ForgotPasswordS
   );
 }
 
+/** Nhận yêu cầu gửi OTP khôi phục. */
 export async function forgotPasswordController(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const validation = validateForgotPasswordInput(body);
@@ -42,6 +46,7 @@ export async function forgotPasswordController(request: NextRequest) {
   return response;
 }
 
+/** Kiểm tra OTP và cấp token đặt lại. */
 export async function verifyPasswordRecoveryOtpController(
   request: NextRequest,
 ) {

@@ -1,3 +1,5 @@
+// API /api/auth/register: Đăng ký tài khoản khách hàng.
+
 import type { NextRequest } from "next/server";
 import { registerController } from "@/controllers/auth.controller";
 import { validateRegisterInput } from "@/validations/auth.validation";

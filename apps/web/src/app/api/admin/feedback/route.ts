@@ -1,3 +1,5 @@
+// API /api/admin/feedback: Danh sách đánh giá và khiếu nại của khách.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -5,12 +7,14 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Kiểm tra tham số lọc trên URL. */
 const querySchema = z.object({
   rating: z.coerce.number().int().min(1).max(5).optional(),
   kind: z.enum(["REVIEW", "COMPLAINT"]).optional(),
   tracking: z.string().trim().max(40).optional(),
   page: z.coerce.number().int().min(1).default(1),
 });
+/** Số dòng mỗi trang. */
 const PAGE_SIZE = 20;
 
 /** GET /api/admin/feedback — danh sách ý kiến của tất cả đơn, lọc theo số sao, loại, mã đơn. */

@@ -1,3 +1,5 @@
+// API /api/shipment-routes: Danh sách tuyến vận chuyển.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import {
@@ -16,6 +18,7 @@ import { createAutomaticShipmentRoute } from "@/lib/shipment-route-planner";
 import { fetchActiveCommuneWarehouses } from "@/lib/warehouse-queries";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Kiểm tra dữ liệu lập tuyến. */
 const routeSchema = z.object({
   order_id: z.string().uuid().optional(),
   all: z.boolean().optional().default(false),
@@ -23,6 +26,7 @@ const routeSchema = z.object({
   message: "Cần truyền order_id hoặc all=true",
 });
 
+/** Đơn cần lập tuyến. */
 interface PlanningOrder {
   id: string;
   tracking_code: string;
@@ -48,6 +52,7 @@ interface PlanningOrder {
   order_items?: Array<{ id: string; item_name: string; quantity: number; weight: number | null }>;
 }
 
+/** Một chặng của tuyến. */
 interface PlanningLeg {
   id: string;
   order_id: string;
@@ -67,11 +72,13 @@ interface PlanningLeg {
   updated_at: string;
 }
 
+/** Phân công giao hàng. */
 interface DeliveryRow {
   id: string;
   shipment_leg_id: string | null;
 }
 
+/** Kho đọc từ database. */
 interface WarehouseRow {
   id: string;
   code: string;
@@ -85,12 +92,14 @@ interface WarehouseRow {
   region_code: string | null;
 }
 
+/** Nhân viên đọc từ database. */
 interface StaffRow {
   id: string;
   full_name: string;
   phone: string | null;
 }
 
+/** Chặng kèm thông tin kho và nhân viên. */
 interface RouteLegWithDetails extends PlanningLeg {
   delivery_id: string | null;
   from_warehouse: WarehouseRow | null;
@@ -98,15 +107,18 @@ interface RouteLegWithDetails extends PlanningLeg {
   assigned_staff: StaffRow | null;
 }
 
+/** Đơn kèm tuyến để hiển thị. */
 interface RouteItem {
   order: PlanningOrder;
   legs: RouteLegWithDetails[];
 }
 
+/** Vai trò được quản lý tuyến. */
 function canManageRoutes(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN || roleCode === RoleCode.DISPATCHER;
 }
 
+/** Các cột đơn cần đọc. */
 function orderSelect(): string {
   return `id, tracking_code, status_id, created_at, pickup_warehouse_id, delivery_warehouse_id,
     order_statuses(code, name),
@@ -116,6 +128,7 @@ function orderSelect(): string {
     delivery_address:addresses!orders_delivery_address_id_fkey(address_line, ward, district, province)`;
 }
 
+/** Đọc đơn kèm tuyến theo phạm vi. */
 async function getRouteItems(orderId?: string, dispatcherScope?: OperationalWarehouseScope, includeItems = false): Promise<
   | { items: RouteItem[]; error: null }
   | { items: []; error: string }
@@ -144,6 +157,7 @@ async function getRouteItems(orderId?: string, dispatcherScope?: OperationalWare
     ),
   );
   const staffIds = Array.from(new Set(legs.map((leg) => leg.assigned_staff_id).filter(Boolean) as string[]));
+  /** Mã các chặng. */
   const legIds = legs.map((leg) => leg.id);
 
   const [
@@ -208,6 +222,8 @@ async function getRouteItems(orderId?: string, dispatcherScope?: OperationalWare
     legsByOrder.set(leg.order_id, current);
   });
 
+  /** Danh sách đã đổi sang dạng trả cho giao diện. */
+  /** Danh sách đã đổi sang dạng trả cho giao diện. */
   const items: RouteItem[] = orders.map((order) => ({
     order: includeItems ? { ...order, order_items: itemsByOrder.get(order.id) ?? [] } : order,
     legs: (legsByOrder.get(order.id) ?? []).map((leg) => ({
@@ -221,6 +237,7 @@ async function getRouteItems(orderId?: string, dispatcherScope?: OperationalWare
 
   if (!dispatcherScope?.warehouseId) return { items, error: null };
 
+  /** Kho cấp xã đang hoạt động. */
   const activeChildren = allWarehouses.filter(
     (warehouse) => warehouse.warehouse_level === WarehouseLevelCode.COMMUNE && warehouse.status === "active",
   );
@@ -288,6 +305,7 @@ export async function GET(request: NextRequest) {
   const result = await getRouteItems(orderId, auth.roleCode === RoleCode.DISPATCHER ? warehouseScope : undefined, true);
   if (result.error) return fail(result.error, 500);
 
+  /** Các đơn khớp bộ lọc. */
   const items = result.items.filter((item) => {
     const hasLegs = Array.isArray(item.legs) && item.legs.length > 0;
     return filter === "unplanned" ? !hasLegs : filter === "planned" ? hasLegs : true;
@@ -322,6 +340,7 @@ export async function POST(request: NextRequest) {
     );
     if (routeItems.error) return fail(routeItems.error, 500);
 
+    /** Đơn chưa có tuyến. */
     const candidates = routeItems.items.filter((item) => item.legs.length === 0);
     const results = await Promise.all(candidates.map((item) => createAutomaticShipmentRoute(item.order.id, {
       allowedPickupWarehouseId: auth.roleCode === RoleCode.DISPATCHER
@@ -332,6 +351,7 @@ export async function POST(request: NextRequest) {
         ? warehouseScope.province ?? undefined
         : undefined,
     })));
+    /** Đơn lập tuyến thất bại. */
     const failures = results.flatMap((result, index) => result.error
       ? [{ order_id: candidates[index]?.order.id ?? "", tracking_code: candidates[index]?.order.tracking_code ?? "", error: result.error }]
       : []);

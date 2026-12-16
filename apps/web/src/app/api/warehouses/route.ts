@@ -1,3 +1,5 @@
+// API /api/warehouses: Danh sách kho.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { geoPointFields, refineCoordinatePair, RoleCode, WarehouseLevelCode, WarehouseStatusCode } from "@delivery/shared";
@@ -9,6 +11,7 @@ import { warehouseGeoColumns } from "@/lib/geo";
 import { normalizeArea } from "@/lib/shipment-routing";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Kiểm tra dữ liệu tạo kho. */
 const warehouseSchema = z.object({
   code: z.string().trim().min(2).max(30).regex(/^[A-Za-z0-9_-]+$/, "Mã kho chỉ được chứa chữ, số, _ hoặc -"),
   name: z.string().trim().min(2).max(120),
@@ -31,14 +34,17 @@ const warehouseSchema = z.object({
   }
 });
 
+/** Vai trò được xem kho. */
 function canViewWarehouses(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN || roleCode === RoleCode.DISPATCHER || roleCode === RoleCode.WAREHOUSE_STAFF;
 }
 
+/** Vai trò được quản lý kho. */
 function canManageWarehouses(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN;
 }
 
+/** Tìm kho tỉnh quản lý một kho cấp xã. */
 async function findProvinceParent(province: string): Promise<{ id: string; region_code: string | null } | null> {
   const supabase = getSupabaseServiceClient();
   const { data, error } = await supabase
@@ -52,6 +58,7 @@ async function findProvinceParent(province: string): Promise<{ id: string; regio
   return (data ?? []).find((warehouse) => normalizeArea(warehouse.province) === normalizedProvince) ?? null;
 }
 
+/** Tìm kho vùng quản lý một kho tỉnh. */
 async function findRegionalParent(province: string): Promise<{ id: string; region_code: string | null } | null> {
   const supabase = getSupabaseServiceClient();
   const { data, error } = await supabase
@@ -62,6 +69,7 @@ async function findRegionalParent(province: string): Promise<{ id: string; regio
   if (error) throw new Error(error.message);
 
   const normalizedProvince = normalizeArea(province);
+  /** Kho cấp tỉnh tương ứng. */
   const provinceWarehouse = (data ?? []).find(
     (warehouse) => normalizeArea(warehouse.province) === normalizedProvince && warehouse.parent_warehouse_id,
   );

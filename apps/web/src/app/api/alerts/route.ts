@@ -1,3 +1,5 @@
+// API /api/alerts: Danh sách cảnh báo.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { getLastAlertScanAt, scanAlertsIfDue } from "@/lib/alert-scanner";
@@ -6,11 +8,13 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { scopedOrderIds } from "@/lib/order-scope";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Các giá trị lọc trạng thái hợp lệ. */
 const STATUSES = new Set(["open", "acknowledged", "resolved", "dismissed"]);
 
 /** GET /api/alerts — cảnh báo vận hành trong phạm vi của Admin/điều phối viên. */
 export const maxDuration = 60;
 
+/** Danh sách cảnh báo. */
 export async function GET(request: NextRequest) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);

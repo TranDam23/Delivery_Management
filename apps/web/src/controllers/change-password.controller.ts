@@ -1,3 +1,5 @@
+// Controller đổi mật khẩu.
+
 import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";
@@ -6,6 +8,7 @@ import { DatabaseService } from "@/database/database.service";
 import { ChangePasswordService } from "@/services/change-password.service";
 import { validateChangePasswordInput } from "@/validations/auth.validation";
 
+/** Kiểm tra dữ liệu rồi đổi mật khẩu. */
 export async function changePasswordController(request: NextRequest) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);

@@ -1,3 +1,5 @@
+// API /api/contacts: Danh sách liên hệ.
+
 import type { NextRequest } from "next/server";
 import {
   ContactType,
@@ -25,6 +27,7 @@ function seesAllContacts(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN;
 }
 
+/** Kiểm tra vai trò được quản lý liên hệ. */
 function canManageContacts(roleCode: RoleCode): boolean {
   return (
     roleCode === RoleCode.ADMIN ||

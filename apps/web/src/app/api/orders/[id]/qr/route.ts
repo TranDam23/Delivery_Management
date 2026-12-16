@@ -1,3 +1,5 @@
+// API /api/orders/[id]/qr: Tạo mã QR của đơn.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
@@ -6,6 +8,7 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { ok, fail } from "@/lib/api-response";
 import { checkOrderViewAccess } from "@/lib/order-access";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }

@@ -1,3 +1,5 @@
+// API /api/shipping-pricing: Đọc bảng giá cước.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -6,8 +8,10 @@ import { writeAuditLog } from "@/lib/audit";
 import { getAuthFromRequest } from "@/lib/auth";
 import { invalidatePricingCache, pricingDb, SETTING_KEYS } from "@/lib/shipping-pricing";
 
+/** Quy tắc số tiền hợp lệ. */
 const money = z.number().int().nonnegative().max(100_000_000);
 
+/** Kiểm tra dữ liệu bảng giá. */
 const putSchema = z.object({
   tariffs: z.array(z.object({
     service_type: z.enum(["standard", "express", "same_day"]),
@@ -24,6 +28,7 @@ const putSchema = z.object({
   }),
 });
 
+/** Kiểm tra dữ liệu phụ phí. */
 const surchargeSchema = z.object({
   province: z.string().trim().min(2).max(120),
   ward: z.string().trim().max(120).nullable().optional(),
@@ -32,6 +37,7 @@ const surchargeSchema = z.object({
   note: z.string().trim().max(200).nullable().optional(),
 });
 
+/** Kiểm tra có phải ADMIN. */
 function isAdmin(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN;
 }

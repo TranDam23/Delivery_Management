@@ -1,3 +1,5 @@
+// Middleware áp dụng cho mọi API.
+
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Cho phep app React Native (origin khac) goi API cua Next.js. */
@@ -13,6 +15,7 @@ export function middleware(request: NextRequest) {
   return response;
 }
 
+/** Header cho phép ứng dụng di động gọi API khác nguồn. */
 function corsHeaders(): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": "*",
@@ -21,6 +24,7 @@ function corsHeaders(): Record<string, string> {
   };
 }
 
+/** Chỉ chạy middleware cho đường dẫn /api. */
 export const config = {
   matcher: "/api/:path*",
 };

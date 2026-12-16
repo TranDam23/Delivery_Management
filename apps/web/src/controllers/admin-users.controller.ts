@@ -1,3 +1,5 @@
+// Controller danh sách tài khoản.
+
 import { RoleCode, UserStatus } from "@delivery/shared";
 import type { NextRequest } from "next/server";
 import { DatabaseService } from "@/database/database.service";
@@ -7,6 +9,7 @@ import { AdminUsersService } from "@/services/admin-users.service";
 import { UserRepository } from "@/repositories/user.repository";
 import { WarehouseRepository } from "@/repositories/warehouse.repository";
 
+/** Đọc số nguyên dương từ URL. */
 function parsePositiveInteger(value: string | null, fallback: number): number | null {
   if (value === null) return fallback;
   if (!/^\d+$/.test(value)) return null;
@@ -15,11 +18,13 @@ function parsePositiveInteger(value: string | null, fallback: number): number | 
   return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : null;
 }
 
+/** Đọc bộ lọc trạng thái tài khoản. */
 function parseUserStatus(value: string | undefined): UserStatus | undefined {
   if (value === undefined) return undefined;
   return Object.values(UserStatus).find((status) => status === value);
 }
 
+/** Kiểm tra quyền rồi trả danh sách tài khoản. */
 export async function adminUsersController(request: NextRequest) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);

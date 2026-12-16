@@ -1,3 +1,5 @@
+// API /api/locations: Danh sách địa chỉ và kho.
+
 import type { NextRequest } from "next/server";
 import { VIETNAM_PROVINCES } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
@@ -5,12 +7,14 @@ import { fail, ok } from "@/lib/api-response";
 import { isSuspended, loadAreaCatalog, loadAreaRows } from "@/lib/area-catalog";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Một địa chỉ để lập danh mục. */
 interface LocationRow {
   province: string | null;
   district: string | null;
   ward: string | null;
 }
 
+/** Danh mục tỉnh, quận, xã. */
 interface LocationCatalog {
   provinces: string[];
   districts: Record<string, string[]>;
@@ -18,10 +22,12 @@ interface LocationCatalog {
   wardsByProvince: Record<string, string[]>;
 }
 
+/** Cắt khoảng trắng. */
 function clean(value: string | null): string {
   return value?.trim() ?? "";
 }
 
+/** Sắp xếp theo tiếng Việt, bỏ trùng. */
 function sortVietnamese(values: Iterable<string>): string[] {
   return [...new Set(values)].sort((left, right) => left.localeCompare(right, "vi"));
 }
@@ -71,6 +77,7 @@ export async function GET(request: NextRequest) {
   const wards = new Map<string, Map<string, Set<string>>>();
   const wardsByProvince = new Map<string, Set<string>>();
 
+  /** Thêm một địa chỉ vào danh mục. */
   function addLocation(row: LocationRow): void {
     const province = clean(row.province);
     const district = clean(row.district);
@@ -125,6 +132,7 @@ export async function GET(request: NextRequest) {
       if (province) addLocation({ province: province.name, district: district?.name ?? null, ward: area.name });
     }
   }
+  /** Kiểm tra địa bàn đang ngừng phục vụ. */
   const suspended = (province: string, district?: string, ward?: string): boolean =>
     areaCatalog ? isSuspended(areaCatalog, { province, district, ward }) : false;
 

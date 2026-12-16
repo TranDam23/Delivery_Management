@@ -1,3 +1,5 @@
+// API /api/warehouse-operations: Hàng đang chờ nhập, xuất kho.
+
 import type { NextRequest } from "next/server";
 import { RoleCode, ShipmentLegStatusCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
@@ -5,6 +7,7 @@ import { fail, ok } from "@/lib/api-response";
 import { getUserWarehouseId } from "@/lib/dispatcher-scope";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Các cột chặng cần đọc. */
 const LEG_SELECT = `
   id, order_id, sequence_no, leg_type, from_warehouse_id, to_warehouse_id,
   assigned_staff_id, assigned_by, assigned_at, responsibility_province, status, attempt_no, is_return,
@@ -68,6 +71,7 @@ export async function GET(request: NextRequest) {
   for (const leg of [...(fromResult.data ?? []), ...(toResult.data ?? [])]) {
     legsById.set(leg.id, leg as unknown as Record<string, unknown>);
   }
+  /** Các chặng của chiều đang đi (giao hoặc hoàn). */
   const legs = Array.from(legsById.values()).sort((left, right) => {
     const leftOrder = typeof left.order_id === "string" ? left.order_id : "";
     const rightOrder = typeof right.order_id === "string" ? right.order_id : "";

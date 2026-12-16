@@ -1,6 +1,9 @@
+// Truy vấn người dùng.
+
 import type { DatabaseService } from "@/database/database.service";
 import type { PublicUser, User } from "@/models/schemas/User.schema";
 
+/** Điều kiện lọc và phân trang. */
 export interface ListUsersParams {
   page: number;
   limit: number;
@@ -9,6 +12,7 @@ export interface ListUsersParams {
   status?: User["status"];
 }
 
+/** Kết quả danh sách người dùng. */
 export interface ListUsersResult {
   users: Array<PublicUser & {
     province: string | null;
@@ -25,12 +29,14 @@ export interface ListUsersResult {
   total: number;
 }
 
+/** Người dùng kèm mật khẩu băm. */
 export interface PasswordUserRecord {
   id: string;
   password_hash: string;
   status: User["status"];
 }
 
+/** Thoát ký tự đặc biệt khi tìm kiếm. */
 export function escapePostgrestIlikeValue(value: string): string {
   const sqlPattern = value.replace(/[\\%_]/g, "\\$&");
   const postgrestValue = sqlPattern.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -38,9 +44,11 @@ export function escapePostgrestIlikeValue(value: string): string {
   return postgrestValue;
 }
 
+/** Repository người dùng. */
 export class UserRepository {
   constructor(private readonly database: DatabaseService) {}
 
+  /** Tìm id người dùng theo email. */
   async findByEmail(email: string): Promise<Pick<User, "id"> | null> {
     const { data, error } = await this.database
       .getClient()
@@ -53,6 +61,7 @@ export class UserRepository {
     return data;
   }
 
+  /** Tìm thông tin công khai theo email. */
   async findPublicByEmail(email: string): Promise<PublicUser | null> {
     const { data, error } = await this.database
       .getClient()
@@ -67,6 +76,7 @@ export class UserRepository {
     return data;
   }
 
+  /** Tìm người dùng theo id. */
   async findById(id: string): Promise<PublicUser | null> {
     const { data, error } = await this.database
       .getClient()
@@ -81,6 +91,7 @@ export class UserRepository {
     return data;
   }
 
+  /** Danh sách người dùng có lọc và phân trang. */
   async listUsers(params: ListUsersParams): Promise<ListUsersResult> {
     const from = (params.page - 1) * params.limit;
     const to = from + params.limit - 1;
@@ -114,6 +125,7 @@ export class UserRepository {
     };
   }
 
+  /** Lấy mật khẩu băm để kiểm tra. */
   async findPasswordUserById(id: string): Promise<PasswordUserRecord | null> {
     const { data, error } = await this.database
       .getClient()
@@ -126,6 +138,7 @@ export class UserRepository {
     return data;
   }
 
+  /** Cập nhật mật khẩu băm. */
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
     const { error } = await this.database
       .getClient()
@@ -136,6 +149,7 @@ export class UserRepository {
     if (error) throw new Error("Failed to update password");
   }
 
+  /** Cập nhật hồ sơ. */
   async updateProfile(
     id: string,
     input: {
@@ -156,6 +170,7 @@ export class UserRepository {
     if (error) throw new Error("Failed to update profile");
   }
 
+  /** Tạo người dùng. */
   async createUser(input: {
     role_id: string;
     full_name: string;

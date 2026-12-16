@@ -1,3 +1,5 @@
+// API /api/regions/[id]: Sửa địa bàn.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -16,10 +18,12 @@ import {
   type AdministrativeArea,
 } from "@/lib/administrative-areas";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu cập nhật. */
 const updateSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   status: z.enum(["active", "inactive"]).optional(),

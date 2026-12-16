@@ -1,3 +1,5 @@
+// Nghiệp vụ quên mật khẩu.
+
 import { randomBytes } from "node:crypto";
 import type {
   ForgotPasswordReqBody,
@@ -14,15 +16,18 @@ import {
 import { PasswordResetTokenRepository } from "@/repositories/password-reset-token.repository";
 import { UserRepository } from "@/repositories/user.repository";
 
+/** Thông báo chung, không tiết lộ email có tồn tại hay không. */
 export const PASSWORD_RESET_REQUEST_MESSAGE =
   "Nếu email thuộc tài khoản đủ điều kiện, hướng dẫn xác minh sẽ được gửi đến địa chỉ đó.";
 
+/** Service quên mật khẩu. */
 export class ForgotPasswordService {
   constructor(
     private readonly users: UserRepository,
     private readonly passwordResetTokens: PasswordResetTokenRepository,
   ) {}
 
+  /** Gửi OTP khôi phục. */
   async requestOtp(input: ForgotPasswordReqBody): Promise<void> {
     const email = input.email.trim().toLowerCase();
     const user = await this.users.findPublicByEmail(email);
@@ -31,6 +36,7 @@ export class ForgotPasswordService {
     await sendPasswordRecoveryOtp(email);
   }
 
+  /** Kiểm tra OTP và cấp token đặt lại. */
   async verifyOtp(
     input: VerifyPasswordRecoveryOtpReqBody,
   ): Promise<string | null> {

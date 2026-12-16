@@ -1,3 +1,5 @@
+// API /api/regions: Danh sách địa bàn.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -15,12 +17,14 @@ import {
   type AdministrativeArea,
 } from "@/lib/administrative-areas";
 
+/** Kiểm tra dữ liệu tạo mới. */
 const createSchema = z.object({
   level: z.enum(["PROVINCE", "DISTRICT", "WARD"]),
   name: z.string().trim().min(1).max(120),
   parent_id: z.string().uuid().nullable().optional(),
 });
 
+/** Đọc toàn bộ địa bàn theo từng trang. */
 async function loadAllAreas(): Promise<AdministrativeArea[]> {
   const pageSize = 1000;
   const rows: AdministrativeArea[] = [];
@@ -53,8 +57,10 @@ export async function GET(request: NextRequest) {
       if (scope.error) return fail(scope.error, 500);
       if (!scope.province) return ok({ items: [], canManageProvinces: false });
       const provinceKey = normalizeArea(scope.province);
+      /** Tỉnh cần lọc. */
       const root = areas.find((area) => area.level === "PROVINCE" && normalizeArea(area.name) === provinceKey);
       if (!root) return ok({ items: [], canManageProvinces: false });
+      /** Các quận/huyện thuộc tỉnh. */
       const districts = areas.filter((area) => area.parent_id === root.id);
       const districtIds = new Set(districts.map((area) => area.id));
       areas = [root, ...districts, ...areas.filter((area) => area.level === "WARD" && area.parent_id && (area.parent_id === root.id || districtIds.has(area.parent_id)))];
@@ -68,12 +74,14 @@ export async function GET(request: NextRequest) {
       const district = normalizeArea(row.district);
       const ward = normalizeArea(row.ward);
       if (province) counts.set(province, (counts.get(province) ?? 0) + 1);
+      /** Tăng bộ đếm theo khóa. */
       const bump = (key: string): void => { counts.set(key, (counts.get(key) ?? 0) + 1); };
       if (province && district) bump(`${province}|${district}`);
       if (province && ward) bump([province, district, ward].filter(Boolean).join("|"));
     }
 
     const byId = new Map(areas.map((area) => [area.id, area]));
+    /** Tạo khóa nhận diện địa bàn. */
     const keyOf = (area: AdministrativeArea): string => {
       const parts = [normalizeArea(area.name)];
       let parent = area.parent_id ? byId.get(area.parent_id) : undefined;

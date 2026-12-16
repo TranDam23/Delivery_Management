@@ -1,3 +1,5 @@
+// Controller xem hồ sơ.
+
 import type { NextRequest } from "next/server";
 import { DatabaseService } from "@/database/database.service";
 import { fail, ok } from "@/lib/api-response";
@@ -6,6 +8,7 @@ import { RoleRepository } from "@/repositories/role.repository";
 import { UserRepository } from "@/repositories/user.repository";
 import { UserProfileService } from "@/services/user-profile.service";
 
+/** Trả hồ sơ người đang đăng nhập. */
 export async function userProfileController(request: NextRequest) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);

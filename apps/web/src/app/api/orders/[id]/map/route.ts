@@ -1,3 +1,5 @@
+// API /api/orders/[id]/map: Dữ liệu bản đồ: điểm lấy, giao, kho và vị trí shipper.
+
 import type { NextRequest } from "next/server";
 import {
   OrderStatusCode,
@@ -16,10 +18,12 @@ import { COURIER_CLOCK_SKEW_MS, toMapPoint } from "@/lib/geo";
 import { checkOrderViewAccess } from "@/lib/order-access";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Địa chỉ trên bản đồ. */
 interface MapAddress {
   address_line: string;
   ward: string | null;
@@ -31,6 +35,7 @@ interface MapAddress {
   location_source: LocationSource | null;
 }
 
+/** Kho trên bản đồ. */
 interface MapWarehouse {
   id: string;
   code: string;
@@ -43,6 +48,7 @@ interface MapWarehouse {
   longitude: number | null;
 }
 
+/** Chặng trên bản đồ. */
 interface MapLeg {
   id: string;
   sequence_no: number;
@@ -55,6 +61,7 @@ interface MapLeg {
   to_warehouse: MapWarehouse | null;
 }
 
+/** Đơn cần vẽ bản đồ. */
 interface MapOrder {
   id: string;
   tracking_code: string;
@@ -63,17 +70,21 @@ interface MapOrder {
   delivery_address: MapAddress | null;
 }
 
+/** Các cột kho cần đọc. */
 const WAREHOUSE_SELECT = "id, code, name, address_line, ward, province, warehouse_level, latitude, longitude";
 /** Vị trí cũ hơn ngưỡng này coi như mất tín hiệu, không hiển thị shipper. */
 const COURIER_STALE_MS = 30 * 60 * 1000;
+/** Số điểm vị trí tối đa trên đường đi. */
 const TRAIL_LIMIT = 100;
 
+/** Ghép địa chỉ thành chuỗi. */
 function addressText(address: MapAddress | null): string {
   if (!address) return "Chưa có địa chỉ";
   return address.formatted_address
     || [address.address_line, address.ward, address.district, address.province].filter(Boolean).join(", ");
 }
 
+/** Tạo điểm dừng từ địa chỉ. */
 function addressStop(kind: OrderMapStop["kind"], label: string, address: MapAddress | null, reached: boolean): OrderMapStop {
   return {
     kind,
@@ -87,6 +98,7 @@ function addressStop(kind: OrderMapStop["kind"], label: string, address: MapAddr
   };
 }
 
+/** Tạo điểm dừng từ kho. */
 function warehouseStop(warehouse: MapWarehouse, reached: boolean): OrderMapStop {
   return {
     kind: "WAREHOUSE",
@@ -152,6 +164,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   const allLegs = (legRows ?? []) as unknown as MapLeg[];
   const isReturning = allLegs.some((leg) => leg.is_return)
     && (statusCode === OrderStatusCode.RETURNING || statusCode === OrderStatusCode.RETURNED);
+  /** Các chặng của chiều đang đi (giao hoặc hoàn). */
   const legs = allLegs.filter((leg) => leg.is_return === isReturning);
 
   // Điểm đầu: người gửi (chiều giao) hoặc kho phát đang giữ hàng (chiều hoàn).

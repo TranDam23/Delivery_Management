@@ -1,3 +1,5 @@
+// API /api/shipment-exceptions: Danh sách sự cố vận chuyển.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import type { Json } from "@delivery/database";
@@ -11,8 +13,10 @@ import { hasReturnedToWarehouse } from "@/lib/shipment-leg-rules";
 import { ExceptionType, planLegsFromWarehouse } from "@/lib/shipment-exceptions";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Quy tắc cho trường lý do. */
 const reason = z.string().trim().min(3, "Vui lòng nhập lý do (tối thiểu 3 ký tự)").max(500);
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal(ExceptionType.WRONG_WAREHOUSE), leg_id: z.string().uuid(), actual_warehouse_id: z.string().uuid(), reason }),
   z.object({ type: z.literal(ExceptionType.WRONG_AREA), order_id: z.string().uuid(), delivery_warehouse_id: z.string().uuid(), reason }),
@@ -20,11 +24,13 @@ const bodySchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal(ExceptionType.MANUAL_RETURN), order_id: z.string().uuid(), reason }),
 ]);
 
+/** Các cột chặng cần đọc. */
 const LEG_COLUMNS = `id, order_id, sequence_no, leg_type, status, attempt_no, is_return, assigned_staff_id, from_warehouse_id, to_warehouse_id,
   from_warehouse:warehouses!shipment_legs_from_warehouse_id_fkey(id, code, name, province),
   to_warehouse:warehouses!shipment_legs_to_warehouse_id_fkey(id, code, name, province),
   staff:users!shipment_legs_assigned_staff_id_fkey(id, full_name)`;
 
+/** Vai trò được xử lý sự cố. */
 function canHandle(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN || roleCode === RoleCode.DISPATCHER;
 }
@@ -43,6 +49,7 @@ function rpcMessage(message: string): { text: string; status: number } {
     ["A leg is still in progress", "Hàng đang trên đường hoặc đang giao. Hãy chờ hàng đến kho, hoặc để shipper báo giao thất bại rồi kho nhận lại hàng"],
     ["Return legs required", "Không lập được tuyến hoàn hàng"],
   ];
+  /** Thông báo lỗi khớp với mã lỗi database. */
   const found = table.find(([key]) => message.includes(key));
   return found ? { text: found[1], status: 409 } : { text: message, status: 500 };
 }
@@ -114,6 +121,7 @@ export async function GET(request: NextRequest) {
   return ok({ recent: data ?? [] });
 }
 
+/** Tham số gọi hàm database xử lý sự cố. */
 interface RpcArgs {
   p_leg_id: string | null;
   p_keep_through: number | null;
@@ -123,6 +131,7 @@ interface RpcArgs {
   p_new_delivery_wh: string | null;
 }
 
+/** Thông tin chặng cần xét. */
 interface LegInfo {
   id: string;
   order_id: string;
@@ -155,6 +164,7 @@ async function startManualReturn(params: {
   if (legs.some((item) => item.status === ShipmentLegStatusCode.IN_PROGRESS)) {
     return fail("Hàng đang trên đường hoặc đang giao. Hãy chờ hàng đến kho, hoặc để shipper báo giao thất bại rồi kho nhận lại hàng", 409);
   }
+  /** Các chặng đã kết thúc. */
   const settled = legs.filter((item) => item.status === ShipmentLegStatusCode.COMPLETED || item.status === ShipmentLegStatusCode.FAILED);
   const last = settled[settled.length - 1];
   if (!last || !legs.some((item) => item.leg_type === ShipmentLegType.PICKUP && item.status === ShipmentLegStatusCode.COMPLETED)) {
@@ -268,12 +278,14 @@ export async function POST(request: NextRequest) {
       .select("sequence_no, leg_type, status, to_warehouse_id").eq("order_id", orderId).eq("is_return", false).order("sequence_no");
     if (legsError) return fail(legsError.message, 500);
     if (!legs || legs.length === 0) return fail("Đơn chưa được lập tuyến", 409);
+    /** Các chặng đã bắt đầu. */
     const started = legs.filter((item) => item.status === ShipmentLegStatusCode.IN_PROGRESS || item.status === ShipmentLegStatusCode.COMPLETED || item.status === ShipmentLegStatusCode.FAILED);
     const last = started[started.length - 1];
     if (last?.leg_type === ShipmentLegType.LAST_MILE) {
       return fail("Chặng giao cuối đã bắt đầu; hãy xử lý theo luồng giao thất bại/giao lại", 409);
     }
     const keepThrough = Math.max(last?.sequence_no ?? 1, 1);
+    /** Chặng cuối được giữ lại. */
     const keepLeg = legs.find((item) => item.sequence_no === keepThrough);
     if (!keepLeg?.to_warehouse_id) return fail("Không xác định được kho đang giữ hàng", 409);
     const plan = await planLegsFromWarehouse(keepLeg.to_warehouse_id, input.delivery_warehouse_id);

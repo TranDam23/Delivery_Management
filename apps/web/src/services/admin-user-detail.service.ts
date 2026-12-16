@@ -1,7 +1,10 @@
+// Nghiệp vụ xem chi tiết tài khoản.
+
 import { normalizeRoleCode } from "@delivery/shared";
 import { RoleRepository } from "@/repositories/role.repository";
 import { UserRepository } from "@/repositories/user.repository";
 
+/** Chi tiết một tài khoản. */
 export interface AdminUserDetail {
   id: string;
   role: string;
@@ -24,12 +27,14 @@ export interface AdminUserDetail {
   } | null;
 }
 
+/** Service chi tiết tài khoản. */
 export class AdminUserDetailService {
   constructor(
     private readonly users: UserRepository,
     private readonly roles: RoleRepository,
   ) {}
 
+  /** Lấy tài khoản kèm vai trò. */
   async getUser(userId: string): Promise<AdminUserDetail> {
     const user = await this.users.findById(userId);
     if (!user) throw new Error("User not found");

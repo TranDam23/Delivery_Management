@@ -1,3 +1,5 @@
+// API /api/auth/password: Đổi mật khẩu tài khoản.
+
 import type { NextRequest } from "next/server";
 import { changePasswordSchema } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";

@@ -1,3 +1,5 @@
+// API /api/cash-handovers: Danh sách phiếu nộp tiền.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";
@@ -7,11 +9,13 @@ import { handoverWarehouseScope, type HandoverItem, type HandoverSummary, type S
 import { relationValue } from "@/lib/order-ui";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Các cột phiếu nộp tiền cần đọc. */
 const HANDOVER_SELECT = `id, shipper_id, status, cod_amount, fee_amount, submitted_at, confirmed_at, note, received_amount,
   shipper:users!cash_handovers_shipper_id_fkey(full_name),
   warehouse:warehouses!cash_handovers_warehouse_id_fkey(name),
   cash_handover_items(order_id, kind, amount, orders(tracking_code))`;
 
+/** Phiếu nộp tiền đọc từ database. */
 interface HandoverRow {
   id: string;
   status: string;
@@ -26,6 +30,7 @@ interface HandoverRow {
   cash_handover_items: Array<{ order_id: string; kind: string; amount: number; orders: { tracking_code: string } | { tracking_code: string }[] | null }>;
 }
 
+/** Đọc hạn nộp tiền (giờ) từ cài đặt. */
 async function handoverDeadlineHours(db: ReturnType<typeof getSupabaseServiceClient>): Promise<number> {
   const { data } = await db.from("system_settings").select("value").eq("key", "CASH_HANDOVER_DEADLINE_HOURS").maybeSingle();
   const value = Number(data?.value);
@@ -45,6 +50,7 @@ async function loadShipperHoldings(
   const { data: shippers, error: shipperError } = await shipperQuery;
   if (shipperError) return { items: [], error: shipperError.message };
   if (!shippers || shippers.length === 0) return { items: [], error: null };
+  /** Danh sách mã cần tra cứu tiếp. */
   const ids = shippers.map((shipper) => shipper.id);
 
   const [cod, fees] = await Promise.all([
@@ -57,6 +63,7 @@ async function loadShipperHoldings(
   if (fees.error) return { items: [], error: fees.error.message };
 
   const byShipper = new Map<string, ShipperHolding>();
+  /** Lấy hoặc tạo mục tiền đang giữ của một shipper. */
   const entry = (id: string): ShipperHolding => {
     const existing = byShipper.get(id);
     if (existing) return existing;
@@ -80,6 +87,7 @@ async function loadShipperHoldings(
   return { items: [...byShipper.values()].sort((a, b) => (a.oldestCollectedAt ?? "9").localeCompare(b.oldestCollectedAt ?? "9")), error: null };
 }
 
+/** Đổi phiếu nộp sang dạng hiển thị. */
 function toSummary(row: HandoverRow): HandoverSummary {
   return {
     id: row.id,

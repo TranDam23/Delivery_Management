@@ -1,3 +1,5 @@
+// Controller làm mới token.
+
 import { DatabaseService } from "@/database/database.service";
 import { fail, ok } from "@/lib/api-response";
 import { RefreshTokenRepository } from "@/repositories/refresh-token.repository";
@@ -5,6 +7,7 @@ import { RoleRepository } from "@/repositories/role.repository";
 import { UserRepository } from "@/repositories/user.repository";
 import { RefreshTokenService } from "@/services/refresh-token.service";
 
+/** Đổi refresh token lấy access token mới. */
 export async function refreshTokenController(request: Request) {
   const body = await request.json().catch(() => null);
   if (

@@ -1,3 +1,5 @@
+// API /api/cod: Danh sách tiền thu hộ.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { CodTransactionStatus, OrderStatusCode, RoleCode } from "@delivery/shared";
@@ -10,6 +12,7 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { codStateLabel, computeCodFee, REMIT_METHOD_LABEL, type CodListItem, type CodState, type RemitMethod } from "@/lib/cod";
 import { csvResponse, exportFilename, toCsv } from "@/lib/csv";
 
+/** Đơn có thu hộ. */
 interface CodOrderRow {
   id: string;
   tracking_code: string;
@@ -18,6 +21,7 @@ interface CodOrderRow {
   sender: { name: string } | null;
 }
 
+/** Giao dịch thu hộ. */
 interface CodTransactionRow {
   order_id: string;
   amount: number;
@@ -35,11 +39,14 @@ interface CodTransactionRow {
   remit_amount: number | null;
 }
 
+/** Các cột giao dịch cần đọc. */
 const TRANSACTION_COLUMNS = "order_id, amount, status, collected_at, reconciled_at, collected_by, reconciled_by, remitted_at, handed_over_at, remit_method, remit_reference, remit_account, remit_fee, remit_amount";
+/** Các bộ lọc hợp lệ. */
 const FILTERS = ["all", "pending", "collected", "reconciled", "void"];
 /** Đơn đã hoàn hoặc hủy mà chưa từng thu COD thì không còn khoản COD nào cần thu. */
 const NO_COLLECTION_STATUSES: string[] = [OrderStatusCode.RETURNING, OrderStatusCode.RETURNED, OrderStatusCode.CANCELLED];
 
+/** Lập chỉ mục giao dịch theo đơn. */
 function indexUniqueTransactions(rows: CodTransactionRow[]) {
   const byOrder = new Map<string, CodTransactionRow>();
   for (const row of rows) {
@@ -49,11 +56,13 @@ function indexUniqueTransactions(rows: CodTransactionRow[]) {
   return { map: byOrder, error: null };
 }
 
+/** Xác định trạng thái tiền thu hộ. */
 function deriveState(transaction: CodTransactionRow | undefined, orderStatus: string): CodState {
   if (transaction) return transaction.status as CodState;
   return NO_COLLECTION_STATUSES.includes(orderStatus) ? "void" : "pending";
 }
 
+/** Đổi đơn và giao dịch thành một dòng hiển thị. */
 function toItem(order: CodOrderRow, transaction: CodTransactionRow | undefined): CodListItem {
   const orderStatus = order.order_statuses?.code ?? "";
   return {
@@ -77,6 +86,7 @@ function toItem(order: CodOrderRow, transaction: CodTransactionRow | undefined):
   };
 }
 
+/** Kiểm tra hành động được yêu cầu. */
 const actionSchema = z.discriminatedUnion("action", [
   z.object({
     orderId: z.string().uuid(),
@@ -95,10 +105,12 @@ const actionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
+/** Định dạng thời gian theo giờ Việt Nam. */
 function formatLocal(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
 }
 
+/** Tạo file CSV tiền thu hộ. */
 function codCsv(items: CodListItem[]): string {
   return toCsv(
     ["Mã vận đơn", "Người gửi", "COD phải thu (đ)", "Trạng thái", "Thời gian thu", "Thời gian bưu cục nhận tiền", "Thời gian đối soát", "Thời gian chuyển trả", "Hình thức chuyển trả", "Mã giao dịch", "Phí dịch vụ COD (đ)", "Thực chuyển cho người gửi (đ)"],
@@ -119,12 +131,14 @@ function codCsv(items: CodListItem[]): string {
   );
 }
 
+/** Đọc cài đặt dạng số. */
 async function numberSetting(db: ReturnType<typeof getSupabaseServiceClient>, key: string, fallback: number): Promise<number> {
   const { data } = await db.from("system_settings").select("value").eq("key", key).maybeSingle();
   const value = Number(data?.value);
   return Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
+/** Danh sách tiền thu hộ. */
 export async function GET(request: NextRequest) {
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);
@@ -180,6 +194,7 @@ export async function GET(request: NextRequest) {
       if (orders.length < batchSize) break;
     }
 
+    /** Các dòng sau khi lọc. */
     const filteredItems = matchingOrders.map((order) => toItem(order, matchingTransactions.get(order.id)));
     if (exporting) return csvResponse(exportFilename("cod"), codCsv(filteredItems));
     return ok({ items: filteredItems, total, page, pageSize, ...feeConfig });
@@ -190,6 +205,7 @@ export async function GET(request: NextRequest) {
   if (scope.ids !== null) query = query.in("id", scope.ids);
   const { data: orders, error, count } = await query;
   if (error) return fail(error.message, 500);
+  /** Danh sách mã cần tra cứu tiếp. */
   const ids = (orders ?? []).map((row) => row.id);
   const { data: transactions, error: transactionError } = ids.length
     ? await db.from("cod_transactions").select(TRANSACTION_COLUMNS).in("order_id", ids)
@@ -198,6 +214,7 @@ export async function GET(request: NextRequest) {
   const indexed = indexUniqueTransactions((transactions ?? []) as unknown as CodTransactionRow[]);
   if (indexed.error) return fail(indexed.error, 500);
   const byOrder = indexed.map!;
+  /** Danh sách đã đổi sang dạng trả cho giao diện. */
   const items: CodListItem[] = ((orders ?? []) as unknown as CodOrderRow[]).map((order) => toItem(order, byOrder.get(order.id)));
   if (exporting) return csvResponse(exportFilename("cod"), codCsv(items));
   return ok({ items, total: count ?? 0, page, pageSize, ...feeConfig });

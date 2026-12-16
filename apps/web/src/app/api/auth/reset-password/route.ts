@@ -1,8 +1,11 @@
+// API /api/auth/reset-password: Đặt mật khẩu mới bằng token khôi phục.
+
 import type { NextRequest } from "next/server";
 import { resetPasswordController } from "@/controllers/reset-password.controller";
 import { fail } from "@/lib/api-response";
 import { takePublicLookupSlot } from "@/lib/public-lookup-limit";
 
+/** Đặt mật khẩu mới bằng token khôi phục. */
 export async function POST(request: NextRequest) {
   let slot: Awaited<ReturnType<typeof takePublicLookupSlot>>;
   try {

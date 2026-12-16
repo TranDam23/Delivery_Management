@@ -1,3 +1,5 @@
+// API /api/warehouses/[id]: Sửa thông tin kho.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { geoPointFields, refineCoordinatePair, RoleCode, WarehouseLevelCode, WarehouseStatusCode } from "@delivery/shared";
@@ -8,10 +10,12 @@ import { warehouseGeoChanges } from "@/lib/geo";
 import { normalizeArea } from "@/lib/shipment-routing";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu sửa kho. */
 const updateWarehouseSchema = z.object({
   code: z.string().trim().min(2).max(30).regex(/^[A-Za-z0-9_-]+$/).optional(),
   name: z.string().trim().min(2).max(120).optional(),
@@ -26,6 +30,7 @@ const updateWarehouseSchema = z.object({
   ...geoPointFields,
 }).superRefine(refineCoordinatePair);
 
+/** Vai trò được quản lý kho. */
 function canManageWarehouses(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN;
 }
@@ -74,6 +79,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       .eq("status", WarehouseStatusCode.ACTIVE)
       .neq("id", id);
     if (parentsError) return fail(parentsError.message, 500);
+    /** Kho cấp trên tìm được. */
     const parent = (parents ?? []).find((item) => normalizeArea(item.province) === normalizeArea(nextProvince));
     parentWarehouseId = parent?.id ?? null;
     regionCode = parent?.region_code ?? regionCode;
@@ -86,6 +92,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       .eq("status", WarehouseStatusCode.ACTIVE)
       .neq("id", id);
     if (provinceWarehousesError) return fail(provinceWarehousesError.message, 500);
+    /** Các kho cùng tỉnh. */
     const matchingProvince = (provinceWarehouses ?? []).find(
       (item) => normalizeArea(item.province) === normalizeArea(nextProvince) && item.parent_warehouse_id,
     );

@@ -1,3 +1,5 @@
+// API /api/shipment-routes/legs/[id]/events: Cập nhật tiến trình một chặng và sự kiện kho.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import {
@@ -20,10 +22,12 @@ import { isPreviousLegReady } from "@/lib/shipment-leg-rules";
 import { createReturnShipmentRoute } from "@/lib/shipment-route-planner";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu quét kho. */
 const warehouseEventSchema = z.object({
   warehouse_id: z.string().uuid(),
   event_type: z.enum([WarehouseEventType.INBOUND, WarehouseEventType.OUTBOUND]),
@@ -33,6 +37,7 @@ const warehouseEventSchema = z.object({
   actual_weight_kg: z.number().positive().max(10000).optional(),
 });
 
+/** Chặng vận chuyển đọc từ database. */
 interface ShipmentLegRow {
   id: string;
   order_id: string;
@@ -48,10 +53,12 @@ interface ShipmentLegRow {
   orders: { tracking_code: string; order_statuses: { code: string } | null } | null;
 }
 
+/** Vai trò được quét nhập xuất kho. */
 function canScanWarehouse(roleCode: RoleCode): boolean {
   return roleCode === RoleCode.ADMIN || roleCode === RoleCode.WAREHOUSE_STAFF;
 }
 
+/** Kiểm tra sự kiện kho có hợp lệ với chặng. */
 function isWarehouseEventAllowed(leg: ShipmentLegRow, eventType: string, warehouseId: string): boolean {
   if (leg.leg_type === ShipmentLegType.PICKUP) {
     return eventType === WarehouseEventType.INBOUND && warehouseId === leg.to_warehouse_id;
@@ -94,6 +101,7 @@ function statusError(leg: ShipmentLegRow, eventType: string): string | null {
     : "Chỉ nhận lại hàng tại kho phát khi chặng giao cuối đã báo giao thất bại";
 }
 
+/** Trạng thái đơn mới sau sự kiện. */
 function orderStatusForEvent(leg: ShipmentLegRow, eventType: string): string | null {
   // Suốt tuyến hoàn đơn giữ trạng thái RETURNING; chặng giao cuối chỉ đổi
   // trạng thái đơn qua thao tác của shipper.
@@ -103,6 +111,7 @@ function orderStatusForEvent(leg: ShipmentLegRow, eventType: string): string | n
   return null;
 }
 
+/** Loại mốc blockchain ứng với sự kiện. */
 function blockchainEventFor(leg: ShipmentLegRow, eventType: string): BlockchainEventType | null {
   // Mặc định không neo nhập/xuất kho (xem anchored-events.ts); các mốc chính được neo ở nơi khác.
   // Xuất kho chặng giao cuối được ghi chain ở mốc DELIVERING do shipper xác nhận.

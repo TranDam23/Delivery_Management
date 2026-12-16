@@ -1,3 +1,5 @@
+// API /api/geocode/reverse: Đổi tọa độ thành địa chỉ.
+
 import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";

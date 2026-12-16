@@ -1,3 +1,5 @@
+// API /api/shipping-quote: Tính cước tạm tính.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { fail, ok } from "@/lib/api-response";
@@ -6,6 +8,7 @@ import { calculateShippingFeeBreakdown, isServiceAvailable } from "@/lib/shippin
 import { loadPricingConfig } from "@/lib/shipping-pricing";
 import { zoneForProvinces } from "@/lib/shipping-zone";
 
+/** Kiểm tra dữ liệu tính cước. */
 const quoteSchema = z.object({
   service_type: z.enum(["standard", "express", "same_day"]),
   pickup_province: z.string().trim().max(120).optional(),

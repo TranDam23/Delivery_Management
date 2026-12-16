@@ -1,3 +1,5 @@
+// API /api/admin/data-corrections: Danh sách yêu cầu điều chỉnh.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";
@@ -6,7 +8,9 @@ import { isFailure, looseDb, requestCorrection } from "@/lib/correction-service"
 import { correctionRequestSchema, type CorrectionItem } from "@/lib/data-corrections";
 import { relationValue } from "@/lib/order-ui";
 
+/** Số dòng mỗi trang. */
 const PAGE_SIZE = 20;
+/** Các giá trị lọc trạng thái hợp lệ. */
 const STATUSES = ["pending", "applied", "rejected", "all"];
 
 /** GET /api/admin/data-corrections — Admin xem mọi yêu cầu điều chỉnh; điều phối viên chỉ xem yêu cầu của mình. */
@@ -29,6 +33,7 @@ export async function GET(request: NextRequest) {
   const { data, error, count } = await query;
   if (error) return fail(error.message, 500);
 
+  /** Danh sách đã đổi sang dạng trả cho giao diện. */
   const items: CorrectionItem[] = (data ?? []).map((row) => ({
     id: row.id,
     orderId: row.order_id,

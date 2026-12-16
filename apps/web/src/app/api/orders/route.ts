@@ -1,3 +1,5 @@
+// API /api/orders: Danh sách đơn theo quyền của người dùng.
+
 import type { NextRequest } from "next/server";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -29,6 +31,7 @@ import { loadPricingConfig } from "@/lib/shipping-pricing";
 import { orderItemSchema } from "@/lib/order-item-schema";
 import { getUserOperationalScope, warehouseBelongsToScope } from "@/lib/dispatcher-scope";
 
+/** Kiểm tra dữ liệu tạo đơn. */
 const createOrderSchema = z.object({
   sender_id: z.string().uuid(),
   receiver_id: z.string().uuid(),
@@ -45,6 +48,7 @@ const createOrderSchema = z.object({
     .min(1),
 });
 
+/** Sinh mã vận đơn. */
 function generateTrackingCode(): string {
   const now = new Date();
   const ymd = now.toISOString().slice(0, 10).replace(/-/g, "");
@@ -52,6 +56,7 @@ function generateTrackingCode(): string {
   return `DH${ymd}${suffix}`;
 }
 
+/** Đổi ngày thành mốc thời gian giờ Việt Nam để lọc. */
 function dateOnlyBoundary(value: string | null, endExclusive = false): string | null | undefined {
   if (!value) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -67,6 +72,7 @@ function dateOnlyBoundary(value: string | null, endExclusive = false): string | 
   return new Date(utcBoundary - 7 * 60 * 60 * 1000).toISOString();
 }
 
+/** Kho có thể phục vụ đơn. */
 interface OrderWarehouseCandidate {
   id: string;
   code: string;
@@ -79,6 +85,7 @@ interface OrderWarehouseCandidate {
   longitude?: number | null;
 }
 
+/** Kiểm tra vai trò được tạo đơn. */
 function canCreateOrder(roleCode: RoleCode): boolean {
   // Don hang do khach hang tu tao, hoac Admin / dieu phoi vien tao ho khach
   // (tiep nhan tai quay). Dieu phoi vien chi tao don co kho lay hang thuoc pham vi cua minh.
@@ -191,6 +198,7 @@ export async function GET(request: NextRequest) {
     return fail("Không thể tải danh sách đơn hàng.", 500);
   }
   const total = Number(matchingRows?.[0]?.total_count ?? 0);
+  /** Mã các đơn khớp tìm kiếm. */
   const matchingIds = (matchingRows ?? [])
     .map((row) => row.order_id)
     .filter((id): id is string => id !== null);

@@ -1,3 +1,5 @@
+// API /api/orders/[id]/invoice/email: Gửi hóa đơn qua email.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -10,10 +12,12 @@ import { takePublicLookupSlot } from "@/lib/public-lookup-limit";
 import { invoiceEmailSubject, loadInvoice, renderInvoiceEmailHtml, renderInvoiceEmailText } from "@/lib/invoice";
 import { isMailConfigured, sendMail } from "@/lib/mailer";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({
   to: z.string().trim().toLowerCase().email("Email nhận hóa đơn không hợp lệ.").max(254),
   // PDF do trình duyệt tạo từ phiếu/hóa đơn đang xem. Giới hạn kích thước để nằm trong giới hạn của máy chủ.
@@ -62,6 +66,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     ]);
     const sender = Array.isArray(order?.sender) ? order?.sender[0] : order?.sender;
     const receiver = Array.isArray(order?.receiver) ? order?.receiver[0] : order?.receiver;
+    /** Các email được phép nhận hóa đơn. */
     const allowed = [account?.email, sender?.email, receiver?.email]
       .filter((value): value is string => Boolean(value))
       .map((value) => value.trim().toLowerCase());

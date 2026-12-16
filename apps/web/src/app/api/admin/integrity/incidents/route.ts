@@ -1,3 +1,5 @@
+// API /api/admin/integrity/incidents: Danh sách sự cố toàn vẹn dữ liệu.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";
@@ -6,6 +8,7 @@ import { looseDb } from "@/lib/correction-service";
 import type { IncidentItem } from "@/lib/data-corrections";
 import { relationValue } from "@/lib/order-ui";
 
+/** Số dòng mỗi trang. */
 const PAGE_SIZE = 20;
 /** "unresolved" = mọi sự cố Admin chưa ghi nhận, gồm cả sự cố đã được sửa dữ liệu lại như cũ. */
 const STATUSES = ["unresolved", "open", "reverted", "acknowledged", "all"];
@@ -29,6 +32,7 @@ export async function GET(request: NextRequest) {
   const { data, error, count } = await query;
   if (error) return fail(error.message, 500);
 
+  /** Danh sách đã đổi sang dạng trả cho giao diện. */
   const items: IncidentItem[] = (data ?? []).map((row) => ({
     id: row.id,
     orderId: row.order_id,
