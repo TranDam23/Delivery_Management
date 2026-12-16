@@ -57,6 +57,14 @@ function IncidentsTab(): React.JSX.Element {
     }
   }, [filter, page]);
   useEffect(() => { void load(); }, [load]);
+  // Chương trình nghe thay đổi ghi sự cố bất cứ lúc nào nên trang tự tải lại, không cần bấm Làm mới.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      void apiFetch<IncidentsPayload>(`/api/admin/integrity/incidents?status=${filter}&page=${page}`).then(setData).catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [filter, page]);
 
   async function acknowledge(item: IncidentItem): Promise<void> {
     const note = window.prompt(`Ghi nhận nguyên nhân và cách xử lý sự cố của đơn ${item.trackingCode} (tối thiểu 10 ký tự). Sự cố vẫn được lưu trong sổ:`, "");
