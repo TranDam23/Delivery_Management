@@ -1,6 +1,9 @@
+// Quy tắc kiểm tra địa chỉ.
+
 import { z } from "zod";
 import { addressGeoFields, refineCoordinatePair } from "./geo";
 
+/** Các trường địa chỉ. */
 const addressFields = z.object({
   recipient_name: z.string().trim().min(1, "Tên người nhận không được để trống"),
   phone: z.string().trim().regex(/^0\d{9}$/, "Số điện thoại phải có 10 chữ số và bắt đầu bằng 0"),
@@ -16,7 +19,10 @@ const addressFields = z.object({
 /** Payload dùng chung cho màn tạo địa chỉ và API addresses. */
 export const createAddressSchema = addressFields.superRefine(refineCoordinatePair);
 
+/** Kiểm tra dữ liệu sửa địa chỉ. */
 export const updateAddressSchema = addressFields.partial().superRefine(refineCoordinatePair);
 
+/** Dữ liệu thêm địa chỉ. */
 export type CreateAddressInput = z.infer<typeof createAddressSchema>;
+/** Dữ liệu sửa địa chỉ. */
 export type UpdateAddressInput = z.infer<typeof updateAddressSchema>;

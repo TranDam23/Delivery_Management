@@ -1,3 +1,5 @@
+// Kiểu dữ liệu đăng nhập và vai trò.
+
 import { LegacyRoleCode, RoleCode } from "../enums";
 
 /**
@@ -28,6 +30,7 @@ export interface AuthenticatedUser {
   roleCode: RoleCode;
 }
 
+/** Danh sách mã vai trò. */
 const ROLE_CODES = Object.values(RoleCode) as string[];
 
 /** Type guard dung o ranh gioi he thong (dang nhap, doc token) truoc khi tin vao roleCode. */

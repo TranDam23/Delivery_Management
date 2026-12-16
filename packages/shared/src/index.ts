@@ -1,3 +1,5 @@
+// Điểm xuất của package dùng chung giữa web và di động.
+
 export * from "./enums";
 export * from "./locations";
 export * from "./types/role";

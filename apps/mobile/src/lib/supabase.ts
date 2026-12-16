@@ -1,3 +1,5 @@
+// Client Supabase cho ứng dụng di động.
+
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@delivery/database";
 

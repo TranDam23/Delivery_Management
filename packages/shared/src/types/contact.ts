@@ -1,5 +1,8 @@
+// Kiểu dữ liệu liên hệ và địa chỉ.
+
 import { ContactType, type LocationSource } from "../enums";
 
+/** Liên hệ. */
 export interface Contact {
   id: string;
   user_id: string | null;
@@ -12,6 +15,7 @@ export interface Contact {
   updated_at: string;
 }
 
+/** Địa chỉ. */
 export interface Address {
   id: string;
   contact_id: string;
@@ -49,6 +53,7 @@ export interface CreateContactInput {
   email?: string | null;
 }
 
+/** Dữ liệu sửa liên hệ. */
 export type UpdateContactInput = Partial<CreateContactInput>;
 
 /**
@@ -60,6 +65,7 @@ export function canBeSender(type: ContactType): boolean {
   return type === ContactType.SENDER || type === ContactType.BOTH;
 }
 
+/** Liên hệ có thể làm người nhận không. */
 export function canBeReceiver(type: ContactType): boolean {
   return type === ContactType.RECEIVER || type === ContactType.BOTH;
 }

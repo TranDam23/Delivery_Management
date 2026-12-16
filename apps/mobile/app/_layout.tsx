@@ -1,8 +1,11 @@
+// Khung gốc của ứng dụng di động.
+
 import { useEffect } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useAuthStore } from "@/store/auth-store";
 
+/** Khung gốc: khôi phục phiên và điều hướng. */
 export default function RootLayout() {
   const { hydrate, isHydrated, token } = useAuthStore();
   const segments = useSegments();

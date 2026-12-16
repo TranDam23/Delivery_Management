@@ -1,18 +1,23 @@
+// Màn hình quét mã đơn bằng camera.
+
 import { useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import { useRouter } from "expo-router";
 import { apiFetch } from "@/lib/api";
 
+/** Kết quả tra đơn từ mã quét. */
 interface OrderLookup {
   order: { id: string; tracking_code: string };
 }
 
+/** Màn hình quét mã. */
 export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const router = useRouter();
 
+  /** Xử lý mã vừa quét. */
   async function handleScan({ data: trackingCode }: BarcodeScanningResult) {
     if (scanned) return;
     setScanned(true);
@@ -49,6 +54,7 @@ export default function ScanScreen() {
   );
 }
 
+/** Kiểu hiển thị của màn hình. */
 const styles = StyleSheet.create({
   camera: { flex: 1 },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 12 },

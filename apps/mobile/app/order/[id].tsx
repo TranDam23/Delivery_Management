@@ -1,9 +1,12 @@
+// Màn hình chi tiết và cập nhật đơn trên điện thoại.
+
 import { useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { apiFetch } from "@/lib/api";
 import { OrderStatusCode } from "@delivery/shared";
 
+/** Chi tiết đơn. */
 interface OrderDetail {
   order: {
     id: string;
@@ -20,6 +23,7 @@ interface OrderDetail {
   }>;
 }
 
+/** Các nút cập nhật trạng thái. */
 const NEXT_STATUS_ACTIONS: Array<{ code: string; label: string }> = [
   { code: OrderStatusCode.PICKED_UP, label: "Da lay hang" },
   { code: OrderStatusCode.IN_WAREHOUSE, label: "Da nhap kho" },
@@ -28,10 +32,12 @@ const NEXT_STATUS_ACTIONS: Array<{ code: string; label: string }> = [
   { code: OrderStatusCode.DELIVERY_FAILED, label: "Giao that bai" },
 ];
 
+/** Màn hình chi tiết đơn. */
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [detail, setDetail] = useState<OrderDetail | null>(null);
 
+  /** Tải dữ liệu từ API. */
   async function load() {
     try {
       const result = await apiFetch<OrderDetail>(`/orders/${id}`);
@@ -83,6 +89,7 @@ export default function OrderDetailScreen() {
   );
 }
 
+/** Kiểu hiển thị của màn hình. */
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 8 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },

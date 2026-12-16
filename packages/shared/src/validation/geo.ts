@@ -1,3 +1,5 @@
+// Quy tắc kiểm tra tọa độ.
+
 import { z } from "zod";
 import { LocationSource } from "../enums";
 
@@ -12,6 +14,7 @@ export const geoPointFields = {
   place_id: z.string().trim().max(300).nullable().optional(),
 };
 
+/** Các trường tọa độ của địa chỉ. */
 export const addressGeoFields = {
   ...geoPointFields,
   formatted_address: z.string().trim().max(500).nullable().optional(),
@@ -50,4 +53,5 @@ export const courierLocationSchema = z.object({
   recorded_at: z.string().datetime({ offset: true }).optional(),
 });
 
+/** Vị trí shipper gửi lên. */
 export type CourierLocationInput = z.infer<typeof courierLocationSchema>;

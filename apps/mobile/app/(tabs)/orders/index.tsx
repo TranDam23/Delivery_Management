@@ -1,8 +1,11 @@
+// Màn hình danh sách đơn trên điện thoại.
+
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, FlatList, Pressable, StyleSheet, RefreshControl } from "react-native";
 import { useRouter } from "expo-router";
 import { apiFetch } from "@/lib/api";
 
+/** Đơn trong danh sách. */
 interface OrderListItem {
   id: string;
   tracking_code: string;
@@ -11,11 +14,13 @@ interface OrderListItem {
   order_statuses: { code: string; name: string } | null;
 }
 
+/** Màn hình danh sách đơn. */
 export default function OrdersScreen() {
   const router = useRouter();
   const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
+  /** Tải dữ liệu từ API. */
   const load = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -49,6 +54,7 @@ export default function OrdersScreen() {
   );
 }
 
+/** Kiểu hiển thị của màn hình. */
 const styles = StyleSheet.create({
   list: { padding: 16, gap: 12 },
   card: {

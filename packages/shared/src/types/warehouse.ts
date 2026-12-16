@@ -1,3 +1,5 @@
+// Kiểu dữ liệu kho và chặng.
+
 import type {
   ShipmentLegStatusCode,
   ShipmentLegType,
@@ -6,6 +8,7 @@ import type {
   WarehouseStatusCode,
 } from "../enums";
 
+/** Kho. */
 export interface Warehouse {
   id: string;
   code: string;
@@ -27,6 +30,7 @@ export interface Warehouse {
   updated_at: string;
 }
 
+/** Chặng vận chuyển. */
 export interface ShipmentLeg {
   id: string;
   order_id: string;
@@ -46,6 +50,7 @@ export interface ShipmentLeg {
   updated_at: string;
 }
 
+/** Sự kiện kho. */
 export interface WarehouseEvent {
   id: string;
   order_id: string;

@@ -42,8 +42,10 @@ export const VIETNAM_PROVINCES = [
   "Tỉnh Vĩnh Long",
 ] as const;
 
+/** Tên một tỉnh/thành Việt Nam. */
 export type VietnamProvince = (typeof VIETNAM_PROVINCES)[number];
 
+/** Kiểm tra chuỗi có phải tên tỉnh/thành. */
 export function isVietnamProvince(value: string): value is VietnamProvince {
   return (VIETNAM_PROVINCES as readonly string[]).includes(value.trim());
 }

@@ -1,3 +1,6 @@
+// Kiểu dữ liệu đơn hàng.
+
+/** Trạng thái đơn. */
 export interface OrderStatus {
   id: string;
   code: string;
@@ -6,6 +9,7 @@ export interface OrderStatus {
   is_final: boolean;
 }
 
+/** Đơn hàng. */
 export interface Order {
   id: string;
   tracking_code: string;
@@ -26,6 +30,7 @@ export interface Order {
   cancel_reason: string | null;
 }
 
+/** Mặt hàng. */
 export interface OrderItem {
   id: string;
   order_id: string;

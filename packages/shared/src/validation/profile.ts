@@ -1,6 +1,9 @@
+// Quy tắc kiểm tra hồ sơ và đổi mật khẩu.
+
 import { z } from "zod";
 import { normalizePhone } from "./contact";
 
+/** Số điện thoại không bắt buộc. */
 const optionalPhoneSchema = z.preprocess(
   (value) => (typeof value === "string" && value.trim() === "" ? null : value),
   z
@@ -15,6 +18,7 @@ const optionalPhoneSchema = z.preprocess(
     .optional(),
 );
 
+/** Tỉnh/thành không bắt buộc. */
 const optionalProvinceSchema = z.preprocess(
   (value) => (typeof value === "string" && value.trim() === "" ? null : value),
   z.string().trim().max(120, "Tỉnh/thành phố quá dài").nullable().optional(),
@@ -31,6 +35,7 @@ export const updateProfileSchema = z
   .strict()
   .refine((value) => Object.keys(value).length > 0, "Chưa có thông tin nào để cập nhật");
 
+/** Dữ liệu sửa hồ sơ. */
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 /** Dữ liệu đổi mật khẩu, không cho phép gửi role hoặc các trường tài khoản khác. */
@@ -45,4 +50,5 @@ export const changePasswordSchema = z
     message: "Mật khẩu xác nhận không khớp",
   });
 
+/** Dữ liệu đổi mật khẩu. */
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

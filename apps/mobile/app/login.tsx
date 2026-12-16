@@ -1,19 +1,25 @@
+// Màn hình đăng nhập trên điện thoại.
+
 import { useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet, Alert } from "react-native";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 
+/** Phản hồi đăng nhập. */
 interface LoginResponse {
   token: string;
   user: { id: string; full_name: string; email: string; roleCode: string };
 }
 
+/** Màn hình đăng nhập. */
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  /** Hàm đăng nhập từ kho phiên. */
   const login = useAuthStore((s) => s.login);
 
+  /** Xử lý bấm đăng nhập. */
   async function handleLogin() {
     setLoading(true);
     try {
@@ -54,6 +60,7 @@ export default function LoginScreen() {
   );
 }
 
+/** Kiểu hiển thị của màn hình. */
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: "center", padding: 24, gap: 12 },
   title: { fontSize: 24, fontWeight: "600", marginBottom: 12 },

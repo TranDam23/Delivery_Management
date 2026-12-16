@@ -1,5 +1,8 @@
+// Kiểu dữ liệu sự kiện blockchain.
+
 import type { BlockchainEventType, BlockchainTransactionStatus } from "../enums";
 
+/** Bản ghi sự kiện blockchain. */
 export interface BlockchainEvent {
   id: string;
   order_id: string;

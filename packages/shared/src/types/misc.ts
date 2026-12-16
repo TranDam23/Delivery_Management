@@ -1,5 +1,8 @@
+// Kiểu dữ liệu cảnh báo, thông báo, nhật ký và phản hồi API.
+
 import type { AlertStatus, NotificationType } from "../enums";
 
+/** Cảnh báo. */
 export interface Alert {
   id: string;
   order_id: string | null;
@@ -14,6 +17,7 @@ export interface Alert {
   created_at: string;
 }
 
+/** Thông báo. */
 export interface Notification {
   id: string;
   user_id: string;
@@ -26,6 +30,7 @@ export interface Notification {
   read_at: string | null;
 }
 
+/** Nhật ký thao tác. */
 export interface AuditLog {
   id: string;
   user_id: string | null;
@@ -38,6 +43,7 @@ export interface AuditLog {
   created_at: string;
 }
 
+/** Cài đặt hệ thống. */
 export interface SystemSetting {
   id: string;
   key: string;
@@ -46,12 +52,14 @@ export interface SystemSetting {
   updated_at: string;
 }
 
+/** Định dạng phản hồi API. */
 export interface ApiResponse<T> {
   success: boolean;
   data?: T;
   error?: string;
 }
 
+/** Kết quả phân trang. */
 export interface Paginated<T> {
   items: T[];
   total: number;

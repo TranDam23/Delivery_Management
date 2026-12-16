@@ -1,6 +1,9 @@
+// Lưu phiên đăng nhập trên thiết bị.
+
 import { create } from "zustand";
 import * as SecureStore from "expo-secure-store";
 
+/** Người dùng đăng nhập. */
 interface AuthUser {
   id: string;
   full_name: string;
@@ -8,6 +11,7 @@ interface AuthUser {
   roleCode: string;
 }
 
+/** Trạng thái phiên. */
 interface AuthState {
   token: string | null;
   user: AuthUser | null;
@@ -17,9 +21,12 @@ interface AuthState {
   logout: () => Promise<void>;
 }
 
+/** Khóa lưu token. */
 const TOKEN_KEY = "delivery_auth_token";
+/** Khóa lưu người dùng. */
 const USER_KEY = "delivery_auth_user";
 
+/** Kho lưu phiên đăng nhập. */
 export const useAuthStore = create<AuthState>((set) => ({
   token: null,
   user: null,

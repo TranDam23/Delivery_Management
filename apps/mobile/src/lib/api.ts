@@ -1,6 +1,9 @@
+// Gọi API của hệ thống web từ ứng dụng di động.
+
 import type { ApiResponse } from "@delivery/shared";
 import { useAuthStore } from "@/store/auth-store";
 
+/** Địa chỉ gốc của API. */
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:3000/api";
 
 /** Goi API cua Next.js backend (BE monolithic dung chung voi web). */

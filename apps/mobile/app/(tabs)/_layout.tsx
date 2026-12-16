@@ -1,5 +1,8 @@
+// Thanh tab của ứng dụng di động.
+
 import { Tabs } from "expo-router";
 
+/** Thanh tab của ứng dụng di động. */
 export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: true }}>

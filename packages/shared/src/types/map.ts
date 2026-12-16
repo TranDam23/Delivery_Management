@@ -1,10 +1,14 @@
+// Kiểu dữ liệu bản đồ.
+
 import type { LocationSource, ShipmentLegType, WarehouseLevelCode } from "../enums";
 
+/** Tọa độ. */
 export interface MapPoint {
   latitude: number;
   longitude: number;
 }
 
+/** Loại điểm dừng trên bản đồ. */
 export type OrderMapStopKind = "PICKUP_ADDRESS" | "WAREHOUSE" | "DELIVERY_ADDRESS";
 
 /** Một điểm trên hành trình: địa chỉ người gửi, các kho đi qua, địa chỉ người nhận. */
@@ -21,6 +25,7 @@ export interface OrderMapStop {
   reached: boolean;
 }
 
+/** Vị trí shipper. */
 export interface CourierPosition {
   point: MapPoint;
   accuracy_m: number | null;

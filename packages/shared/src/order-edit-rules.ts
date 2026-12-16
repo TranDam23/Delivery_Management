@@ -1,3 +1,5 @@
+// Quy tắc được sửa hoặc hủy đơn theo trạng thái.
+
 import { OrderStatusCode } from "./enums";
 
 /**
@@ -14,6 +16,7 @@ export const OrderEditLevel = {
 } as const;
 export type OrderEditLevel = (typeof OrderEditLevel)[keyof typeof OrderEditLevel];
 
+/** Các trạng thái còn được hủy đơn. */
 export const CANCELLABLE_ORDER_STATUSES: readonly string[] = [
   OrderStatusCode.CREATED,
   OrderStatusCode.PENDING_ASSIGNMENT,
@@ -21,6 +24,7 @@ export const CANCELLABLE_ORDER_STATUSES: readonly string[] = [
   OrderStatusCode.ASSIGNED,
 ];
 
+/** Mức được sửa đơn theo trạng thái. */
 export function orderEditLevel(statusCode: string | null | undefined): OrderEditLevel {
   if (statusCode === OrderStatusCode.CREATED || statusCode === OrderStatusCode.PENDING_ASSIGNMENT) {
     return OrderEditLevel.FULL;
@@ -29,6 +33,7 @@ export function orderEditLevel(statusCode: string | null | undefined): OrderEdit
   return OrderEditLevel.NONE;
 }
 
+/** Trạng thái này có được hủy đơn không. */
 export function canCancelOrderStatus(statusCode: string | null | undefined): boolean {
   return statusCode != null && CANCELLABLE_ORDER_STATUSES.includes(statusCode);
 }
@@ -41,10 +46,12 @@ export function cancelNeedsRefundNote(order: {
   return order.shipping_payment_status === "paid" || Boolean(order.shipping_transferred_at);
 }
 
+/** Thông báo không được sửa đơn. */
 export function orderNotEditableMessage(statusCode: string | null | undefined): string {
   return `Đơn ở trạng thái "${statusCode ?? "không xác định"}" đã vào quá trình vận chuyển nên không thể chỉnh sửa.`;
 }
 
+/** Thông báo không được hủy đơn. */
 export function orderNotCancellableMessage(statusCode: string | null | undefined): string {
   if (statusCode === OrderStatusCode.CANCELLED) return "Đơn đã được hủy trước đó.";
   if (statusCode === OrderStatusCode.DELIVERED || statusCode === OrderStatusCode.RETURNED) {

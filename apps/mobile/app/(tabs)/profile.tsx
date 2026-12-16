@@ -1,6 +1,9 @@
+// Màn hình hồ sơ trên điện thoại.
+
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useAuthStore } from "@/store/auth-store";
 
+/** Màn hình hồ sơ. */
 export default function ProfileScreen() {
   const { user, logout } = useAuthStore();
 
@@ -16,6 +19,7 @@ export default function ProfileScreen() {
   );
 }
 
+/** Kiểu hiển thị của màn hình. */
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 24, gap: 8 },
   name: { fontSize: 20, fontWeight: "600" },

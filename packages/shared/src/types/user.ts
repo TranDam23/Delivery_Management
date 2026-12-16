@@ -1,5 +1,8 @@
+// Kiểu dữ liệu người dùng.
+
 import type { UserStatus } from "../enums";
 
+/** Người dùng. */
 export interface User {
   id: string;
   role_id: string;
@@ -16,4 +19,5 @@ export interface User {
   last_login_at: string | null;
 }
 
+/** Người dùng không kèm mật khẩu băm. */
 export type PublicUser = Omit<User, "password_hash">;

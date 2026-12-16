@@ -1,5 +1,8 @@
+// Kiểu dữ liệu giao hàng.
+
 import type { DeliveryAttemptResult } from "../enums";
 
+/** Phiếu giao hàng. */
 export interface Delivery {
   id: string;
   order_id: string;
@@ -11,6 +14,7 @@ export interface Delivery {
   is_return: boolean;
 }
 
+/** Mốc giao hàng. */
 export interface DeliveryEvent {
   id: string;
   delivery_id: string;
@@ -25,6 +29,7 @@ export interface DeliveryEvent {
   image_url: string | null;
 }
 
+/** Một lần giao. */
 export interface DeliveryAttempt {
   id: string;
   delivery_id: string;

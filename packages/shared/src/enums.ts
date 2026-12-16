@@ -16,12 +16,16 @@ export const OrderStatusCode = {
 } as const;
 export type OrderStatusCode = (typeof OrderStatusCode)[keyof typeof OrderStatusCode];
 
+/** Trạng thái kho. */
+/** Trạng thái kho. */
 export const WarehouseStatusCode = {
   ACTIVE: "active",
   INACTIVE: "inactive",
 } as const;
 export type WarehouseStatusCode = (typeof WarehouseStatusCode)[keyof typeof WarehouseStatusCode];
 
+/** Cấp kho. */
+/** Cấp kho. */
 export const WarehouseLevelCode = {
   /** Trung tâm khai thác/phân loại phục vụ nhiều tỉnh trong một vùng. */
   REGIONAL: "REGIONAL",
@@ -30,6 +34,8 @@ export const WarehouseLevelCode = {
 } as const;
 export type WarehouseLevelCode = (typeof WarehouseLevelCode)[keyof typeof WarehouseLevelCode];
 
+/** Loại chặng: lấy hàng, trung chuyển, giao cuối. */
+/** Loại chặng: lấy hàng, trung chuyển, giao cuối. */
 export const ShipmentLegType = {
   PICKUP: "PICKUP",
   TRANSFER: "TRANSFER",
@@ -37,6 +43,8 @@ export const ShipmentLegType = {
 } as const;
 export type ShipmentLegType = (typeof ShipmentLegType)[keyof typeof ShipmentLegType];
 
+/** Trạng thái chặng. */
+/** Trạng thái chặng. */
 export const ShipmentLegStatusCode = {
   PENDING: "PENDING",
   ASSIGNED: "ASSIGNED",
@@ -48,6 +56,8 @@ export const ShipmentLegStatusCode = {
 export type ShipmentLegStatusCode =
   (typeof ShipmentLegStatusCode)[keyof typeof ShipmentLegStatusCode];
 
+/** Loại sự kiện kho: nhập, xuất. */
+/** Loại sự kiện kho: nhập, xuất. */
 export const WarehouseEventType = {
   INBOUND: "INBOUND",
   OUTBOUND: "OUTBOUND",
@@ -84,6 +94,8 @@ export const BlockchainEventType = {
 } as const;
 export type BlockchainEventType = (typeof BlockchainEventType)[keyof typeof BlockchainEventType];
 
+/** Loại liên hệ: người gửi, người nhận hoặc cả hai. */
+/** Loại liên hệ: người gửi, người nhận hoặc cả hai. */
 export const ContactType = {
   SENDER: "sender",
   RECEIVER: "receiver",
@@ -92,12 +104,16 @@ export const ContactType = {
 } as const;
 export type ContactType = (typeof ContactType)[keyof typeof ContactType];
 
+/** Kết quả một lần giao. */
+/** Kết quả một lần giao. */
 export const DeliveryAttemptResult = {
   SUCCESS: "success",
   FAILED: "failed",
 } as const;
 export type DeliveryAttemptResult = (typeof DeliveryAttemptResult)[keyof typeof DeliveryAttemptResult];
 
+/** Trạng thái tiền thu hộ. */
+/** Trạng thái tiền thu hộ. */
 export const CodTransactionStatus = {
   PENDING: "pending",
   COLLECTED: "collected",
@@ -124,6 +140,8 @@ export const AlertStatus = {
 } as const;
 export type AlertStatus = (typeof AlertStatus)[keyof typeof AlertStatus];
 
+/** Trạng thái tài khoản. */
+/** Trạng thái tài khoản. */
 export const UserStatus = {
   ACTIVE: "active",
   INACTIVE: "inactive",
@@ -131,6 +149,8 @@ export const UserStatus = {
 } as const;
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
 
+/** Loại thông báo. */
+/** Loại thông báo. */
 export const NotificationType = {
   ORDER_STATUS_CHANGED: "order_status_changed",
   DELIVERY_DELAYED: "delivery_delayed",

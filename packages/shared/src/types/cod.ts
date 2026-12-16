@@ -1,5 +1,8 @@
+// Kiểu dữ liệu tiền thu hộ.
+
 import type { CodTransactionStatus } from "../enums";
 
+/** Giao dịch thu hộ. */
 export interface CodTransaction {
   id: string;
   order_id: string;
