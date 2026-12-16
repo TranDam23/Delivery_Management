@@ -2,6 +2,7 @@
 
 "use client";
 
+import { shipperCollectsFee } from "@/lib/shipping-payment";
 import { Navigation, Phone, Route, Truck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -66,8 +67,8 @@ export function DeliveryHomePage(): React.JSX.Element {
   const nextOrder = next ? relationValue(next.orders) : null;
   const nextStop = next ? customerStop(next) : null;
   const nextCod = next && !next.is_return && next.leg_type === "LAST_MILE" ? Number(nextOrder?.cod_amount ?? 0) : 0;
-  const nextFeeDue = next && !next.is_return && nextOrder?.shipping_payment_method === "cash" && nextOrder.shipping_payment_status !== "paid"
-    && ((next.leg_type === "PICKUP" && nextOrder.shipping_fee_payer === "sender") || (next.leg_type === "LAST_MILE" && nextOrder.shipping_fee_payer === "receiver"))
+  const nextFeeDue = next && nextOrder?.shipping_payment_method === "cash" && nextOrder.shipping_payment_status !== "paid"
+    && shipperCollectsFee(nextOrder.shipping_fee_payer, next.leg_type, next.is_return)
     ? Number(nextOrder.total_fee ?? 0) : 0;
   const nextDirections = directionsUrl(nextStop?.address ?? null);
   const nextPhone = nextStop?.address?.phone?.replace(/\s+/g, "");

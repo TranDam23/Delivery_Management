@@ -28,6 +28,15 @@ export function requiresPrepayment(payer: string | null | undefined, method: str
   return payer === "sender" && (method === "vietqr" || method === "momo");
 }
 
+/**
+ * Shipper của chặng này có phải người thu phí không. Người gửi trả: thu lúc lấy hàng, hoặc lúc trả hàng hoàn
+ * (đơn người nhận trả bị hoàn cũng chuyển sang người gửi). Người nhận trả: thu lúc giao.
+ */
+export function shipperCollectsFee(payer: string | null | undefined, legType: string, isReturn: boolean): boolean {
+  if (payer === "sender") return isReturn ? legType === "LAST_MILE" : legType === "PICKUP";
+  return payer === "receiver" && legType === "LAST_MILE" && !isReturn;
+}
+
 /** Người nhận trả phí thì chỉ trả tiền mặt cho shipper. */
 export const RECEIVER_CASH_ONLY_MESSAGE = "Người nhận trả phí thì chỉ thanh toán tiền mặt cho nhân viên giao hàng.";
 

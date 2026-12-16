@@ -2,6 +2,7 @@
 
 "use client";
 
+import { shipperCollectsFee } from "@/lib/shipping-payment";
 import {
   CheckCircle2,
   ChevronDown,
@@ -389,11 +390,11 @@ export function DeliveryRoutesPage(): React.JSX.Element {
           <p className="mt-0.5 text-[14px] font-medium">{stop.address?.recipient_name ?? "—"}</p>
           <p className="mt-1 text-[13px] leading-5 text-dt-text/90">{addressLine(stop.address)}</p>
           {showCod ? <p className="mt-2 inline-flex rounded-md bg-dt-yellow/10 px-2 py-1 text-[13px]">Thu COD: <strong className="ml-1 text-dt-yellow">{formatVnd(codAmount)}</strong></p> : null}
-          {!leg.is_return && order?.shipping_payment_method === "cash" && order.shipping_payment_status !== "paid"
-            && ((leg.leg_type === ShipmentLegType.PICKUP && order.shipping_fee_payer === "sender") || (leg.leg_type === ShipmentLegType.LAST_MILE && order.shipping_fee_payer === "receiver"))
+          {order?.shipping_payment_method === "cash" && order.shipping_payment_status !== "paid"
+            && shipperCollectsFee(order.shipping_fee_payer, leg.leg_type, leg.is_return)
             ? <p className="mt-2 text-[12px] text-dt-muted">Phí vận chuyển riêng ({order.shipping_fee_payer === "sender" ? "người gửi" : "người nhận"} trả): {formatVnd(Number(order.total_fee))} · chưa xác nhận thu</p> : null}
-          {!leg.is_return && order?.shipping_payment_method === "cash" && order.shipping_payment_status !== "paid" && (leg.status === ShipmentLegStatusCode.IN_PROGRESS || leg.status === ShipmentLegStatusCode.ASSIGNED)
-            && ((leg.leg_type === ShipmentLegType.PICKUP && order.shipping_fee_payer === "sender") || (leg.leg_type === ShipmentLegType.LAST_MILE && order.shipping_fee_payer === "receiver"))
+          {order?.shipping_payment_method === "cash" && order.shipping_payment_status !== "paid" && (leg.status === ShipmentLegStatusCode.IN_PROGRESS || leg.status === ShipmentLegStatusCode.ASSIGNED)
+            && shipperCollectsFee(order.shipping_fee_payer, leg.leg_type, leg.is_return)
             ? <button type="button" disabled={busyId === leg.id} onClick={() => void confirmFeeCollected(leg, order.id, Number(order.total_fee))} className="mt-2 rounded-md border border-dt-yellow px-3 py-2 text-[12px] text-dt-yellow disabled:opacity-50">Xác nhận đã thu phí {formatVnd(Number(order.total_fee))}</button> : null}
 
           {inTodo || expanded ? (

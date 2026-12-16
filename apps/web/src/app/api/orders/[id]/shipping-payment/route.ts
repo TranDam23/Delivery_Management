@@ -7,6 +7,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { checkOrderViewAccess } from "@/lib/order-access";
+import { shipperCollectsFee } from "@/lib/shipping-payment";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
 /** Tham số trên đường dẫn API. */
@@ -56,12 +57,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   if (auth.roleCode === RoleCode.DELIVERY_STAFF) {
     const { data: feeOrder, error: feeOrderError } = await supabase.from("orders").select("shipping_fee_payer").eq("id", id).maybeSingle();
     if (feeOrderError) return fail(feeOrderError.message, 500);
-    const legType = feeOrder?.shipping_fee_payer === "sender" ? "PICKUP" : feeOrder?.shipping_fee_payer === "receiver" ? "LAST_MILE" : null;
-    if (!legType) return fail("Đơn chưa ghi nhận người trả phí", 409);
-    const { data: ownLeg, error: ownLegError } = await supabase.from("shipment_legs").select("id")
-      .eq("order_id", id).eq("leg_type", legType).eq("is_return", false).eq("assigned_staff_id", auth.userId).limit(1).maybeSingle();
+    const payer = feeOrder?.shipping_fee_payer;
+    if (payer !== "sender" && payer !== "receiver") return fail("Đơn chưa ghi nhận người trả phí", 409);
+    const { data: ownLegs, error: ownLegError } = await supabase.from("shipment_legs").select("leg_type, is_return")
+      .eq("order_id", id).eq("assigned_staff_id", auth.userId).neq("status", "CANCELLED");
     if (ownLegError) return fail(ownLegError.message, 500);
-    if (!ownLeg) return fail(legType === "PICKUP" ? "Phí do người gửi trả, chỉ shipper lấy hàng được xác nhận thu" : "Phí do người nhận trả, chỉ shipper giao hàng được xác nhận thu", 403);
+    if (!(ownLegs ?? []).some((leg) => shipperCollectsFee(payer, leg.leg_type, Boolean(leg.is_return)))) {
+      return fail(payer === "sender" ? "Phí do người gửi trả, chỉ shipper lấy hàng hoặc trả hàng hoàn được xác nhận thu" : "Phí do người nhận trả, chỉ shipper giao hàng được xác nhận thu", 403);
+    }
   }
   const paidAt = new Date().toISOString();
   const { data: confirmed, error } = await supabase.from("orders")
