@@ -22,12 +22,14 @@ export function ProofPhotoInput({
   value,
   onChange,
   onUploadingChange,
+  purpose = "delivery_proof",
 }: {
   label: string;
   required?: boolean;
   value: string | null;
   onChange: (url: string | null) => void;
   onUploadingChange?: (uploading: boolean) => void;
+  purpose?: "delivery_proof" | "return_evidence";
 }): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function ProofPhotoInput({
       setPreviewUrl(URL.createObjectURL(compressed));
       const form = new FormData();
       form.append("file", compressed, "proof.jpg");
-      form.append("purpose", "delivery_proof");
+      form.append("purpose", purpose);
       const image = await apiUpload<UploadedImage>("/api/uploads/images", form);
       onChange(image.url);
     } catch (caught) {

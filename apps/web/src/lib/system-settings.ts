@@ -15,6 +15,7 @@ export interface SettingDefinition {
 /** Danh sách cài đặt ADMIN được sửa, kèm giới hạn giá trị. */
 export const SETTING_DEFINITIONS: SettingDefinition[] = [
   { key: "MAX_DELIVERY_ATTEMPTS", label: "Số lần giao tối đa", description: "Sau số lần giao thất bại này, đơn tự chuyển sang tuyến hoàn về người gửi.", unit: "lần", group: "Giao hàng", min: 1, max: 10, fallback: 3, integer: true },
+  { key: "RETURN_WINDOW_DAYS", label: "Thời hạn yêu cầu trả hàng", description: "Số ngày người nhận được yêu cầu trả hàng kể từ khi giao thành công.", unit: "ngày", group: "Giao hàng", min: 1, max: 30, fallback: 3, integer: true },
   { key: "OVERDUE_LOCK_ENABLED", label: "Tự gửi email và khóa đơn quá hạn", description: "1 là bật, 0 là tắt. Khi bật, đơn quá hạn giao được gửi email cho người gửi, người nhận và bị khóa sau thời gian ân hạn.", unit: "0/1", group: "Giao hàng", min: 0, max: 1, fallback: 1, integer: true },
   { key: "OVERDUE_LOCK_GRACE_HOURS", label: "Ân hạn trước khi khóa đơn quá hạn", description: "Số giờ kể từ khi gửi email quá hạn đến khi đơn bị khóa.", unit: "giờ", group: "Giao hàng", min: 0, max: 168, fallback: 24, integer: true },
   { key: "SHIPPER_DAILY_ASSIGNMENT_LIMIT", label: "Giới hạn đơn mỗi shipper mỗi ngày", description: "Mặc định cho mọi shipper; từng shipper có thể được đặt giới hạn riêng ở trang chi tiết người dùng.", unit: "đơn", group: "Giao hàng", min: 1, max: 500, fallback: 20, integer: true },

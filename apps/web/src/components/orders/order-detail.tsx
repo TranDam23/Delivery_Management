@@ -30,6 +30,7 @@ import { OrderModifyActions } from "@/components/orders/order-modify-actions";
 import { CustomerFeedback } from "@/components/orders/customer-feedback";
 import { OrderProgressCard } from "@/components/orders/order-progress-card";
 import type { OrderLockInfo } from "@/lib/order-lock";
+import { ReturnRequestCard } from "@/components/orders/return-request-card";
 import { ReceiptConfirmation } from "@/components/orders/receipt-confirmation";
 
 interface OrderDetailResponse {
@@ -148,6 +149,8 @@ export function OrderDetailPage({ orderId, backHref = "/customer" }: { orderId: 
       {result.canConfirmReceipt && relationValue(order.order_statuses)?.code === OrderStatusCode.DELIVERED
         ? <ReceiptConfirmation orderId={order.id} confirmedAt={result.receiverConfirmation?.confirmedAt ?? null} onConfirmed={() => void loadOrder()} />
         : null}
+
+      <ReturnRequestCard orderId={order.id} />
 
       <OrderProgressCard progress={result.progress} />
 

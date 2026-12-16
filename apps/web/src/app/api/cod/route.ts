@@ -1,6 +1,7 @@
 // API /api/cod: Danh sách tiền thu hộ.
 
 import type { NextRequest } from "next/server";
+import { isCodHeldForReturn } from "@/lib/return-service";
 import { z } from "zod";
 import { CodTransactionStatus, OrderStatusCode, RoleCode } from "@delivery/shared";
 import { writeAuditLog } from "@/lib/audit";
@@ -240,6 +241,7 @@ export async function POST(request: NextRequest) {
 
   if (input.action === "remit") {
     if (input.method === "bank_transfer" && !input.reference) return fail("Chuyển khoản phải ghi mã giao dịch ngân hàng để đối chiếu", 400);
+    if (await isCodHeldForReturn(input.orderId)) return fail("Đơn đang có yêu cầu trả hàng nên tiền COD được giữ lại, chưa chuyển cho người gửi", 409);
     const { data: current, error: currentError } = await db.from("cod_transactions")
       .select("amount").eq("order_id", input.orderId).eq("status", CodTransactionStatus.RECONCILED).is("remitted_at", null).maybeSingle();
     if (currentError) return fail(currentError.message, 500);
