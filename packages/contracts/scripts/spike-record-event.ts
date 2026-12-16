@@ -26,14 +26,17 @@ interface EventPayload {
   eventTime: string;
 }
 
+/** Băm dữ liệu sự kiện mẫu. */
 function hashPayload(payload: EventPayload): string {
   return ethers.keccak256(ethers.toUtf8Bytes(JSON.stringify(payload)));
 }
 
+/** Đường dẫn xem giao dịch trên PolygonScan. */
 function explorerTxUrl(chainId: bigint, txHash: string): string | null {
   return chainId === 80002n ? `https://amoy.polygonscan.com/tx/${txHash}` : null;
 }
 
+/** Hàm chạy chính của script. */
 async function main() {
   const [operator] = await ethers.getSigners();
   if (!operator) {

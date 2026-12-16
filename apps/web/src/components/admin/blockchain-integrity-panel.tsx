@@ -1,3 +1,5 @@
+// Khung liệt kê sự kiện lệch mã băm.
+
 "use client";
 
 import { ArrowRight, CheckCircle2, ExternalLink, Search, ShieldAlert, ShieldCheck, Square } from "lucide-react";
@@ -42,6 +44,7 @@ const STATUS_STYLE: Record<ReplayStatus, { label: string; className: string }> =
   chain_only: { label: "Chỉ có trên chain", className: "border-dt-red/40 bg-dt-red/10 text-red-300" },
 };
 
+/** Định dạng giá trị để hiển thị. */
 function formatValue(field: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if ((field === "codAmount" || field === "totalFee") && Number.isFinite(Number(value))) return formatVnd(Number(value));
@@ -52,10 +55,12 @@ function formatValue(field: string, value: unknown): string {
   return String(value);
 }
 
+/** Rút gọn chuỗi hash. */
 function shortHash(hash: string): string {
   return hash.length > 14 ? `${hash.slice(0, 8)}…${hash.slice(-6)}` : hash;
 }
 
+/** Bảng so giá trị lúc ghi chain và giá trị hiện tại. */
 function DiffTable({ diffs, snapshotTitle = "Lúc ghi lên chain" }: { diffs: FieldDiff[]; snapshotTitle?: string }): React.JSX.Element | null {
   if (diffs.length === 0) return null;
   return <div className="mt-2 overflow-x-auto rounded-md border border-dt-border">
@@ -70,6 +75,7 @@ function DiffTable({ diffs, snapshotTitle = "Lúc ghi lên chain" }: { diffs: Fi
   </div>;
 }
 
+/** Thẻ hiển thị một sai lệch. */
 function FindingCard({ finding, onReplay }: { finding: IntegrityFinding; onReplay: (trackingCode: string) => void }): React.JSX.Element {
   const critical = finding.severity === "critical";
   return <div className={`rounded-dt border p-3 text-[12px] ${critical ? "border-dt-red/40 bg-dt-red/5" : "border-dt-yellow/30 bg-dt-yellow/5"}`}>
@@ -101,6 +107,7 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
   const [unresolved, setUnresolved] = useState<{ items: IncidentItem[]; total: number } | null>(null);
   const [unresolvedFailed, setUnresolvedFailed] = useState(false);
 
+  /** Tải mục chưa xử lý. */
   const loadUnresolved = useCallback(async (): Promise<void> => {
     try {
       setUnresolved(await apiFetch<{ items: IncidentItem[]; total: number }>("/api/admin/integrity/incidents?status=unresolved"));
@@ -111,6 +118,7 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
   }, []);
   useEffect(() => { void loadUnresolved(); }, [loadUnresolved]);
 
+  /** Bắt đầu quá trình. */
   async function start(): Promise<void> {
     stopRef.current = false;
     setRunning(true);
@@ -144,6 +152,7 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
 
   const critical = findings.filter((finding) => finding.severity === "critical").length;
   const warnings = findings.length - critical;
+  /** Danh sách sau khi lọc và sắp xếp. */
   const shown = findings.filter((finding) => filter === "all" || finding.severity === filter)
     .sort((a, b) => (a.severity === b.severity ? a.trackingCode.localeCompare(b.trackingCode) : a.severity === "critical" ? -1 : 1));
   const touched = scanned > 0 || running || finished;
@@ -185,6 +194,7 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
   </Card>;
 }
 
+/** Một dòng so sánh database với chain. */
 function RowView({ row }: { row: ReplayRow }): React.JSX.Element {
   const style = STATUS_STYLE[row.status];
   return <div className="rounded-dt border border-dt-border p-3 text-[12px]">
@@ -221,6 +231,7 @@ function OrderReplay({ code, onCodeChange }: { code: string; onCodeChange: (valu
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (trackingCode: string) => {
     const normalized = trackingCode.trim().toUpperCase();
     if (!normalized) return;
@@ -282,6 +293,7 @@ function OrderReplay({ code, onCodeChange }: { code: string; onCodeChange: (valu
   </Card>;
 }
 
+/** Khung liệt kê sự kiện lệch mã băm. */
 export function BlockchainIntegrityPanel(): React.JSX.Element {
   const [replayCode, setReplayCode] = useState("");
   return <div className="space-y-4">

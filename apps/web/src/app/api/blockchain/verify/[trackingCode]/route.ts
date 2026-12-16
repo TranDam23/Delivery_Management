@@ -1,3 +1,5 @@
+// API /api/blockchain/verify/[trackingCode]: Xác minh công khai: so dữ liệu database với dữ liệu trên blockchain.
+
 import type { NextRequest } from "next/server";
 import { getAddress, isAddress } from "ethers";
 import { BlockchainEventType, BlockchainTransactionStatus } from "@delivery/shared";
@@ -15,10 +17,12 @@ import { verifyDeliveryEventReceipt } from "@/lib/blockchain/verify-receipt";
 import { ok, fail } from "@/lib/api-response";
 import { takePublicLookupSlot } from "@/lib/public-lookup-limit";
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ trackingCode: string }>;
 }
 
+/** Sự kiện blockchain trong database. */
 interface DbBlockchainEvent {
   id: string;
   order_id: string;
@@ -33,13 +37,16 @@ interface DbBlockchainEvent {
   created_at: string;
 }
 
+/** Mốc giao hàng liên quan. */
 interface DeliveryEventReference {
   id: string;
   idempotency_result: unknown;
 }
 
+/** Kết quả xác minh: khớp, sai lệch, đang chờ hoặc lỗi. */
 type VerificationStatus = "MATCH" | "MISMATCH" | "PENDING" | "ERROR";
 
+/** Sự kiện đọc từ hợp đồng. */
 interface OnChainEvent {
   eventId: string;
   trackingCode: string;
@@ -49,6 +56,7 @@ interface OnChainEvent {
   timestamp: number;
 }
 
+/** Kết quả xác minh một sự kiện. */
 interface VerificationEvent {
   event_id: string;
   event_type: string | null;
@@ -66,10 +74,12 @@ interface VerificationEvent {
   chain_event_type_matches: boolean | null;
 }
 
+/** Kiểm tra giá trị là object thường. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** So sánh hai địa chỉ ví. */
 function addressesEqual(left: string, right: string): boolean {
   try {
     return getAddress(left) === getAddress(right);
@@ -78,6 +88,7 @@ function addressesEqual(left: string, right: string): boolean {
   }
 }
 
+/** Loại mốc bắt buộc ghi chain của một mốc giao hàng. */
 function mandatoryChainEventType(event: DeliveryEventReference): string | null {
   if (!isRecord(event.idempotency_result)) return null;
   const chainEventType = event.idempotency_result.chain_event_type;
@@ -89,6 +100,7 @@ function mandatoryChainEventType(event: DeliveryEventReference): string | null {
     : null;
 }
 
+/** Kiểm tra payload tạo đơn còn khớp đơn hiện tại. */
 function orderCreatedPayloadMatches(
   event: DbBlockchainEvent,
   orderId: string,
@@ -146,6 +158,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     .select("id, idempotency_result")
     .eq("order_id", order.id);
   if (deliveryEventError) return fail(deliveryEventError.message, 500);
+  /** Các mốc giao hàng bắt buộc phải có trên chain. */
   const mandatoryDeliveryEvents = (deliveryEventRows ?? [])
     .map((event) => event as DeliveryEventReference)
     .filter((event) => mandatoryChainEventType(event) !== null);
@@ -169,6 +182,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const contractAddress = getAddress(configuredContractAddress);
     const provider = getBlockchainReadOnlyProvider();
     const contract = getBlockchainReadOnlyContract();
+    /** Sự kiện của đơn đọc từ hợp đồng. */
     const onChainEvents: OnChainEvent[] = (await contract.getEvents(normalizedTrackingCode)).map((e) => ({
       eventId: e.eventId.toLowerCase(),
       trackingCode: e.trackingCode,
@@ -194,6 +208,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       }
     }
 
+    /** Xác minh một sự kiện: hash, receipt và dữ liệu trên chain. */
     const verifyEvent = async (event: DbBlockchainEvent): Promise<VerificationEvent> => {
       const base: Omit<
         VerificationEvent,
@@ -472,6 +487,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       });
     }
 
+    /** Mốc bắt buộc nhưng chưa vào hàng đợi. */
     const missingOutboxEvents = mandatoryDeliveryEvents
       .filter((event) => !outboxByDeliveryEventId.has(event.id))
       .map((event) => ({

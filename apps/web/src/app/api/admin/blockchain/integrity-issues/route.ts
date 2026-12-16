@@ -1,11 +1,15 @@
+// API /api/admin/blockchain/integrity-issues: Danh sách sự kiện có payload không khớp mã băm.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Số dòng mỗi trang. */
 const PAGE_SIZE = 50;
 
+/** Sự kiện blockchain đọc từ database. */
 interface BlockchainEventReference {
   id: string;
   order_id: string;
@@ -13,6 +17,7 @@ interface BlockchainEventReference {
   tx_status: string;
 }
 
+/** Thông tin đơn kèm theo sự kiện. */
 interface OrderReference {
   id: string;
   tracking_code: string;
@@ -48,6 +53,7 @@ export async function GET(request: NextRequest) {
     return fail("Không thể tải các Blockchain event lỗi integrity.", 500);
   }
 
+  /** Mã các sự kiện có sai lệch. */
   const eventIds = (issueRows ?? []).map((issue) => issue.event_id);
   const { data: eventRows, error: eventsError } = eventIds.length > 0
     ? await supabase
@@ -81,6 +87,7 @@ export async function GET(request: NextRequest) {
 
   const eventById = new Map(events.map((event) => [event.id, event]));
   const orderById = new Map(((orderRows ?? []) as OrderReference[]).map((order) => [order.id, order]));
+  /** Danh sách sai lệch kèm thông tin đơn. */
   const issues = (issueRows ?? []).map((issue) => {
     const event = eventById.get(issue.event_id);
     const order = event ? orderById.get(event.order_id) : null;

@@ -1,3 +1,5 @@
+// Kích hoạt gửi một sự kiện lên blockchain ngay sau khi API đã trả kết quả.
+
 import { z } from "zod";
 import { after } from "next/server";
 import { dispatchPendingBlockchainEvent } from "@/lib/blockchain/dispatch-pending";
@@ -6,8 +8,10 @@ import {
   isManualDispatchOnlyEnabled,
 } from "@/lib/blockchain/queue-event";
 
+/** Kiểm tra mã sự kiện đúng định dạng UUID. */
 const UUID_SCHEMA = z.string().uuid();
 
+/** Kiểm tra giá trị là object thường (không phải null hay mảng). */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -1,8 +1,12 @@
+// Kiểm tra payload trong database còn khớp mã băm đã lưu trước khi cho gửi lên chain.
+
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { hashEventPayload } from "./event-payload";
 
+/** Mẫu chuỗi mã băm 32 byte. */
 const BYTES32_PATTERN = /^0x[0-9a-f]{64}$/i;
 
+/** Lỗi khi dữ liệu sự kiện không khớp mã băm, kèm lý do và hai giá trị băm. */
 export class BlockchainEventIntegrityError extends Error {
   constructor(
     readonly eventId: string,
@@ -17,6 +21,7 @@ export class BlockchainEventIntegrityError extends Error {
   }
 }
 
+/** Lỗi khi phát hiện sai lệch nhưng không lưu được cảnh báo. */
 export class BlockchainEventIntegrityIssuePersistenceError extends Error {
   constructor(eventId: string, options?: ErrorOptions) {
     super(`Could not persist the integrity issue for Blockchain event ${eventId}`, options);
@@ -24,10 +29,12 @@ export class BlockchainEventIntegrityIssuePersistenceError extends Error {
   }
 }
 
+/** Kiểm tra giá trị là object thường. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Băm lại payload và so với hash đã lưu (và hash truyền vào); sai thì ném lỗi. */
 function assertPayloadHash(
   eventId: string,
   payload: unknown,
@@ -93,6 +100,7 @@ function assertPayloadHash(
   return computedHash;
 }
 
+/** Kiểm tra toàn vẹn; sai thì ghi vào bảng cảnh báo, đúng thì xóa cảnh báo cũ. */
 export async function verifyAndRecordBlockchainEventIntegrity(
   eventId: string,
   payload: unknown,
@@ -139,6 +147,7 @@ export async function verifyAndRecordBlockchainEventIntegrity(
   }
 }
 
+/** Đọc sự kiện từ database rồi kiểm tra với hash sắp gửi. */
 export async function verifyStoredBlockchainEventIntegrity(
   eventId: string,
   dispatchHash: string,

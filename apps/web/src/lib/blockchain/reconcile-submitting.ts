@@ -1,3 +1,5 @@
+// Đối soát các sự kiện đã gửi (submitting) bằng receipt để chốt confirmed hoặc failed.
+
 import { isAddress } from "ethers";
 import { BlockchainTransactionStatus } from "@delivery/shared";
 import { actorAddressForUser } from "@/lib/blockchain/record-event";
@@ -5,6 +7,7 @@ import { getBlockchainReadOnlyProvider } from "@/lib/blockchain/provider";
 import { verifyDeliveryEventReceipt } from "@/lib/blockchain/verify-receipt";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Sự kiện đã có transaction hash, đang chờ xác nhận. */
 interface SubmittingBlockchainEvent {
   id: string;
   transaction_hash: string;
@@ -14,6 +17,7 @@ interface SubmittingBlockchainEvent {
   orders: { tracking_code: string } | { tracking_code: string }[] | null;
 }
 
+/** Bộ đếm kết quả đối soát. */
 export interface ReconciliationSummary {
   confirmed: number;
   failed: number;
@@ -22,12 +26,14 @@ export interface ReconciliationSummary {
   unknown: number;
 }
 
+/** Kết quả đối soát của một sự kiện. */
 export interface ReconciliationEventResult {
   eventId: string;
   outcome: "confirmed" | "failed" | "pending" | "error" | "unknown";
   reason?: string;
 }
 
+/** Kết quả của cả lượt đối soát. */
 export interface BlockchainReconciliationResult {
   status: "processed" | "unavailable";
   summary: ReconciliationSummary;
@@ -43,6 +49,7 @@ export interface BlockchainReconciliationResult {
   } | null;
 }
 
+/** Tạo kết quả rỗng ban đầu. */
 function createResult(): BlockchainReconciliationResult {
   return {
     status: "processed",
@@ -63,6 +70,7 @@ function createResult(): BlockchainReconciliationResult {
   };
 }
 
+/** Đánh dấu lượt đối soát không chạy được do lỗi hạ tầng. */
 function setInfrastructureError(
   result: BlockchainReconciliationResult,
   message: string,
@@ -73,11 +81,13 @@ function setInfrastructureError(
   return result;
 }
 
+/** Lấy mã đơn của sự kiện. */
 function getTrackingCode(event: SubmittingBlockchainEvent): string | null {
   if (Array.isArray(event.orders)) return event.orders[0]?.tracking_code ?? null;
   return event.orders?.tracking_code ?? null;
 }
 
+/** Thêm kết quả một sự kiện và cập nhật bộ đếm. */
 function addEventResult(
   result: BlockchainReconciliationResult,
   eventResult: ReconciliationEventResult,
@@ -90,6 +100,7 @@ function addEventResult(
   }
 }
 
+/** Đọc receipt, kiểm chứng và chốt trạng thái cho một sự kiện. */
 async function reconcileEvent(
   supabase: ReturnType<typeof getSupabaseServiceClient>,
   event: SubmittingBlockchainEvent,

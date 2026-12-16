@@ -1,3 +1,5 @@
+// Tìm các sự kiện kho chưa có trong hàng đợi blockchain để bổ sung.
+
 import { BlockchainTransactionStatus } from "@delivery/shared";
 import { warehouseChainTypeToAnchor } from "@/lib/blockchain/anchored-events";
 import { parseInstant } from "@/lib/blockchain/integrity-compare";
@@ -48,6 +50,7 @@ export function buildWarehousePayload(row: WarehouseEventRow): Record<string, un
   };
 }
 
+/** Kiểm tra giá trị là object thường. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -1,3 +1,5 @@
+// API /api/admin/blockchain/integrity-scan: Quét đơn hàng để tìm sai lệch giữa database và blockchain.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
@@ -10,10 +12,14 @@ import { fetchChainEvents, loadOrderBundles, ORDER_COLUMNS, type OrderRowForBund
 /** Mỗi lượt quét đọc blockchain cho từng đơn nên cần thời gian. */
 export const maxDuration = 60;
 
+/** Số đơn quét mặc định. */
 const DEFAULT_LIMIT = 30;
+/** Số đơn quét tối đa. */
 const MAX_LIMIT = 60;
+/** Số truy vấn blockchain chạy song song. */
 const CHAIN_CONCURRENCY = 6;
 
+/** Kết quả một lượt quét. */
 interface ScanResult {
   scanned: number;
   nextCursor: string | null;
@@ -25,9 +31,11 @@ interface ScanResult {
   incidents: IncidentSyncResult | null;
 }
 
+/** Chạy công việc trên danh sách với số lượng song song giới hạn. */
 async function mapWithConcurrency<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let next = 0;
+  /** Một luồng xử lý, lấy lần lượt phần tử tiếp theo. */
   async function runner(): Promise<void> {
     while (next < items.length) {
       const index = next++;

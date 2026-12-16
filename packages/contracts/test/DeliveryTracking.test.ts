@@ -1,3 +1,5 @@
+// Kiểm thử hợp đồng DeliveryTracking.
+
 import { expect } from "chai";
 import { ethers } from "hardhat";
 import type { DeliveryTracking } from "../typechain-types";

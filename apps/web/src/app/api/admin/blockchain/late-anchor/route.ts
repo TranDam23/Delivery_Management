@@ -1,3 +1,5 @@
+// API /api/admin/blockchain/late-anchor: Xem trước hoặc cho phép ghi muộn các mốc bị chặn vì thứ tự.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -6,8 +8,10 @@ import { fail, ok } from "@/lib/api-response";
 import { writeAuditLog } from "@/lib/audit";
 import { applyLateAnchor, previewLateAnchor } from "@/lib/blockchain/late-anchor";
 
+/** Thời gian chạy tối đa của API (giây). */
 export const maxDuration = 60;
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({
   dryRun: z.boolean(),
   trackingCodes: z.array(z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{8,40}$/)).max(50).optional(),

@@ -1,3 +1,5 @@
+// Xem trước và thực hiện việc bổ sung sự kiện kho vào hàng đợi blockchain.
+
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { loadOrderBundles, ORDER_COLUMNS, type OrderRowForBundle } from "@/lib/blockchain/integrity-data";
 import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
@@ -6,8 +8,10 @@ import type { BlockchainEventType } from "@delivery/shared";
 
 /** Số đơn quét mỗi lần và số event tối đa bổ sung mỗi lần bấm. */
 export const BACKFILL_ORDER_LIMIT = 150;
+/** Số sự kiện tối đa được bổ sung mỗi lần bấm. */
 export const BACKFILL_APPLY_LIMIT = 100;
 
+/** Kế hoạch bổ sung (xem trước). */
 export interface BackfillPlan {
   ordersScanned: number;
   candidates: Array<Omit<BackfillCandidate, "payload">>;
@@ -18,6 +22,7 @@ export interface BackfillPlan {
   blocked: number;
 }
 
+/** Kết quả sau khi bổ sung. */
 export interface BackfillApplyResult extends BackfillPlan {
   created: number;
   skipped: number;
@@ -26,6 +31,7 @@ export interface BackfillApplyResult extends BackfillPlan {
   items: Array<{ warehouseEventId: string; trackingCode: string; outcome: "created" | "skipped" | "failed" | "disabled"; reason: string | null }>;
 }
 
+/** Quét các đơn và gom danh sách sự kiện kho còn thiếu. */
 async function plan(trackingCodes: string[] | null): Promise<{ ordersScanned: number; candidates: BackfillCandidate[] }> {
   const db = getSupabaseServiceClient();
   // Chỉ xét đơn đã có ít nhất một sự kiện Blockchain: đơn chưa từng được neo thì không bổ sung từng phần.
@@ -46,6 +52,7 @@ async function plan(trackingCodes: string[] | null): Promise<{ ordersScanned: nu
   return { ordersScanned: orders.length, candidates };
 }
 
+/** Đếm số mục thêm được, cần ghi muộn và bị chặn. */
 function summarize(ordersScanned: number, candidates: BackfillCandidate[]): BackfillPlan {
   return {
     ordersScanned,

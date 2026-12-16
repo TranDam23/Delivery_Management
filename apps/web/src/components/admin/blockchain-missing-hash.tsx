@@ -1,3 +1,5 @@
+// Khung tính bù mã băm.
+
 "use client";
 
 import { Fingerprint } from "lucide-react";
@@ -19,6 +21,7 @@ export function BlockchainMissingHash(): React.JSX.Element {
   const [busy, setBusy] = useState<"preview" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Thực hiện thao tác, hiển thị trạng thái đang xử lý và lỗi. */
   async function run(dryRun: boolean): Promise<void> {
     setBusy(dryRun ? "preview" : "apply");
     setError(null);

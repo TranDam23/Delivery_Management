@@ -1,3 +1,5 @@
+// Khung giải thích sự kiện đang chờ.
+
 "use client";
 
 import { CheckCircle2, HelpCircle, ShieldAlert } from "lucide-react";
@@ -19,6 +21,7 @@ export function BlockchainPendingReasons(): React.JSX.Element {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Chạy kiểm tra. */
   async function check(): Promise<void> {
     setLoading(true);
     setError(null);

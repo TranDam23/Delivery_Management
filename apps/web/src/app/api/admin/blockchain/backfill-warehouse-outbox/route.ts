@@ -1,3 +1,5 @@
+// API /api/admin/blockchain/backfill-warehouse-outbox: Xem trước hoặc bổ sung sự kiện kho còn thiếu vào hàng đợi blockchain.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -6,8 +8,10 @@ import { fail, ok } from "@/lib/api-response";
 import { writeAuditLog } from "@/lib/audit";
 import { applyWarehouseOutboxBackfill, previewWarehouseOutboxBackfill } from "@/lib/blockchain/backfill-warehouse-outbox-run";
 
+/** Thời gian chạy tối đa của API (giây). */
 export const maxDuration = 60;
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({
   dryRun: z.boolean(),
   /** Cho phép ghi muộn các sự kiện của đơn đã có mốc muộn hơn lên chain. */

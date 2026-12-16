@@ -1,3 +1,5 @@
+// API /api/admin/blockchain/preflight: Kiểm tra cấu hình, mạng, hợp đồng và ví trước khi ghi blockchain.
+
 import type { NextRequest } from "next/server";
 import { Contract, Wallet, formatEther, isAddress, parseEther } from "ethers";
 import { RoleCode } from "@delivery/shared";
@@ -8,14 +10,17 @@ import {
   getBlockchainReadOnlyProvider,
 } from "@/lib/blockchain/provider";
 
+/** Mã mạng Polygon Amoy. */
 const POLYGON_AMOY_CHAIN_ID = 80002n;
 /** Dưới ngưỡng này ví operator có nguy cơ không đủ phí gas để gửi giao dịch. */
 const MIN_WALLET_BALANCE_POL = "0.05";
+/** ABI tối thiểu để kiểm tra quyền của ví. */
 const OPERATOR_PROBE_ABI = [
   "function isOperator(address) view returns (bool)",
   "function owner() view returns (address)",
 ];
 
+/** Kết quả từng mục kiểm tra trước khi ghi blockchain. */
 interface PreflightChecks {
   rpc: {
     ok: boolean;
@@ -45,6 +50,7 @@ interface PreflightChecks {
   blockchainManualDispatchOnly: boolean;
 }
 
+/** Tạo kết quả kiểm tra rỗng. */
 function emptyChecks(): PreflightChecks {
   return {
     rpc: { ok: false, chainId: null },

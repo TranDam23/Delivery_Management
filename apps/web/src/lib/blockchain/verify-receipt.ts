@@ -1,7 +1,10 @@
+// Kiểm chứng receipt: đúng giao dịch, đúng hợp đồng và đúng dữ liệu trong log.
+
 import { getAddress, Interface, type TransactionReceipt } from "ethers";
 import DeliveryTrackingAbi from "./DeliveryTracking.abi.json";
 import { onChainEventIdFromDatabaseUuid } from "./record-event";
 
+/** Các kết quả kiểm chứng có thể có. */
 export type DeliveryEventReceiptVerificationStatus =
   | "verified"
   | "reverted"
@@ -9,6 +12,7 @@ export type DeliveryEventReceiptVerificationStatus =
   | "wrong_contract"
   | "invalid_log";
 
+/** Dữ liệu mong đợi phải có trong receipt. */
 export interface ExpectedDeliveryEventReceipt {
   dbEventId: string;
   transactionHash: string;
@@ -19,12 +23,15 @@ export interface ExpectedDeliveryEventReceipt {
   contractAddress: string;
 }
 
+/** Kết quả kiểm chứng. */
 export interface DeliveryEventReceiptVerification {
   status: DeliveryEventReceiptVerificationStatus;
 }
 
+/** Bộ giải mã log theo ABI của hợp đồng. */
 const deliveryTrackingInterface = new Interface(DeliveryTrackingAbi);
 
+/** So sánh hai địa chỉ ví. */
 function addressesEqual(left: string, right: string): boolean {
   try {
     return getAddress(left) === getAddress(right);
@@ -33,6 +40,7 @@ function addressesEqual(left: string, right: string): boolean {
   }
 }
 
+/** So sánh hai chuỗi hex, không phân biệt hoa thường. */
 function valuesEqual(left: string, right: string): boolean {
   return left.toLowerCase() === right.toLowerCase();
 }

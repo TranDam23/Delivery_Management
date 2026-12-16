@@ -1,3 +1,5 @@
+// Khung cho phép ghi muộn mốc cũ.
+
 "use client";
 
 import { Clock3, ShieldAlert } from "lucide-react";
@@ -9,6 +11,7 @@ import { apiFetch } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/order-ui";
 import type { LateAnchorPreview } from "@/lib/blockchain/late-anchor";
 
+/** Tách chuỗi nhập thành danh sách mã đơn. */
 function parseCodes(input: string): string[] {
   return Array.from(new Set(input.split(/[\s,;]+/).map((code) => code.trim().toUpperCase()).filter(Boolean)));
 }
@@ -25,6 +28,7 @@ export function BlockchainLateAnchor(): React.JSX.Element {
   const [busy, setBusy] = useState<"preview" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Thực hiện thao tác, hiển thị trạng thái đang xử lý và lỗi. */
   async function run(dryRun: boolean): Promise<void> {
     setBusy(dryRun ? "preview" : "apply");
     setError(null);

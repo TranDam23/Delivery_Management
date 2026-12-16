@@ -1,5 +1,8 @@
+// Chuyển POL testnet cho ví operator để trả phí gas.
+
 import { ethers } from "hardhat";
 
+/** Hàm chạy chính của script. */
 async function main() {
   const [deployer] = await ethers.getSigners();
   if (!deployer) {

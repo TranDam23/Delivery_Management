@@ -1,3 +1,5 @@
+// API /api/admin/blockchain/dispatch-pending: ADMIN gửi thủ công các sự kiện đang chờ lên blockchain.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -6,6 +8,7 @@ import { fail } from "@/lib/api-response";
 import { dispatchPendingBlockchainEvent } from "@/lib/blockchain/dispatch-pending";
 import { MANUAL_DISPATCH_CONTEXT } from "@/lib/blockchain/queue-event";
 
+/** Kiểm tra mã sự kiện cần gửi. */
 const REQUEST_SCHEMA = z.object({ eventId: z.string().uuid() });
 
 /**

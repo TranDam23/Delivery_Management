@@ -1,3 +1,5 @@
+// API /api/internal/blockchain/process-pending: Worker gửi và đối soát các sự kiện đang chờ.
+
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
@@ -19,21 +21,27 @@ import { autoRecoverHashlessSubmittingEvents, type RecoveryOutcome } from "@/lib
 import { decideDrainStep, isWaitingForReceipt } from "@/lib/blockchain/worker-drain";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Số sự kiện tối đa xét mỗi lượt. */
 const MAX_CANDIDATES_PER_RUN = 100;
+/** Tên worker trong bảng lưu tiến độ. */
 const WORKER_NAME = "pending_events";
 
+/** Vị trí worker đang quét tới. */
 interface WorkerCursor {
   cursor_created_at: string | null;
   cursor_event_id: string | null;
 }
 
+/** Sự kiện đang chờ được xét. */
 interface PendingCandidate {
   id: string;
   created_at: string;
 }
 
+/** Kiểu client Supabase. */
 type SupabaseClient = ReturnType<typeof getSupabaseServiceClient>;
 
+/** Kiểm tra khóa bí mật của worker. */
 function hasValidWorkerSecret(request: NextRequest, configuredSecret: string): boolean {
   const providedSecret = request.headers.get("x-blockchain-worker-secret");
   if (!providedSecret) return false;
@@ -43,6 +51,7 @@ function hasValidWorkerSecret(request: NextRequest, configuredSecret: string): b
   return provided.length === expected.length && timingSafeEqual(provided, expected);
 }
 
+/** Đọc các sự kiện đang chờ kể từ vị trí đã lưu. */
 async function loadPendingCandidates(
   supabase: SupabaseClient,
   cursor: WorkerCursor,
@@ -94,6 +103,7 @@ async function loadPendingCandidates(
   return { candidates, error: null };
 }
 
+/** Cập nhật tiến độ chỉ khi chưa bị tiến trình khác đổi. */
 async function compareAndSetWorkerCursor(
   supabase: SupabaseClient,
   expected: WorkerCursor,
@@ -124,6 +134,7 @@ async function compareAndSetWorkerCursor(
   return { updated: data !== null, error };
 }
 
+/** Trả kết quả khi có worker khác chạy song song. */
 function cursorConflictResponse(checked: number) {
   return ok({
     status: "cursor_conflict",
@@ -138,13 +149,17 @@ export const maxDuration = 60;
 
 /** Ngắn hơn giới hạn 30 giây của các dịch vụ cron miễn phí; lượt chạy mỗi phút vẫn đủ để xả hàng đợi. */
 const WORKER_TIME_BUDGET_MS = 25_000;
+/** Số lượt xử lý tối đa mỗi lần chạy. */
 const MAX_PASSES_PER_RUN = 12;
+/** Thời gian chờ giữa hai lượt. */
 const RECEIPT_WAIT_MS = 3_000;
 
+/** Tạm dừng một khoảng thời gian. */
 function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+/** Đọc dữ liệu trả về của một lượt. */
 async function readPassData(response: Response): Promise<Record<string, unknown> | null> {
   try {
     const payload: unknown = await response.clone().json();
@@ -432,6 +447,7 @@ async function runWorkerPass(): Promise<Response> {
   });
 }
 
+/** Kiểm tra giá trị là object thường. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

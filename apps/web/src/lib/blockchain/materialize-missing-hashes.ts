@@ -1,3 +1,5 @@
+// Tính bù mã băm cho các sự kiện cũ đã có payload nhưng chưa có hash.
+
 import { BlockchainTransactionStatus } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { materializeDeliveryEventOutbox } from "@/lib/blockchain/queue-event";
@@ -11,6 +13,7 @@ import { eventLabel } from "@/lib/blockchain/integrity-analysis";
 
 const LIMIT = 100;
 
+/** Một sự kiện đang thiếu hash. */
 export interface MissingHashItem {
   eventId: string;
   deliveryEventId: string;
@@ -20,17 +23,20 @@ export interface MissingHashItem {
   createdAt: string;
 }
 
+/** Danh sách sự kiện thiếu hash. */
 export interface MissingHashPreview {
   total: number;
   items: MissingHashItem[];
 }
 
+/** Kết quả sau khi tính bù. */
 export interface MissingHashApplyResult extends MissingHashPreview {
   materialized: number;
   failed: number;
   results: Array<{ eventId: string; outcome: "materialized" | "skipped" | "failed" }>;
 }
 
+/** Liệt kê sự kiện thiếu hash, chỉ đọc. */
 export async function previewMissingHashes(): Promise<MissingHashPreview> {
   const { data, error, count } = await getSupabaseServiceClient().from("blockchain_events")
     .select("id, delivery_event_id, event_type, created_at, orders(tracking_code)", { count: "exact" })

@@ -1,3 +1,5 @@
+// Đối chiếu dữ liệu database với blockchain: tìm sai lệch và dựng lại dòng thời gian đơn hàng.
+
 import { BlockchainEventType, BlockchainTransactionStatus, OrderStatusCode } from "@delivery/shared";
 import { hashEventPayload } from "@/lib/blockchain/event-payload";
 import { warehouseChainTypeToAnchor } from "@/lib/blockchain/anchored-events";
@@ -13,8 +15,10 @@ import {
   type LiveWarehouseEvent,
 } from "@/lib/blockchain/integrity-compare";
 
+/** Mức độ của một phát hiện. */
 export type FindingSeverity = "critical" | "warning";
 
+/** Mã loại sai lệch. */
 export type FindingCode =
   | "SNAPSHOT_HASH_MISMATCH"
   | "DATA_CHANGED"
@@ -47,6 +51,7 @@ const CORRECTION_FIELD_TO_SNAPSHOT_FIELD: Record<string, string> = {
   actual_weight_kg: "actualWeightKg",
 };
 
+/** Một sai lệch tìm được trên một đơn. */
 export interface IntegrityFinding {
   orderId: string;
   trackingCode: string;
@@ -62,6 +67,7 @@ export interface IntegrityFinding {
   explainedByCorrection?: string | null;
 }
 
+/** Sự kiện trong hàng đợi blockchain. */
 export interface OutboxEvent {
   id: string;
   event_type: string;
@@ -77,6 +83,7 @@ export interface OutboxEvent {
   late_anchor?: boolean;
 }
 
+/** Mốc giao hàng đọc từ database. */
 export interface DeliveryEventRow extends LiveDeliveryEvent {
   id: string;
   /** chain_event_type lấy từ idempotency_result; null nếu không xác định. */
@@ -85,6 +92,7 @@ export interface DeliveryEventRow extends LiveDeliveryEvent {
   status_name: string | null;
 }
 
+/** Sự kiện kho đọc từ database. */
 export interface WarehouseEventRow extends LiveWarehouseEvent {
   id: string;
   leg_type: string | null;
@@ -96,10 +104,12 @@ export interface WarehouseEventRow extends LiveWarehouseEvent {
   sequence_no?: number | null;
 }
 
+/** Xác nhận của người nhận. */
 export interface ReceiverDeliveryRow extends LiveReceiverDelivery {
   id: string;
 }
 
+/** Toàn bộ dữ liệu của một đơn dùng để đối chiếu. */
 export interface OrderBundle {
   order: LiveOrder & { id: string; tracking_code: string; created_at: string; status_code: string; created_by: string | null };
   outbox: OutboxEvent[];
@@ -112,6 +122,7 @@ export interface OrderBundle {
   corrections?: AppliedCorrection[];
 }
 
+/** Sự kiện đọc từ hợp đồng. */
 export interface ChainEvent {
   eventId: string;
   eventType: string;
@@ -120,13 +131,16 @@ export interface ChainEvent {
   timestamp: number;
 }
 
+/** Kết quả so khớp của một dòng thời gian. */
 export type ReplayStatus = "match" | "mismatch" | "pending" | "db_only" | "chain_only";
 
+/** Nội dung một phía (database hoặc chain). */
 export interface ReplaySide {
   time: string | null;
   summary: string;
 }
 
+/** Một dòng so sánh giữa database và chain. */
 export interface ReplayRow {
   key: string;
   label: string;
@@ -141,12 +155,14 @@ export interface ReplayRow {
   lateAnchor?: boolean;
 }
 
+/** Kết quả kiểm tra trạng thái đơn. */
 export interface StatusCheck {
   /** ok: phù hợp; suspicious: mâu thuẫn với các mốc đã neo; unknown: chưa đủ cơ sở kết luận. */
   level: "ok" | "suspicious" | "unknown";
   message: string;
 }
 
+/** Toàn bộ dòng thời gian đã dựng lại. */
 export interface ReplayResult {
   rows: ReplayRow[];
   /** Thứ tự các mốc trên chain có giống thứ tự theo thời gian trong database không; null nếu chưa đủ dữ liệu. */
@@ -167,6 +183,7 @@ const IN_PROGRESS_EVENTS: ReadonlySet<string> = new Set([
   BlockchainEventType.RETURNING,
 ]);
 
+/** Các trạng thái đơn chưa được lấy hàng. */
 const PRE_PICKUP_STATUSES: ReadonlySet<string> = new Set([OrderStatusCode.CREATED, OrderStatusCode.PENDING_ASSIGNMENT]);
 
 /**
@@ -186,6 +203,7 @@ export function checkStatusConsistency(statusCode: string, anchoredTypes: Readon
     }
   }
   if (PRE_PICKUP_STATUSES.has(statusCode)) {
+    /** Mốc trên chain cho thấy đơn đã đi xa hơn trạng thái trong database. */
     const progressed = Array.from(anchoredTypes).find((type) => IN_PROGRESS_EVENTS.has(type));
     if (progressed) {
       return { level: "suspicious", message: `Trên blockchain đơn đã có mốc ${eventLabel(progressed)} nhưng database đang ghi trạng thái ${statusCode} (trước lúc lấy hàng).` };
@@ -201,12 +219,14 @@ function anchoredEventTypes(bundle: OrderBundle, chain: ChainEvent[] | null): Se
   return new Set(bundle.outbox.filter((event) => event.tx_status === BlockchainTransactionStatus.CONFIRMED).map((event) => event.event_type));
 }
 
+/** Mốc trên chain tương ứng với mỗi trạng thái kết thúc. */
 const TERMINAL_STATUS_EVENT: Record<string, string> = {
   [OrderStatusCode.DELIVERED]: BlockchainEventType.DELIVERED,
   [OrderStatusCode.RETURNED]: BlockchainEventType.RETURNED,
   [OrderStatusCode.CANCELLED]: BlockchainEventType.CANCELLED,
 };
 
+/** Kiểm tra giá trị là object thường. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -221,6 +241,7 @@ function warehouseChainType(row: WarehouseEventRow): string | null {
   return warehouseChainTypeToAnchor(row);
 }
 
+/** Tên tiếng Việt của các loại mốc. */
 const EVENT_LABEL: Record<string, string> = {
   ORDER_CREATED: "Tạo đơn",
   PICKED_UP: "Lấy hàng",
@@ -236,10 +257,12 @@ const EVENT_LABEL: Record<string, string> = {
   CANCELLED: "Hủy đơn",
 };
 
+/** Trả về tên tiếng Việt của loại mốc. */
 export function eventLabel(eventType: string): string {
   return EVENT_LABEL[eventType] ?? eventType;
 }
 
+/** Kết quả so sự kiện với bản ghi nguồn trong database. */
 interface SourceMatch {
   kind: "order" | "delivery" | "warehouse" | "receiver" | "other";
   diffs: FieldDiff[];
@@ -330,6 +353,7 @@ export function analyzeOrder(bundle: OrderBundle, chain: ChainEvent[] | null): I
   const findings: IntegrityFinding[] = [];
   const { order } = bundle;
   const auditExplained = bundle.orderUpdateAudits.count > 0;
+  /** Thêm một sai lệch vào danh sách kết quả. */
   const add = (partial: Omit<IntegrityFinding, "orderId" | "trackingCode" | "auditExplained"> & { auditExplained?: boolean }): void => {
     findings.push({ orderId: order.id, trackingCode: order.tracking_code, auditExplained: false, ...partial });
   };
@@ -421,6 +445,7 @@ export function analyzeOrder(bundle: OrderBundle, chain: ChainEvent[] | null): I
   // 5b) Trạng thái hiện tại mâu thuẫn với các mốc đã neo (ví dụ sửa trạng thái trực tiếp trong database).
   const statusCheck = checkStatusConsistency(order.status_code, anchoredEventTypes(bundle, chain));
   if (statusCheck.level === "suspicious") {
+    /** Điều chỉnh đã được duyệt giải thích cho trạng thái lệch. */
     const statusCorrection = (bundle.corrections ?? []).find((item) => item.target_table === "orders" && item.target_id === order.id && item.fields.includes("status_code"));
     add({
       code: "STATUS_MISMATCH", severity: statusCorrection ? "warning" : "critical", eventId: null, eventType: null,
@@ -536,6 +561,7 @@ export function buildReplay(bundle: OrderBundle, chain: ChainEvent[] | null): Re
     });
   }
 
+  /** Lấy thời điểm của dòng để sắp xếp. */
   const timeOf = (row: ReplayRow): number => {
     const value = row.db?.time ?? row.chain?.time ?? null;
     const parsed = value ? Date.parse(value) : NaN;
@@ -548,6 +574,7 @@ export function buildReplay(bundle: OrderBundle, chain: ChainEvent[] | null): Re
   const both = rows.filter((row) => row.db?.time && row.chain && !row.lateAnchor);
   let sequenceMatches: boolean | null = null;
   if (chain && both.length >= 2) {
+    /** Thứ tự trên chain sau khi sắp theo thời gian trong database. */
     const byDb = [...both].sort((a, b) => Date.parse(a.db!.time!) - Date.parse(b.db!.time!)).map((row) => row.chain!.index);
     sequenceMatches = byDb.every((value, position) => position === 0 || value > byDb[position - 1]!);
   }

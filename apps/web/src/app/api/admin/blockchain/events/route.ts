@@ -1,11 +1,16 @@
+// API /api/admin/blockchain/events: Danh sách sự kiện blockchain cho trang quản trị.
+
 import type { NextRequest } from "next/server";
 import { BlockchainTransactionStatus, RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Số dòng mỗi trang mặc định. */
 const DEFAULT_PAGE_SIZE = 10;
+/** Giới hạn vị trí phân trang. */
 const MAX_OFFSET = 1_000_000;
+/** Các trạng thái giao dịch hợp lệ để lọc. */
 const EVENT_STATUSES = [
   BlockchainTransactionStatus.PENDING,
   BlockchainTransactionStatus.SUBMITTING,
@@ -13,10 +18,12 @@ const EVENT_STATUSES = [
   BlockchainTransactionStatus.FAILED,
 ] as const;
 
+/** Thông tin đơn kèm theo sự kiện. */
 interface OrderReference {
   tracking_code: string;
 }
 
+/** Sự kiện blockchain đọc từ database. */
 interface BlockchainEventReference {
   id: string;
   order_id: string;
@@ -102,6 +109,7 @@ export async function GET(request: NextRequest) {
     console.error("Blockchain event status counts were incomplete", { countResults });
     return fail("Không thể tải tổng hợp trạng thái Blockchain events.", 500);
   }
+  /** Sự kiện đã đổi sang dạng trả cho giao diện. */
   const events = ((eventResult.data ?? []) as BlockchainEventReference[]).map((event) => {
     const order = Array.isArray(event.orders) ? event.orders[0] : event.orders;
     return {

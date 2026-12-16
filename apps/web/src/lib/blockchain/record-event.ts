@@ -1,3 +1,5 @@
+// Gửi giao dịch recordEvent lên hợp đồng và kiểm chứng kết quả.
+
 import {
   dataSlice,
   getAddress,
@@ -13,6 +15,7 @@ import { getBlockchainOperatorContract } from "./provider";
 import { verifyDeliveryEventReceipt } from "./verify-receipt";
 export { hashEventPayload } from "./event-payload";
 
+/** Dữ liệu cần để ghi một mốc lên chain. */
 export interface RecordDeliveryEventParams {
   /** UUID cua ban ghi blockchain_events.id trong Database. */
   dbEventId: string;
@@ -24,6 +27,7 @@ export interface RecordDeliveryEventParams {
   onSubmitted?: (txHash: string) => Promise<void>;
 }
 
+/** Mẫu UUID chuẩn của mã sự kiện trong database. */
 const DATABASE_EVENT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -36,6 +40,7 @@ export function onChainEventIdFromDatabaseUuid(dbEventId: string): string {
   return zeroPadValue(`0x${dbEventId.replace(/-/g, "")}`, 32);
 }
 
+/** Kết quả sau khi giao dịch được xác nhận. */
 export interface RecordDeliveryEventResult {
   eventDataHash: string;
   transactionHash: string;
@@ -44,11 +49,13 @@ export interface RecordDeliveryEventResult {
   chainTimestamp: string | null;
 }
 
+/** Giao dịch đã gửi nhưng chưa chờ receipt. */
 interface SubmittedDeliveryEventTransaction {
   transaction: ContractTransactionResponse;
   contractAddress: string;
 }
 
+/** Lỗi khi không xác định được giao dịch thành công hay chưa; không được tự gửi lại. */
 export class BlockchainTransactionOutcomeUnknownError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
@@ -56,6 +63,7 @@ export class BlockchainTransactionOutcomeUnknownError extends Error {
   }
 }
 
+/** Lỗi khi đã gửi giao dịch nhưng không lưu được hash vào database. */
 export class BlockchainTransactionHashPersistenceError extends Error {
   readonly transactionHash: string;
 
@@ -66,6 +74,7 @@ export class BlockchainTransactionHashPersistenceError extends Error {
   }
 }
 
+/** Lỗi khi giao dịch bị hợp đồng từ chối (revert). */
 export class BlockchainTransactionRevertedError extends Error {
   readonly transactionHash: string;
   readonly submittedTransactionHash: string;
@@ -86,6 +95,7 @@ export class BlockchainTransactionRevertedError extends Error {
   }
 }
 
+/** So sánh hai địa chỉ ví, không phân biệt cách viết hoa thường. */
 function addressesEqual(value: string, expectedAddress: string): boolean {
   try {
     return getAddress(value) === getAddress(expectedAddress);
@@ -103,6 +113,10 @@ export function actorAddressForUser(userId: string): string {
   return getAddress(dataSlice(keccak256(toUtf8Bytes(`delivertrust:user:${userId}`)), 12));
 }
 
+/**
+ * Kiểm tra toàn vẹn, gọi recordEvent rồi báo hash về để lưu ngay.
+ * Chưa chờ giao dịch được đưa vào khối.
+ */
 async function submitDeliveryEventTransaction(
   params: RecordDeliveryEventParams,
 ): Promise<SubmittedDeliveryEventTransaction> {

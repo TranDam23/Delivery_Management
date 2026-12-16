@@ -1,3 +1,5 @@
+// API /api/admin/blockchain/reconcile-submitting: Đối soát receipt cho các sự kiện đã gửi.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";

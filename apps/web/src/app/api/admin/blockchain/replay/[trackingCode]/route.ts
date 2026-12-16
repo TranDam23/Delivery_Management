@@ -1,3 +1,5 @@
+// API /api/admin/blockchain/replay/[trackingCode]: Dựng lại dòng thời gian của một đơn để so database với chain.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
@@ -6,8 +8,10 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { analyzeOrder, buildReplay, type ChainEvent } from "@/lib/blockchain/integrity-analysis";
 import { fetchChainEvents, loadOrderBundles, ORDER_COLUMNS, type OrderRowForBundle } from "@/lib/blockchain/integrity-data";
 
+/** Thời gian chạy tối đa của API (giây). */
 export const maxDuration = 30;
 
+/** Tham số trên đường dẫn API. */
 interface RouteParams {
   params: Promise<{ trackingCode: string }>;
 }

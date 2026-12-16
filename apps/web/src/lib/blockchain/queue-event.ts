@@ -1,3 +1,5 @@
+// Hàng đợi (outbox) sự kiện blockchain và bộ gửi có khóa ví để tránh tranh nonce.
+
 import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { BlockchainTransactionStatus, type BlockchainEventType } from "@delivery/shared";
@@ -17,6 +19,7 @@ import {
 import { verifyStoredBlockchainEventIntegrity } from "./event-integrity";
 import { getBlockchainOperatorIdentity, preflightBlockchainWrite } from "./provider";
 
+/** Thông tin một mốc nghiệp vụ cần đưa vào hàng đợi. */
 export interface QueueBlockchainEventParams {
   orderId: string;
   trackingCode: string;
@@ -27,6 +30,7 @@ export interface QueueBlockchainEventParams {
   payload: Record<string, unknown>;
 }
 
+/** Kết quả đưa vào hàng đợi: thành công, đang tắt hoặc lỗi. */
 export type QueueBlockchainEventResult =
   | { status: "queued"; eventId: string }
   | { status: "disabled" }
@@ -35,11 +39,13 @@ export type QueueBlockchainEventResult =
 // Các giao dịch dùng chung một ví operator; gửi song song sẽ tranh nonce.
 let chainQueue: Promise<void> = Promise.resolve();
 
+/** Cho biết hệ thống có được phép ghi blockchain hay không. */
 export function isBlockchainWriteEnabled(): boolean {
   // Tắt mặc định cho tới GĐ5 Blockchain; bật bằng BLOCKCHAIN_WRITE_ENABLED=true.
   return process.env.BLOCKCHAIN_WRITE_ENABLED === "true";
 }
 
+/** Cho biết có đang chỉ cho ADMIN gửi thủ công hay không. */
 export function isManualDispatchOnlyEnabled(): boolean {
   return process.env.BLOCKCHAIN_MANUAL_DISPATCH_ONLY === "true";
 }
@@ -50,6 +56,7 @@ export function isManualDispatchOnlyEnabled(): boolean {
  */
 export const MANUAL_DISPATCH_CONTEXT = Symbol("manual-blockchain-dispatch");
 
+/** Dữ liệu cần để gửi một sự kiện đã nằm trong hàng đợi. */
 export interface DispatchBlockchainEventParams {
   eventId: string;
   trackingCode: string;
@@ -58,6 +65,7 @@ export interface DispatchBlockchainEventParams {
   eventDataHash: string;
 }
 
+/** Kết quả của một lần gửi. */
 export type DispatchBlockchainEventOutcome =
   | "confirmed"
   | "failed"
@@ -65,16 +73,20 @@ export type DispatchBlockchainEventOutcome =
   | "unknown"
   | "submitted";
 
+/** Thời gian giữ khóa gửi trước khi hết hạn. */
 const DISPATCH_LOCK_LEASE_SECONDS = 120;
 
+/** Tùy chọn gửi: chờ xong, quyền gửi thủ công, chỉ gửi không chờ receipt. */
 interface DispatchBlockchainEventOptions {
   waitForCompletion?: boolean;
   authorization?: typeof MANUAL_DISPATCH_CONTEXT;
   submissionOnly?: boolean;
 }
 
+/** Kiểu client Supabase dùng để thao tác khóa. */
 type BlockchainDispatchLockClient = ReturnType<typeof getSupabaseServiceClient>;
 
+/** Thông tin khóa mà tiến trình hiện tại đang giữ. */
 interface BlockchainDispatchLock {
   client: BlockchainDispatchLockClient;
   chainId: number;
@@ -83,12 +95,15 @@ interface BlockchainDispatchLock {
   eventId: string;
 }
 
+/** Giai đoạn hiện tại của lần gửi, quyết định cách xử lý khi lỗi. */
 type DispatchPhase = "acquired" | "claimed" | "broadcasting" | "hash_persisted" | null;
+/** Trạng thái cuối: confirmed hoặc failed. */
 type FinalBlockchainTransactionStatus = Extract<
   BlockchainTransactionStatus,
   typeof BlockchainTransactionStatus.CONFIRMED | typeof BlockchainTransactionStatus.FAILED
 >;
 
+/** Nhả khóa khi lỗi xảy ra trước lúc gửi giao dịch, nên gửi lại là an toàn. */
 async function releasePreBroadcastLock(
   client: BlockchainDispatchLockClient,
   lock: BlockchainDispatchLock,
@@ -136,6 +151,7 @@ async function releasePreBroadcastLock(
   return false;
 }
 
+/** Ghi trạng thái cuối và số khối vào database sau khi đã kiểm chứng receipt. */
 async function finalizeVerifiedEvent(
   lock: BlockchainDispatchLock,
   expectedTransactionHash: string,
@@ -195,6 +211,7 @@ async function finalizeVerifiedEvent(
   }
 }
 
+/** Chuyển khóa sang chờ xem xét thủ công khi không chắc giao dịch đã gửi hay chưa. */
 async function markDispatchLockForManualReview(
   lock: BlockchainDispatchLock,
   phases: readonly ("broadcasting" | "hash_persisted")[],
@@ -237,6 +254,10 @@ async function markDispatchLockForManualReview(
   return false;
 }
 
+/**
+ * Gia hạn khóa định kỳ trong lúc chờ giao dịch.
+ * Trả về hàm dừng gia hạn.
+ */
 function startDispatchLockLeaseRenewal(lock: BlockchainDispatchLock): () => void {
   let stopped = false;
   let renewalInFlight = false;
@@ -338,9 +359,11 @@ export async function dispatchBlockchainEvent(
 
   await verifyStoredBlockchainEventIntegrity(params.eventId, params.eventDataHash);
 
+  /** Toàn bộ một lần gửi: lấy khóa, nhận sự kiện, gửi giao dịch rồi chốt trạng thái. */
   const job = async (): Promise<DispatchBlockchainEventOutcome> => {
     let lock: BlockchainDispatchLock | null = null;
     let phase: DispatchPhase = null;
+    /** Đọc giai đoạn hiện tại của lần gửi. */
     const getCurrentPhase = (): DispatchPhase => phase;
     let claimMayHaveCommitted = false;
     let broadcastMayHaveCommitted = false;
@@ -700,6 +723,7 @@ export async function dispatchBlockchainEvent(
   return true;
 }
 
+/** Kiểm tra giá trị JSON là object. */
 function isJsonObject(value: Json | null): value is { [key: string]: Json | undefined } {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

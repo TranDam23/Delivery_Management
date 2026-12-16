@@ -1,3 +1,5 @@
+// Cho phép ghi muộn một mốc cũ sau khi đơn đã có mốc mới hơn trên chain.
+
 import { BlockchainTransactionStatus } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { validatePendingBlockchainEvent } from "@/lib/blockchain/dispatch-pending";
@@ -6,8 +8,10 @@ import { eventLabel } from "@/lib/blockchain/integrity-analysis";
 /** Lý do chặn mà việc ghi muộn gỡ được: mốc cũ hơn một mốc đã lên chain. */
 export const LATE_BLOCK_PATTERN = /cũ hơn event đã confirmed/i;
 
+/** Số sự kiện tối đa được xét mỗi lần. */
 const SCAN_LIMIT = 60;
 
+/** Một sự kiện đủ điều kiện ghi muộn. */
 export interface LateAnchorItem {
   eventId: string;
   trackingCode: string | null;
@@ -16,16 +20,19 @@ export interface LateAnchorItem {
   createdAt: string;
 }
 
+/** Kết quả xem trước. */
 export interface LateAnchorPreview {
   /** Số event đang chờ đã xét. */
   scanned: number;
   items: LateAnchorItem[];
 }
 
+/** Kiểm tra lý do bị chặn có phải do thứ tự thời gian. */
 export function isLateBlockReason(message: string | null | undefined): boolean {
   return typeof message === "string" && LATE_BLOCK_PATTERN.test(message);
 }
 
+/** Lấy lý do sự kiện bị chặn; null nếu gửi được. */
 async function blockedMessage(eventId: string): Promise<string | null> {
   const response = await validatePendingBlockchainEvent(eventId);
   if (response.ok) return null;
@@ -37,9 +44,11 @@ async function blockedMessage(eventId: string): Promise<string | null> {
   }
 }
 
+/** Chạy công việc trên danh sách với số lượng song song giới hạn. */
 async function mapWithConcurrency<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let next = 0;
+  /** Một luồng xử lý, lấy lần lượt phần tử tiếp theo. */
   async function runner(): Promise<void> {
     while (next < items.length) {
       const index = next++;

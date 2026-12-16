@@ -1,3 +1,5 @@
+// API /api/admin/blockchain/stuck-events: Liệt kê sự kiện kẹt không có transaction hash.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -9,11 +11,13 @@ import {
   recoverHashlessSubmittingEvent,
 } from "@/lib/blockchain/recover-stuck";
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({
   eventId: z.string().uuid(),
   transactionHash: z.string().trim().regex(/^0x[0-9a-fA-F]{64}$/, "Transaction hash phải gồm 0x và 64 ký tự hex.").optional(),
 }).strict();
 
+/** Thông báo tiếng Việt cho từng lý do khôi phục. */
 const REASON_MESSAGE: Record<string, string> = {
   contract_already_recorded: "Contract đã ghi event này. Hãy nhập transaction hash lấy từ PolygonScan để hoàn tất.",
   dispatch_in_progress: "Event đang được gửi bởi tiến trình khác. Hãy thử lại sau ít phút.",

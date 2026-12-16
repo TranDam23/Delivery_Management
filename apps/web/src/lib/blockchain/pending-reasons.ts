@@ -1,8 +1,11 @@
+// Giải thích vì sao từng sự kiện đang chờ chưa được gửi và gợi ý xử lý.
+
 import { BlockchainTransactionStatus } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { validatePendingBlockchainEvent } from "@/lib/blockchain/dispatch-pending";
 import { eventLabel } from "@/lib/blockchain/integrity-analysis";
 
+/** Lý do và gợi ý của một sự kiện đang chờ. */
 export interface PendingReason {
   eventId: string;
   trackingCode: string | null;
@@ -50,9 +53,11 @@ export async function parseValidation(response: Response): Promise<{ eligible: b
   return { eligible, httpStatus: response.status, reason: eligible ? null : (typeof record.error === "string" ? record.error : `Mã phản hồi ${response.status}`) };
 }
 
+/** Chạy công việc trên danh sách với số lượng song song giới hạn. */
 async function mapWithConcurrency<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let next = 0;
+  /** Một luồng xử lý, lấy lần lượt phần tử tiếp theo. */
   async function runner(): Promise<void> {
     while (next < items.length) {
       const index = next++;

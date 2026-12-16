@@ -1,3 +1,5 @@
+// API /api/admin/blockchain/materialize-hashes: Xem trước hoặc tính bù mã băm cho sự kiện cũ.
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
@@ -6,8 +8,10 @@ import { fail, ok } from "@/lib/api-response";
 import { writeAuditLog } from "@/lib/audit";
 import { applyMissingHashes, previewMissingHashes } from "@/lib/blockchain/materialize-missing-hashes";
 
+/** Thời gian chạy tối đa của API (giây). */
 export const maxDuration = 60;
 
+/** Kiểm tra dữ liệu gửi lên. */
 const bodySchema = z.object({ dryRun: z.boolean() }).strict();
 
 /**

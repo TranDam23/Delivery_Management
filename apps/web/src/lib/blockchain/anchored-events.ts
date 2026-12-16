@@ -1,3 +1,5 @@
+// Quy tắc quyết định sự kiện kho nào được ghi lên blockchain.
+
 import { BlockchainEventType } from "@delivery/shared";
 
 /**
@@ -10,6 +12,7 @@ export function isWarehouseAnchoringEnabled(): boolean {
   return process.env.BLOCKCHAIN_ANCHOR_WAREHOUSE_EVENTS === "true";
 }
 
+/** Thông tin tối thiểu của một sự kiện kho. */
 interface WarehouseEventShape {
   event_type: string;
   leg_type: string | null;

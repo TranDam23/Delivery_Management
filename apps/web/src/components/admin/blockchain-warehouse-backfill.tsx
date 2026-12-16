@@ -1,3 +1,5 @@
+// Khung bổ sung sự kiện kho vào hàng đợi.
+
 "use client";
 
 import { CheckCircle2, DatabaseBackup, ShieldAlert } from "lucide-react";
@@ -10,6 +12,7 @@ import { formatDateTime } from "@/lib/order-ui";
 import { eventLabel } from "@/lib/blockchain/integrity-analysis";
 import type { BackfillApplyResult, BackfillPlan } from "@/lib/blockchain/backfill-warehouse-outbox-run";
 
+/** Tách chuỗi nhập thành danh sách mã đơn. */
 function parseCodes(input: string): string[] {
   return Array.from(new Set(input.split(/[\s,;]+/).map((code) => code.trim().toUpperCase()).filter(Boolean)));
 }
@@ -27,6 +30,7 @@ export function WarehouseOutboxBackfill(): React.JSX.Element {
   const [busy, setBusy] = useState<"preview" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Thực hiện thao tác, hiển thị trạng thái đang xử lý và lỗi. */
   async function run(dryRun: boolean): Promise<void> {
     setBusy(dryRun ? "preview" : "apply");
     setError(null);

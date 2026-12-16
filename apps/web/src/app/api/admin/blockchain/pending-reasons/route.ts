@@ -1,9 +1,12 @@
+// API /api/admin/blockchain/pending-reasons: Lý do các sự kiện đang chờ chưa được gửi.
+
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { explainPendingEvents } from "@/lib/blockchain/pending-reasons";
 
+/** Thời gian chạy tối đa của API (giây). */
 export const maxDuration = 60;
 
 /**

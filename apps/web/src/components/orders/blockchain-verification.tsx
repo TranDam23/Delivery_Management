@@ -1,3 +1,5 @@
+// Kết quả xác minh đơn trên blockchain.
+
 "use client";
 
 import { AlertTriangle, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
@@ -43,17 +45,20 @@ const EVENT_LABELS: Record<string, string> = {
   RETURNING: "Đang hoàn hàng",
 };
 
+/** Tên tiếng Việt của sự kiện. */
 function eventLabel(eventType: string | null): string {
   if (!eventType) return "Sự kiện cần kiểm tra";
   return EVENT_LABELS[eventType] ?? eventType.replaceAll("_", " ");
 }
 
+/** Đường dẫn giao dịch trên PolygonScan. */
 function transactionUrl(hash: string | null): string | null {
   return hash && /^0x[0-9a-f]{64}$/i.test(hash)
     ? `https://amoy.polygonscan.com/tx/${hash}`
     : null;
 }
 
+/** Định dạng thời gian. */
 function formatTime(value: string | null): string {
   if (!value) return "Chưa có thời gian";
   const date = new Date(value);
@@ -62,6 +67,7 @@ function formatTime(value: string | null): string {
     : new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
+/** Tên tiếng Việt của kết quả xác minh. */
 function verificationLabel(status: VerificationStatus): string {
   switch (status) {
     case "MATCH": return "Đã đối chiếu khớp";
@@ -71,6 +77,7 @@ function verificationLabel(status: VerificationStatus): string {
   }
 }
 
+/** Màu theo kết quả xác minh. */
 function verificationTone(status: VerificationStatus): string {
   switch (status) {
     case "MATCH": return "border-dt-green/30 bg-dt-green/10 text-dt-green";
@@ -80,6 +87,7 @@ function verificationTone(status: VerificationStatus): string {
   }
 }
 
+/** Nhãn kết quả xác minh sự kiện. */
 function eventVerificationLabel(status: VerificationStatus): string {
   if (status === "MATCH") return "Đã xác minh";
   if (status === "MISMATCH") return "Có điểm chưa khớp";
@@ -87,6 +95,7 @@ function eventVerificationLabel(status: VerificationStatus): string {
   return "Cần kiểm tra";
 }
 
+/** Nhãn trạng thái sự kiện. */
 function eventStateLabel(status: string): string {
   switch (status) {
     case "pending": return "Đang chờ ghi";
@@ -97,6 +106,7 @@ function eventStateLabel(status: string): string {
   }
 }
 
+/** Kết quả xác minh đơn trên blockchain. */
 export function BlockchainVerification({
   trackingCode,
   events,
@@ -110,6 +120,7 @@ export function BlockchainVerification({
   const requestId = useRef(0);
   const verifiedTrackingCode = useRef<string | null>(null);
 
+  /** Xác minh đơn trên blockchain. */
   const verify = useCallback(async (): Promise<void> => {
     const currentRequestId = requestId.current + 1;
     requestId.current = currentRequestId;

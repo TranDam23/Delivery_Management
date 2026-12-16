@@ -1,3 +1,5 @@
+// So sánh dữ liệu đã băm (snapshot) với dữ liệu hiện tại trong database để phát hiện bị sửa.
+
 import { BlockchainEventType } from "@delivery/shared";
 
 /**
@@ -14,8 +16,10 @@ export interface FieldDiff {
   current: unknown;
 }
 
+/** Dữ liệu đã lưu lúc tạo sự kiện. */
 type Payload = Record<string, unknown>;
 
+/** Hàng hóa hiện tại của đơn. */
 export interface LiveOrderItem {
   item_name: string;
   item_type: string | null;
@@ -28,6 +32,7 @@ export interface LiveOrderItem {
   note: string | null;
 }
 
+/** Thông tin đơn hiện tại. */
 export interface LiveOrder {
   sender_id: string | null;
   receiver_id: string | null;
@@ -41,6 +46,7 @@ export interface LiveOrder {
   items: LiveOrderItem[];
 }
 
+/** Mốc giao hàng hiện tại. */
 export interface LiveDeliveryEvent {
   delivery_id: string;
   event_time: string;
@@ -51,6 +57,7 @@ export interface LiveDeliveryEvent {
   status_code: string | null;
 }
 
+/** Sự kiện kho hiện tại. */
 export interface LiveWarehouseEvent {
   warehouse_id: string;
   shipment_leg_id: string;
@@ -61,6 +68,7 @@ export interface LiveWarehouseEvent {
   actual_weight_kg: number | null;
 }
 
+/** Thông tin người nhận xác nhận hiện tại. */
 export interface LiveReceiverDelivery {
   received_at: string | null;
 }
@@ -75,24 +83,29 @@ const STATUS_BOUND_EVENT_TYPES: ReadonlySet<string> = new Set([
   BlockchainEventType.RETURNED,
 ]);
 
+/** Kiểm tra payload có trường này không. */
 function has(payload: Payload, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(payload, key);
 }
 
+/** Kiểm tra giá trị rỗng. */
 function isBlank(value: unknown): boolean {
   return value === null || value === undefined || (typeof value === "string" && value.trim() === "");
 }
 
+/** So sánh hai chuỗi, bỏ khoảng trắng thừa. */
 function sameText(a: unknown, b: unknown): boolean {
   if (isBlank(a) && isBlank(b)) return true;
   return typeof a === "string" && typeof b === "string" && a.trim() === b.trim();
 }
 
+/** So sánh hai mã định danh, không phân biệt hoa thường. */
 function sameId(a: unknown, b: unknown): boolean {
   if (isBlank(a) && isBlank(b)) return true;
   return typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
 }
 
+/** So sánh hai số với sai số rất nhỏ. */
 function sameNumber(a: unknown, b: unknown): boolean {
   if (isBlank(a) && isBlank(b)) return true;
   const left = Number(a);
@@ -119,10 +132,12 @@ function sameInstant(a: unknown, b: unknown): boolean {
   return Number.isFinite(left) && Number.isFinite(right) && left === right;
 }
 
+/** Thêm một khác biệt nếu điều kiện đúng. */
 function pushIf(diffs: FieldDiff[], condition: boolean, field: string, snapshot: unknown, current: unknown): void {
   if (condition) diffs.push({ field, snapshot: snapshot ?? null, current: current ?? null });
 }
 
+/** Hàng hóa đã chuẩn hóa để so sánh. */
 interface NormalizedItem {
   name: string;
   type: string | null;
@@ -135,16 +150,19 @@ interface NormalizedItem {
   note: string | null;
 }
 
+/** Đổi về số làm tròn 2 chữ số, hoặc null. */
 function num(value: unknown): number | null {
   if (isBlank(value)) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : null;
 }
 
+/** Đổi về chuỗi đã cắt khoảng trắng, hoặc null. */
 function text(value: unknown): string | null {
   return isBlank(value) ? null : String(value).trim();
 }
 
+/** Chuẩn hóa một mặt hàng. */
 function normalizeItem(raw: Payload): NormalizedItem {
   return {
     name: text(raw.item_name) ?? "",
@@ -159,10 +177,12 @@ function normalizeItem(raw: Payload): NormalizedItem {
   };
 }
 
+/** Tạo khóa so sánh không phụ thuộc thứ tự hàng. */
 function itemsKey(items: NormalizedItem[]): string[] {
   return items.map((item) => JSON.stringify(item)).sort();
 }
 
+/** Kiểm tra hai danh sách hàng hóa giống nhau. */
 export function itemsEqual(snapshotItems: unknown, liveItems: LiveOrderItem[]): boolean {
   if (!Array.isArray(snapshotItems)) return false;
   const left = itemsKey(snapshotItems.map((item) => normalizeItem((item ?? {}) as Payload)));
@@ -170,6 +190,7 @@ export function itemsEqual(snapshotItems: unknown, liveItems: LiveOrderItem[]): 
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+/** Liệt kê các trường của đơn khác với lúc tạo. */
 export function compareOrderCreated(payload: Payload, live: LiveOrder): FieldDiff[] {
   const diffs: FieldDiff[] = [];
   if (has(payload, "senderId")) pushIf(diffs, !sameId(payload.senderId, live.sender_id), "senderId", payload.senderId, live.sender_id);
@@ -185,6 +206,7 @@ export function compareOrderCreated(payload: Payload, live: LiveOrder): FieldDif
   return diffs;
 }
 
+/** Tóm tắt danh sách hàng thành chuỗi dễ đọc. */
 function summarizeItems(items: unknown): string {
   if (!Array.isArray(items)) return "không có";
   return items.map((item) => {
@@ -193,10 +215,12 @@ function summarizeItems(items: unknown): string {
   }).join("; ");
 }
 
+/** Tóm tắt hàng hóa hiện tại. */
 function summarizeLiveItems(items: LiveOrderItem[]): string {
   return summarizeItems(items as unknown[]);
 }
 
+/** Liệt kê khác biệt của mốc giao hàng. */
 export function compareDeliveryEvent(payload: Payload, live: LiveDeliveryEvent, chainEventType: string): FieldDiff[] {
   const diffs: FieldDiff[] = [];
   if (has(payload, "deliveryId")) pushIf(diffs, !sameId(payload.deliveryId, live.delivery_id), "deliveryId", payload.deliveryId, live.delivery_id);
@@ -211,6 +235,7 @@ export function compareDeliveryEvent(payload: Payload, live: LiveDeliveryEvent, 
   return diffs;
 }
 
+/** Liệt kê khác biệt của sự kiện kho. */
 export function compareWarehouseEvent(payload: Payload, live: LiveWarehouseEvent): FieldDiff[] {
   const diffs: FieldDiff[] = [];
   if (has(payload, "warehouseId")) pushIf(diffs, !sameId(payload.warehouseId, live.warehouse_id), "warehouseId", payload.warehouseId, live.warehouse_id);
@@ -223,6 +248,7 @@ export function compareWarehouseEvent(payload: Payload, live: LiveWarehouseEvent
   return diffs;
 }
 
+/** Liệt kê khác biệt của xác nhận nhận hàng. */
 export function compareReceiverConfirmation(payload: Payload, live: LiveReceiverDelivery): FieldDiff[] {
   const diffs: FieldDiff[] = [];
   if (has(payload, "confirmedAt")) pushIf(diffs, !sameInstant(payload.confirmedAt, live.received_at), "confirmedAt", payload.confirmedAt, live.received_at);

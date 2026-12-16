@@ -1,3 +1,5 @@
+// Đọc toàn bộ dữ liệu liên quan của các đơn để đối chiếu với blockchain.
+
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { getBlockchainReadOnlyContract } from "@/lib/blockchain/provider";
 import { relationValue } from "@/lib/order-ui";
@@ -12,13 +14,17 @@ import type {
 } from "@/lib/blockchain/integrity-analysis";
 import type { LiveOrderItem } from "@/lib/blockchain/integrity-compare";
 
+/** Client Supabase dùng khóa service. */
 type ServiceClient = ReturnType<typeof getSupabaseServiceClient>;
 
+/** Số mã đơn tối đa trong một truy vấn. */
 const ID_CHUNK = 100;
 
+/** Các cột của đơn cần đọc. */
 export const ORDER_COLUMNS = `id, tracking_code, created_at, created_by, sender_id, receiver_id, pickup_address_id, delivery_address_id,
   pickup_warehouse_id, delivery_warehouse_id, service_type, cod_amount, total_fee, order_statuses(code)`;
 
+/** Một dòng đơn hàng đọc từ database. */
 export interface OrderRowForBundle {
   id: string;
   tracking_code: string;
@@ -36,12 +42,14 @@ export interface OrderRowForBundle {
   order_statuses: { code: string } | { code: string }[] | null;
 }
 
+/** Chia danh sách thành các phần nhỏ để truy vấn. */
 function chunked<T>(items: T[]): T[][] {
   const out: T[][] = [];
   for (let index = 0; index < items.length; index += ID_CHUNK) out.push(items.slice(index, index + ID_CHUNK));
   return out;
 }
 
+/** Gom các dòng theo mã đơn. */
 function group<T extends { order_id: string }>(rows: T[]): Map<string, T[]> {
   const map = new Map<string, T[]>();
   for (const row of rows) {
@@ -52,6 +60,7 @@ function group<T extends { order_id: string }>(rows: T[]): Map<string, T[]> {
   return map;
 }
 
+/** Lấy loại mốc trên chain đã lưu trong kết quả idempotency. */
 function chainEventTypeOf(idempotencyResult: unknown): string | null {
   if (typeof idempotencyResult !== "object" || idempotencyResult === null) return null;
   const value = (idempotencyResult as Record<string, unknown>).chain_event_type;

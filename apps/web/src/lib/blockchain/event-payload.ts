@@ -1,7 +1,11 @@
+// Chuẩn hóa dữ liệu nghiệp vụ và tính mã băm trước khi ghi lên blockchain.
+
 import { keccak256, toUtf8Bytes } from "ethers";
 
+/** Kiểu dữ liệu biểu diễn được bằng JSON. */
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
+/** Đưa giá trị về dạng chuẩn: sắp xếp key đệ quy, bỏ undefined, đổi Date thành chuỗi ISO. */
 function canonicalize(value: unknown): JsonValue {
   if (value === null || value === undefined) return null;
   if (Array.isArray(value)) return value.map(canonicalize);

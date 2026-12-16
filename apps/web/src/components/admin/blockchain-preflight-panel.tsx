@@ -1,3 +1,5 @@
+// Khung kiểm tra cấu hình blockchain.
+
 "use client";
 
 import {
@@ -66,6 +68,7 @@ type EventStatusFilter =
 
 type EventPageSize = 5 | 10;
 
+/** Bản ghi sự kiện blockchain. */
 interface BlockchainEvent {
   id: string;
   order_id: string;
@@ -122,10 +125,12 @@ const EVENT_LABELS: Record<string, string> = {
   RETURNING: "Đang hoàn hàng",
 };
 
+/** Tên tiếng Việt của sự kiện. */
 function eventLabel(eventType: string): string {
   return EVENT_LABELS[eventType] ?? eventType.replaceAll("_", " ");
 }
 
+/** Tên trạng thái. */
 function statusLabel(status: string): string {
   switch (status) {
     case BlockchainTransactionStatus.PENDING: return "Chờ gửi";
@@ -136,6 +141,7 @@ function statusLabel(status: string): string {
   }
 }
 
+/** Màu theo trạng thái. */
 function statusTone(status: string): string {
   switch (status) {
     case BlockchainTransactionStatus.CONFIRMED: return "border-dt-green/30 bg-dt-green/10 text-dt-green";
@@ -146,6 +152,7 @@ function statusTone(status: string): string {
   }
 }
 
+/** Định dạng mốc thời gian. */
 function formatTimestamp(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
@@ -153,12 +160,14 @@ function formatTimestamp(value: string): string {
     : new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
+/** Đường dẫn trình duyệt khối. */
 function explorerUrl(hash: string | null): string | null {
   return hash && /^0x[0-9a-f]{64}$/i.test(hash)
     ? `https://amoy.polygonscan.com/tx/${hash}`
     : null;
 }
 
+/** Một dòng kết quả kiểm tra. */
 function CheckRow({
   label,
   ok,
@@ -185,10 +194,12 @@ function CheckRow({
   );
 }
 
+/** Tên của cờ cảnh báo. */
 function flagLabel(enabled: boolean): string {
   return enabled ? "Bật" : "Tắt";
 }
 
+/** Bộ lọc trạng thái sự kiện. */
 function eventStatusFilter(value: string): EventStatusFilter {
   switch (value) {
     case BlockchainTransactionStatus.PENDING: return BlockchainTransactionStatus.PENDING;
@@ -200,10 +211,12 @@ function eventStatusFilter(value: string): EventStatusFilter {
   }
 }
 
+/** Số sự kiện mỗi trang. */
 function eventPageSizeValue(value: string): EventPageSize {
   return value === "5" ? 5 : 10;
 }
 
+/** Đường dẫn API của trang sự kiện. */
 function eventPageUrl(
   offset: number,
   pageSize: EventPageSize,
@@ -219,6 +232,7 @@ function eventPageUrl(
   return `/api/admin/blockchain/events?${params.toString()}`;
 }
 
+/** Khung kiểm tra cấu hình blockchain. */
 export function BlockchainPreflightPanel(): React.JSX.Element {
   const [result, setResult] = useState<PreflightResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -241,6 +255,7 @@ export function BlockchainPreflightPanel(): React.JSX.Element {
   const [integrityLoadingMore, setIntegrityLoadingMore] = useState(false);
   const requestId = useRef(0);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async (): Promise<void> => {
     const currentRequestId = requestId.current + 1;
     requestId.current = currentRequestId;
@@ -307,6 +322,7 @@ export function BlockchainPreflightPanel(): React.JSX.Element {
     }
   }, [eventPageSize, eventStatus, trackingCodeFilter]);
 
+  /** Tải một trang sự kiện. */
   const loadEventPage = useCallback(async (offset: number): Promise<void> => {
     const currentRequestId = requestId.current + 1;
     requestId.current = currentRequestId;
@@ -329,6 +345,7 @@ export function BlockchainPreflightPanel(): React.JSX.Element {
     }
   }, [eventPageSize, eventStatus, trackingCodeFilter]);
 
+  /** Tải thêm sai lệch. */
   const loadMoreIntegrityIssues = useCallback(async (): Promise<void> => {
     const currentRequestId = requestId.current;
     setIntegrityLoadingMore(true);
@@ -362,6 +379,7 @@ export function BlockchainPreflightPanel(): React.JSX.Element {
     };
   }, [load]);
 
+  /** Gửi một sự kiện lên blockchain. */
   async function dispatchEvent(event: BlockchainEvent): Promise<void> {
     if (!window.confirm(
       `Gửi giao dịch cho sự kiện ${event.event_type} của đơn ${event.tracking_code ?? event.order_id} lên Polygon Amoy?`,
@@ -391,6 +409,7 @@ export function BlockchainPreflightPanel(): React.JSX.Element {
     }
   }
 
+  /** Đối soát các sự kiện. */
   async function reconcileEvents(): Promise<void> {
     if (!window.confirm(
       "Đối soát tối đa 10 transaction đang submitting. Thao tác này chỉ đọc receipt và không gửi giao dịch mới. Tiếp tục?",

@@ -1,5 +1,9 @@
+// Quy tắc quyết định worker chạy tiếp, chờ receipt hay dừng.
+
+/** Số lần tối đa chờ receipt trong một lượt chạy. */
 export const MAX_RECEIPT_WAITS = 5;
 
+/** Kiểm tra giá trị là object thường. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -18,6 +22,7 @@ export function isWaitingForReceipt(data: Record<string, unknown>): boolean {
     && missingHash === 0;
 }
 
+/** Kết quả của lượt vừa chạy và các bộ đếm tích lũy. */
 export interface DrainStepInput {
   responseOk: boolean;
   data: Record<string, unknown> | null;
@@ -26,6 +31,7 @@ export interface DrainStepInput {
   submittedTotal: number;
 }
 
+/** Quyết định cho bước kế tiếp. */
 export interface DrainStep {
   /** `wait` chờ receipt rồi chạy lượt tiếp; `continue` chạy lượt tiếp ngay; `stop` dừng. */
   action: "continue" | "wait" | "stop";
@@ -42,6 +48,7 @@ export interface DrainStep {
 export function decideDrainStep(input: DrainStepInput): DrainStep {
   const { data, responseOk } = input;
   const status = typeof data?.status === "string" ? data.status : null;
+  /** Trả về quyết định dừng, giữ nguyên các bộ đếm. */
   const stop = (): DrainStep => ({ action: "stop", submitted: 0, idlePasses: input.idlePasses, receiptWaits: input.receiptWaits });
   if (!responseOk || !data || status === null) return stop();
 

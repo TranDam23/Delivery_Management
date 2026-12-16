@@ -1,3 +1,5 @@
+// Khung xử lý sự kiện bị kẹt.
+
 "use client";
 
 import { RotateCw } from "lucide-react";
@@ -29,6 +31,7 @@ export function BlockchainStuckEvents(): React.JSX.Element | null {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Tải dữ liệu của màn hình từ API. */
   const load = useCallback(async () => {
     try {
       const result = await apiFetch<{ items: StuckEvent[] }>("/api/admin/blockchain/stuck-events");
@@ -39,6 +42,7 @@ export function BlockchainStuckEvents(): React.JSX.Element | null {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  /** Khôi phục sự kiện bị kẹt. */
   async function recover(event: StuckEvent): Promise<void> {
     setBusyId(event.id);
     setError(null);

@@ -1,3 +1,5 @@
+// Khôi phục sự kiện bị kẹt ở submitting mà không có transaction hash.
+
 import { isAddress } from "ethers";
 import { BlockchainTransactionStatus } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
@@ -8,9 +10,12 @@ import {
 import { actorAddressForUser, onChainEventIdFromDatabaseUuid } from "@/lib/blockchain/record-event";
 import { verifyDeliveryEventReceipt } from "@/lib/blockchain/verify-receipt";
 
+/** Số sự kiện tối đa tự khôi phục mỗi lượt. */
 const MAX_AUTO_RECOVERIES_PER_RUN = 5;
+/** Mẫu transaction hash hợp lệ. */
 const TX_HASH_PATTERN = /^0x[0-9a-f]{64}$/i;
 
+/** Sự kiện kẹt kèm trạng thái khóa gửi. */
 export interface HashlessSubmittingEvent {
   id: string;
   trackingCode: string | null;
@@ -20,12 +25,14 @@ export interface HashlessSubmittingEvent {
   lockPhase: string | null;
 }
 
+/** Kết quả khôi phục một sự kiện. */
 export interface RecoveryOutcome {
   eventId: string;
   outcome: "requeued" | "hash_attached" | "needs_transaction_hash" | "skipped" | "error";
   reason?: string;
 }
 
+/** Dòng dữ liệu đọc từ bảng blockchain_events. */
 type EventRow = {
   id: string;
   event_type: string;
@@ -35,10 +42,12 @@ type EventRow = {
   orders: { tracking_code: string } | { tracking_code: string }[] | null;
 };
 
+/** Lấy mã đơn từ dòng dữ liệu. */
 function trackingCodeOf(row: EventRow): string | null {
   return Array.isArray(row.orders) ? row.orders[0]?.tracking_code ?? null : row.orders?.tracking_code ?? null;
 }
 
+/** Các cột cần đọc. */
 const EVENT_SELECT = "id, event_type, event_data_hash, performed_by, created_at, orders(tracking_code)";
 
 /** Event submitting không có transaction hash: không rõ giao dịch đã lên chain hay chưa. */
@@ -81,6 +90,7 @@ export async function listHashlessSubmittingEvents(limit = 20): Promise<Hashless
   }));
 }
 
+/** Đổi thông báo lỗi của database thành mã lý do. */
 function mapRpcError(message: string): string {
   if (message.includes("DISPATCH_IN_PROGRESS")) return "dispatch_in_progress";
   if (message.includes("RECOVERY_TOO_RECENT")) return "recovery_too_recent";

@@ -1,3 +1,5 @@
+// Kết nối Polygon Amoy: tạo provider, ví operator và đối tượng hợp đồng DeliveryTracking.
+
 import {
   Contract,
   getAddress,
@@ -8,8 +10,10 @@ import {
 } from "ethers";
 import DeliveryTrackingAbi from "./DeliveryTracking.abi.json";
 
+/** Mã mạng của testnet Polygon Amoy. */
 const POLYGON_AMOY_CHAIN_ID = 80002;
 
+/** Một sự kiện đọc về từ hợp đồng, khớp với struct DeliveryEvent trong Solidity. */
 export interface OnChainDeliveryEventStruct {
   eventId: string;
   trackingCode: string;
@@ -35,6 +39,10 @@ export interface DeliveryTrackingContract extends BaseContract {
   setOperator(operator: string, allowed: boolean): Promise<ContractTransactionResponse>;
 }
 
+/**
+ * Trả về mã mạng và địa chỉ ví operator, dùng làm khóa cho khóa gửi giao dịch.
+ * Báo lỗi nếu chưa cấu hình private key.
+ */
 export function getBlockchainOperatorIdentity(): {
   chainId: number;
   operatorAddress: string;

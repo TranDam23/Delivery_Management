@@ -1,3 +1,5 @@
+// Kiểm tra một sự kiện đang chờ (dữ liệu, toàn vẹn, thứ tự nghiệp vụ) trước khi gửi lên chain.
+
 import { z } from "zod";
 import {
   BlockchainEventType,
@@ -25,9 +27,12 @@ import { isWarehouseAnchoringEnabled } from "@/lib/blockchain/anchored-events";
 import { preflightBlockchainWrite } from "@/lib/blockchain/provider";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 
+/** Mẫu chuỗi mã băm 32 byte. */
 const BYTES32_PATTERN = /^0x[0-9a-f]{64}$/i;
+/** Kiểm tra định dạng UUID. */
 const UUID_SCHEMA = z.string().uuid();
 
+/** Mốc giao hàng trong database, dùng để xác định thứ tự. */
 interface BusinessEventReference {
   id: string;
   delivery_id: string;
@@ -35,6 +40,7 @@ interface BusinessEventReference {
   idempotency_result: unknown;
 }
 
+/** Bản ghi người nhận xác nhận, dùng để xác định thứ tự. */
 interface ReceiverDeliveryReference {
   id: string;
   order_id: string;
@@ -43,6 +49,7 @@ interface ReceiverDeliveryReference {
   shipment_legs: ShipmentLegReference | ShipmentLegReference[] | null;
 }
 
+/** Một dòng của bảng blockchain_events kèm thông tin đơn hàng. */
 interface BlockchainEventRow {
   id: string;
   order_id: string;
@@ -69,6 +76,7 @@ interface BlockchainEventRow {
   }[] | null;
 }
 
+/** Chặng vận chuyển liên quan tới sự kiện. */
 interface ShipmentLegReference {
   order_id: string;
   leg_type: string;
@@ -76,6 +84,7 @@ interface ShipmentLegReference {
   is_return: boolean;
 }
 
+/** Sự kiện nhập hoặc xuất kho. */
 interface WarehouseEventReference {
   id: string;
   order_id: string;
@@ -85,6 +94,7 @@ interface WarehouseEventReference {
   shipment_legs: ShipmentLegReference | ShipmentLegReference[] | null;
 }
 
+/** Một mốc nghiệp vụ đã gộp từ nhiều nguồn để so thứ tự. */
 interface BusinessOrderEvent {
   sourceId: string;
   sourceType: "order" | "delivery" | "warehouse" | "receiver";
@@ -93,6 +103,7 @@ interface BusinessOrderEvent {
   blockchainEvent: BlockchainEventRow | null;
 }
 
+/** Bộ đếm kết quả của một lượt gửi. */
 interface DispatchSummary {
   processed: number;
   confirmed: number;
@@ -102,22 +113,27 @@ interface DispatchSummary {
   unknown: number;
 }
 
+/** Khóa trong bộ nhớ theo từng đơn, tránh xử lý song song cùng một đơn. */
 const orderDispatchLocks = new Map<string, Promise<void>>();
 
+/** Cộng kết quả gửi vào bộ đếm. */
 function incrementOutcome(summary: DispatchSummary, outcome: DispatchBlockchainEventOutcome) {
   summary[outcome] += 1;
 }
 
+/** Lấy mã đơn của sự kiện. */
 function getTrackingCode(event: BlockchainEventRow): string | null {
   if (Array.isArray(event.orders)) return event.orders[0]?.tracking_code ?? null;
   return event.orders?.tracking_code ?? null;
 }
 
+/** Lấy thời điểm tạo đơn. */
 function getOrderCreatedAt(event: BlockchainEventRow): string | null {
   if (Array.isArray(event.orders)) return event.orders[0]?.created_at ?? null;
   return event.orders?.created_at ?? null;
 }
 
+/** Cho biết đơn có bắt buộc ghi mốc tạo đơn lên chain không. */
 function getOrderCreatedOutboxRequired(event: BlockchainEventRow): boolean | null {
   const order = Array.isArray(event.orders) ? event.orders[0] : event.orders;
   return typeof order?.order_created_outbox_required === "boolean"
@@ -125,6 +141,7 @@ function getOrderCreatedOutboxRequired(event: BlockchainEventRow): boolean | nul
     : null;
 }
 
+/** Lấy mã trạng thái hiện tại của đơn. */
 function getOrderStatusCode(event: BlockchainEventRow): string | null {
   const order = Array.isArray(event.orders) ? event.orders[0] : event.orders;
   if (!order?.order_statuses) return null;
@@ -133,10 +150,12 @@ function getOrderStatusCode(event: BlockchainEventRow): string | null {
     : order.order_statuses.code;
 }
 
+/** Kiểm tra giá trị là object thường. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Lấy chặng vận chuyển của sự kiện kho. */
 function getWarehouseLeg(
   event: WarehouseEventReference,
 ): ShipmentLegReference | null {
@@ -146,6 +165,7 @@ function getWarehouseLeg(
     : event.shipment_legs;
 }
 
+/** Lấy chặng vận chuyển của mốc giao hàng. */
 function getDeliveryLeg(
   delivery: ReceiverDeliveryReference,
 ): ShipmentLegReference | null {
@@ -155,6 +175,7 @@ function getDeliveryLeg(
     : delivery.shipment_legs;
 }
 
+/** Đổi sự kiện kho thành loại mốc trên chain (nhập kho hoặc đang trung chuyển). */
 function getWarehouseBlockchainEventType(event: WarehouseEventReference): BlockchainEventType | null {
   const leg = getWarehouseLeg(event);
   if (!leg) return null;
@@ -165,6 +186,7 @@ function getWarehouseBlockchainEventType(event: WarehouseEventReference): Blockc
   return null;
 }
 
+/** Lấy mã sự kiện kho từ payload, nếu hợp lệ. */
 function getWarehouseEventId(event: BlockchainEventRow): string | null {
   if (!isRecord(event.event_payload)) return null;
   const warehouseEventId = event.event_payload.warehouseEventId;
@@ -173,6 +195,7 @@ function getWarehouseEventId(event: BlockchainEventRow): string | null {
     : null;
 }
 
+/** Lấy loại mốc bắt buộc ghi chain của một mốc giao hàng. */
 function getMandatoryChainEventType(event: BusinessEventReference): string | null {
   if (
     typeof event.idempotency_result !== "object"
@@ -193,6 +216,7 @@ function getMandatoryChainEventType(event: BusinessEventReference): string | nul
   return result.chain_event_type;
 }
 
+/** Đổi thời gian ISO thành micro giây để so sánh chính xác; trả null nếu không hợp lệ. */
 function getEventTimeMicros(eventTime: string): number | null {
   const match = eventTime.match(
     /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)$/,
@@ -263,6 +287,7 @@ function getEventTimeMicros(eventTime: string): number | null {
   return epochMilliseconds * 1000 + microseconds;
 }
 
+/** Chạy công việc tuần tự theo từng đơn hàng. */
 async function withOrderDispatchLock<T>(orderId: string, work: () => Promise<T>): Promise<T> {
   const previous = orderDispatchLocks.get(orderId) ?? Promise.resolve();
   let release!: () => void;
@@ -283,6 +308,7 @@ async function withOrderDispatchLock<T>(orderId: string, work: () => Promise<T>)
   }
 }
 
+/** Đọc một sự kiện blockchain kèm thông tin đơn. */
 async function loadEvent(
   supabase: ReturnType<typeof getSupabaseServiceClient>,
   eventId: string,
@@ -297,6 +323,7 @@ async function loadEvent(
   return { event: data as BlockchainEventRow | null, error };
 }
 
+/** Tùy chọn khi gửi một sự kiện đang chờ. */
 export interface DispatchPendingBlockchainEventOptions {
   authorization?: typeof MANUAL_DISPATCH_CONTEXT;
   validateOnly?: boolean;
@@ -867,6 +894,7 @@ async function processPendingBlockchainEvent(
   });
 }
 
+/** Điểm vào để gửi một sự kiện đang chờ sau khi đủ điều kiện. */
 export function dispatchPendingBlockchainEvent(
   eventId: string,
   options?: DispatchPendingBlockchainEventOptions,
