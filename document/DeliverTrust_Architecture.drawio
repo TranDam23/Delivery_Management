@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net" agent="Claude">
   <diagram name="Architecture Diagram" id="delivertrust-architecture">
-    <mxGraphModel dx="2544" dy="1181" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1000" pageHeight="1250" background="#ffffff" math="0" shadow="0">
+    <mxGraphModel dx="2722" dy="1260" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1000" pageHeight="1250" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -123,12 +123,6 @@
             <mxPoint as="offset" />
             <mxPoint x="470" y="195" as="sourcePoint" />
             <mxPoint x="640" y="395" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e25" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=block;endFill=1;html=1;strokeWidth=2;strokeColor=#111827;fontSize=13;labelBackgroundColor=#ffffff;labelBorderColor=#6b7280;" value="HTTPS · REST/JSON · JWT">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="735" y="126" as="sourcePoint" />
-            <mxPoint x="735" y="395" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="e26" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=block;endFill=1;html=1;strokeWidth=2;strokeColor=#111827;fontSize=13;labelBackgroundColor=#ffffff;labelBorderColor=#6b7280;" value="x-cron-secret">
