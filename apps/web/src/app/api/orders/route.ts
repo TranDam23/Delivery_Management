@@ -24,7 +24,7 @@ import { createAutomaticShipmentRoute } from "@/lib/shipment-route-planner";
 import { fetchActiveCommuneWarehouses } from "@/lib/warehouse-queries";
 import { hashEventPayload } from "@/lib/blockchain/record-event";
 import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
-import { isQrPaymentMethod, shippingFeePayerSchema, shippingPaymentMethodSchema } from "@/lib/shipping-payment";
+import { isQrPaymentMethod, RECEIVER_CASH_ONLY_MESSAGE, shippingFeePayerSchema, shippingPaymentMethodSchema } from "@/lib/shipping-payment";
 import { calculateShippingFee, isServiceAvailable } from "@/lib/shipping-fee";
 import { zoneForProvinces } from "@/lib/shipping-zone";
 import { loadPricingConfig } from "@/lib/shipping-pricing";
@@ -128,7 +128,7 @@ export async function GET(request: NextRequest) {
   let query = supabase
     .from("orders")
     .select(
-      `id, tracking_code, total_fee, created_at,
+      `id, tracking_code, total_fee, created_at, shipping_fee_payer, shipping_payment_method, shipping_payment_status,
        order_statuses!inner(code, name, is_final),
        pickup_warehouse:warehouses!orders_pickup_warehouse_id_fkey(id, name, province),
        delivery_warehouse:warehouses!orders_delivery_warehouse_id_fkey(id, name, province),
@@ -233,6 +233,9 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return fail(parsed.error.message);
   if ((parsed.data.shipping_fee_payer === undefined) !== (parsed.data.shipping_payment_method === undefined)) {
     return fail("Cần chọn cả người trả và phương thức thanh toán phí vận chuyển.", 400);
+  }
+  if (parsed.data.shipping_fee_payer === "receiver" && isQrPaymentMethod(parsed.data.shipping_payment_method)) {
+    return fail(RECEIVER_CASH_ONLY_MESSAGE, 400);
   }
   if (isQrPaymentMethod(parsed.data.shipping_payment_method)) {
     const { data: activeAccount, error: activeAccountError } = await getSupabaseServiceClient()

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { BlockchainEventType, BlockchainTransactionStatus, RoleCode } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { isOrderLocked, ORDER_LOCKED_MESSAGE } from "@/lib/order-lock";
+import { isOrderAwaitingPayment, ORDER_UNPAID_MESSAGE } from "@/lib/prepayment";
 import { getAuthFromRequest } from "@/lib/auth";
 import { materializeDeliveryEventOutbox } from "@/lib/blockchain/queue-event";
 import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
@@ -187,6 +188,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const requestHash = createHash("sha256").update(JSON.stringify(normalizedRequest)).digest("hex");
 
   const supabase = getSupabaseServiceClient();
+  const { data: paymentTarget } = await supabase.from("deliveries").select("order_id").eq("id", normalizedDeliveryId).maybeSingle();
+  if (paymentTarget && await isOrderAwaitingPayment(paymentTarget.order_id)) return fail(ORDER_UNPAID_MESSAGE, 409);
   // Đơn bị khóa do quá hạn: không bắt đầu giao hay báo giao thành công (vẫn được báo giao thất bại để mang hàng về kho).
   if (input.status_code === BlockchainEventType.DELIVERING || input.status_code === BlockchainEventType.DELIVERED) {
     const { data: target } = await supabase.from("deliveries").select("order_id, shipment_legs(is_return)").eq("id", normalizedDeliveryId).maybeSingle();

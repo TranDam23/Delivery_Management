@@ -2,6 +2,7 @@
 
 "use client";
 
+import { isAwaitingPaymentLabel } from "@/lib/order-ui";
 import { ArrowUpRight, Package, PackageCheck, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -70,6 +71,7 @@ function OrderListRow({ order, direction }: { order: OrderListItem; direction: O
         <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium ${statusClass(order.order_statuses)}`}>
           {statusLabel(order.order_statuses)}
         </span>
+        {isAwaitingPaymentLabel(order) ? <span className="mt-1 block w-fit rounded-full border border-dt-yellow/40 px-2 py-0.5 text-[10px] text-dt-yellow">Chờ xác nhận thanh toán</span> : null}
       </td>
       <td className="px-3 py-4 text-right align-top text-[11px] text-dt-muted">
         {formatVnd(Number(order.total_fee) || 0)}

@@ -1,5 +1,6 @@
 // Phát hiện đơn quá hạn, gửi email cảnh báo và khóa đơn.
 
+import { requiresPrepayment } from "@/lib/shipping-payment";
 import { looseDb } from "@/lib/correction-service";
 import { escapeHtml } from "@/lib/invoice";
 import { isMailConfigured, sendMail } from "@/lib/mailer";
@@ -166,7 +167,7 @@ export async function processOverdueOrders(now: Date = new Date()): Promise<Over
 
   // 1) Mở hồ sơ cho đơn vừa quá hạn (kể cả đơn đã trễ từ trước).
   const { data: orders, error: orderError } = await db.from("orders")
-    .select(`id, service_type, created_at, expected_delivery_date, order_statuses!inner(code, is_final),
+    .select(`id, service_type, created_at, expected_delivery_date, shipping_fee_payer, shipping_payment_method, shipping_payment_status, order_statuses!inner(code, is_final),
       pickup_warehouse:warehouses!orders_pickup_warehouse_id_fkey(province, region_code),
       delivery_warehouse:warehouses!orders_delivery_warehouse_id_fkey(province, region_code)`)
     .eq("order_statuses.is_final", false)
@@ -178,6 +179,7 @@ export async function processOverdueOrders(now: Date = new Date()): Promise<Over
     if (activeOrderIds.has(order.id)) continue;
     const status = relationValue(order.order_statuses) as { code: string } | null;
     if (status?.code === "RETURNING") continue;
+    if (order.shipping_payment_status === "pending" && requiresPrepayment(order.shipping_fee_payer, order.shipping_payment_method)) continue;
     const zone = routeZone(relationValue(order.pickup_warehouse) as ZoneWarehouse | null, relationValue(order.delivery_warehouse) as ZoneWarehouse | null);
     const due = estimateDeliveryDate(order.created_at, order.service_type, order.expected_delivery_date, zone).date;
     if (due && Date.parse(due) < now.getTime()) newCases.push({ order_id: order.id, due_at: due });

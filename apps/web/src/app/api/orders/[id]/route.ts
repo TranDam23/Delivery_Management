@@ -17,6 +17,7 @@ import { orderItemSchema } from "@/lib/order-item-schema";
 import { calculateShippingFee, isServiceAvailable } from "@/lib/shipping-fee";
 import { zoneForProvinces } from "@/lib/shipping-zone";
 import { loadPricingConfig } from "@/lib/shipping-pricing";
+import { requiresPrepayment } from "@/lib/shipping-payment";
 
 /** Tham số trên đường dẫn API. */
 interface RouteParams {
@@ -235,6 +236,16 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         pickup: { province: pickup.province, ward: pickup.ward ?? "" },
         delivery: { province: delivery.province, ward: delivery.ward ?? "" },
       });
+    }
+  }
+
+  // Đơn trả trước đã trả (hoặc đã báo chuyển khoản) thì số tiền phải giữ nguyên.
+  if (changes.total_fee !== undefined && (order.shippingPaymentStatus === "paid" || order.shippingTransferredAt)) {
+    const { data: money, error: moneyError } = await supabase.from("orders")
+      .select("total_fee, shipping_fee_payer, shipping_payment_method").eq("id", orderId).maybeSingle();
+    if (moneyError || !money) return fail("Không thể kiểm tra phí của đơn.", 500);
+    if (requiresPrepayment(money.shipping_fee_payer, money.shipping_payment_method) && Number(money.total_fee) !== Number(changes.total_fee)) {
+      return fail("Người gửi đã chuyển khoản phí vận chuyển nên không sửa được hàng hóa hay dịch vụ làm đổi phí. Hãy hủy đơn (hoàn tiền) rồi tạo đơn mới.", 409);
     }
   }
 

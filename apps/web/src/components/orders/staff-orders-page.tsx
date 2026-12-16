@@ -2,6 +2,7 @@
 
 "use client";
 
+import { isAwaitingPaymentLabel } from "@/lib/order-ui";
 import Link from "next/link";
 import { ArrowUpRight, Download, Printer, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -117,7 +118,7 @@ export function StaffOrdersPage({ basePath, heading, subtitle }: { basePath: str
               <td className="py-3"><Link href={`${basePath}/${order.id}`} className="font-medium text-dt-yellow hover:underline">{order.tracking_code}</Link><p className="mt-1 text-[10px] text-dt-muted">{formatDateTime(order.created_at)}</p></td>
               <td className="py-3">{relationValue(order.sender)?.name ?? "—"} → {relationValue(order.receiver)?.name ?? "—"}</td>
               <td className="max-w-[260px] py-3 text-dt-muted">{addressText(relationValue(order.delivery_address))}</td>
-              <td className="py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium ${statusClass(order.order_statuses)}`}>{statusLabel(order.order_statuses)}</span></td>
+              <td className="py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium ${statusClass(order.order_statuses)}`}>{statusLabel(order.order_statuses)}</span>{isAwaitingPaymentLabel(order) ? <span className="mt-1 block w-fit rounded-full border border-dt-yellow/40 px-2 py-0.5 text-[10px] text-dt-yellow">Chờ xác nhận thanh toán</span> : null}</td>
               <td className="py-3 text-right text-dt-muted">{formatVnd(Number(order.total_fee) || 0)}</td>
               <td className="py-3 text-right"><Link href={`${basePath}/${order.id}`} aria-label={`Xem ${order.tracking_code}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-dt-border text-dt-muted hover:text-dt-yellow"><ArrowUpRight size={14} /></Link></td>
             </tr>)}

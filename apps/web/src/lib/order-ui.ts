@@ -1,5 +1,6 @@
 // Kiểu dữ liệu và hàm hiển thị đơn hàng trên giao diện.
 
+import { requiresPrepayment } from "@/lib/shipping-payment";
 import { OrderStatusCode } from "@delivery/shared";
 import type { OrderProgress } from "@/lib/order-progress-types";
 
@@ -42,6 +43,9 @@ export interface OrderWarehouseSummary {
 /** Đơn trong danh sách. */
 export interface OrderListItem {
   id: string;
+  shipping_fee_payer?: "sender" | "receiver" | null;
+  shipping_payment_method?: "cash" | "vietqr" | "momo" | null;
+  shipping_payment_status?: "pending" | "paid";
   tracking_code: string;
   qr_code: string;
   sender_id: string;
@@ -211,4 +215,12 @@ export function addressText(address: OrderAddressSummary | null): string {
   return [address.address_line, address.ward, address.district, address.province]
     .filter(Boolean)
     .join(", ");
+}
+
+/** Đơn trả trước chưa được xác nhận tiền (đơn đã hủy/kết thúc thì không gắn nhãn). */
+export function isAwaitingPaymentLabel(order: Pick<OrderListItem, "shipping_fee_payer" | "shipping_payment_method" | "shipping_payment_status" | "order_statuses">): boolean {
+  const status = Array.isArray(order.order_statuses) ? order.order_statuses[0] : order.order_statuses;
+  return order.shipping_payment_status === "pending"
+    && requiresPrepayment(order.shipping_fee_payer, order.shipping_payment_method)
+    && ["CREATED", "PENDING_ASSIGNMENT"].includes(status?.code ?? "");
 }

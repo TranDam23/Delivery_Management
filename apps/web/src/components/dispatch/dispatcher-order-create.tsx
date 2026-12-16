@@ -11,11 +11,13 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ItemTypeField } from "@/components/orders/item-type-field";
 import { DIMENSIONS_REQUIRED_MESSAGE, dimensionsRequired, WEIGHT_REQUIRED_MESSAGE } from "@/lib/item-types";
 import { ShippingPaymentFields } from "@/components/payments/shipping-payment-fields";
+import { PrepaymentModal } from "@/components/payments/prepayment-modal";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
-import type { ShippingFeePayer, ShippingPaymentMethod } from "@/lib/shipping-payment";
+import { requiresPrepayment, type ShippingFeePayer, type ShippingPaymentMethod } from "@/lib/shipping-payment";
+import { usePaymentAvailability } from "@/lib/use-payment-availability";
 import { describeQuote, useShippingQuote } from "@/lib/use-shipping-quote";
 
 /** Thông tin một bên trên hóa đơn. */
@@ -77,6 +79,8 @@ export function DispatcherOrderCreatePage({ ordersPath }: { ordersPath: string }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<Created | null>(null);
+  const [prepayOrderId, setPrepayOrderId] = useState<string | null>(null);
+  const paymentAvailability = usePaymentAvailability();
   // Giữ một khóa cho mỗi lần nhập để bấm "Tạo đơn" lại sau lỗi mạng không sinh đơn trùng.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
@@ -150,6 +154,7 @@ export function DispatcherOrderCreatePage({ ordersPath }: { ordersPath: string }
         }),
       });
       setCreated(order);
+      if (requiresPrepayment(payer, method)) setPrepayOrderId(order.id);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không tạo được đơn hàng");
     } finally {
@@ -169,6 +174,7 @@ export function DispatcherOrderCreatePage({ ordersPath }: { ordersPath: string }
     <div className="min-h-screen bg-dt-bg text-dt-text">
       <main className="mx-auto flex w-full max-w-[1000px] flex-col gap-4 px-5 py-6 md:px-8 md:py-8">
         <PageHeader heading="Tạo đơn hộ khách" subtitle="Tiếp nhận tại quầy: nhập trực tiếp người gửi, người nhận và hàng hóa. Cước được tính theo bảng giá hiện hành." />
+        {prepayOrderId ? <PrepaymentModal orderId={prepayOrderId} closeLabel="Đóng" onClose={() => setPrepayOrderId(null)} /> : null}
         {created ? (
           <Card className="gap-3 border-dt-green/40">
             <CardLabel>Đã tạo đơn</CardLabel>
@@ -201,7 +207,7 @@ export function DispatcherOrderCreatePage({ ordersPath }: { ordersPath: string }
                 <option value="express">Hỏa tốc</option>
                 <option value="same_day">Trong ngày (chỉ nội tỉnh)</option>
               </SelectField>
-              <ShippingPaymentFields payer={payer} method={method} onPayerChange={setPayer} onMethodChange={setMethod} fee={quote?.fee ?? null} feeHint={feeInputsReady ? undefined : "nhập khối lượng và kích thước hàng hóa để tính"} feeDetail={describeQuote(quote)} feeNote={quote && !quote.available ? quote.message : null} />
+              <ShippingPaymentFields payer={payer} method={method} onPayerChange={setPayer} onMethodChange={setMethod} fee={quote?.fee ?? null} feeHint={feeInputsReady ? undefined : "nhập khối lượng và kích thước hàng hóa để tính"} feeDetail={describeQuote(quote)} feeNote={quote && !quote.available ? quote.message : null} availability={paymentAvailability} />
               <TextField label="Ghi chú giao hàng" value={note} onChange={(event) => setNote(event.target.value)} />
             </Card>
             {error ? <p role="alert" className="rounded-dt border border-dt-red/40 bg-dt-red/10 px-4 py-3 text-[12px] text-red-200">{error}</p> : null}

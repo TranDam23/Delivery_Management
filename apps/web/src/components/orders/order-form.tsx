@@ -28,8 +28,9 @@ import { ItemTypeField } from "@/components/orders/item-type-field";
 import { Modal } from "@/components/ui/modal";
 import { DIMENSIONS_REQUIRED_MESSAGE, dimensionsRequired, WEIGHT_REQUIRED_MESSAGE } from "@/lib/item-types";
 import { ShippingPaymentFields } from "@/components/payments/shipping-payment-fields";
+import { PrepaymentModal } from "@/components/payments/prepayment-modal";
 import { usePaymentAvailability } from "@/lib/use-payment-availability";
-import type { ShippingFeePayer, ShippingPaymentMethod } from "@/lib/shipping-payment";
+import { requiresPrepayment, type ShippingFeePayer, type ShippingPaymentMethod } from "@/lib/shipping-payment";
 import { describeQuote, useShippingQuote } from "@/lib/use-shipping-quote";
 
 interface FormState {
@@ -693,6 +694,7 @@ export function NewOrderPage(): React.JSX.Element {
   const [shippingFeePayer, setShippingFeePayer] = useState<ShippingFeePayer>("sender");
   const [shippingPaymentMethod, setShippingPaymentMethod] = useState<ShippingPaymentMethod>("cash");
   const paymentAvailability = usePaymentAvailability();
+  const [prepayOrderId, setPrepayOrderId] = useState<string | null>(null);
   const [senderSource, setSenderSource] = useState<ContactSource>("addressBook");
   const [receiverSource, setReceiverSource] = useState<ContactSource>("addressBook");
   const [manualSender, setManualSender] = useState<ManualContactForm>(EMPTY_MANUAL_CONTACT);
@@ -889,7 +891,10 @@ export function NewOrderPage(): React.JSX.Element {
         console.warn("Order creation succeeded, but its idempotency snapshot could not be fully cleared.");
       }
       setAttemptResolution(null);
-      router.push(`/orders/${created.id}`);
+      // Đơn trả trước: hiện mã QR ngay, đóng hộp thoại mới sang trang chi tiết.
+      const sent = JSON.parse(attempt.requestBody) as { shipping_fee_payer?: string; shipping_payment_method?: string };
+      if (requiresPrepayment(sent.shipping_fee_payer, sent.shipping_payment_method)) setPrepayOrderId(created.id);
+      else router.push(`/orders/${created.id}`);
     };
 
     try {
@@ -1366,6 +1371,7 @@ export function NewOrderPage(): React.JSX.Element {
               {SERVICE_OPTIONS.map((option) => <option key={option.value} value={option.value} className="bg-dt-panel2">{option.label}</option>)}
             </SelectField>
             <TextField label="COD cần thu hộ" type="number" min="0" max="999999999999.99" step="0.01" value={form.codAmount} onChange={(event) => update("codAmount", event.target.value)} hint="Để 0 nếu đơn không thu hộ" />
+            {prepayOrderId ? <PrepaymentModal orderId={prepayOrderId} closeLabel="Xem chi tiết đơn" onClose={() => router.push(`/orders/${prepayOrderId}`)} /> : null}
             <ShippingPaymentFields payer={shippingFeePayer} method={shippingPaymentMethod} onPayerChange={setShippingFeePayer} onMethodChange={setShippingPaymentMethod} fee={estimatedFee} feeHint={feeInputsReady ? undefined : "nhập khối lượng và kích thước hàng hóa để tính"} feeDetail={describeQuote(quote)} feeNote={quote && !quote.available ? quote.message : null} availability={paymentAvailability} />
           </Card>
 

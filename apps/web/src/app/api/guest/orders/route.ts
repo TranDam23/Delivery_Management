@@ -8,6 +8,8 @@ import { fail, ok } from "@/lib/api-response";
 import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
 import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
 import { guestOrderSchema } from "@/lib/guest-order-schema";
+import { SHIPPING_PAYEE_FIELDS, type PaymentMethodAvailability } from "@/lib/payment-accounts";
+import { isQrPaymentMethod, RECEIVER_CASH_ONLY_MESSAGE, requiresPrepayment } from "@/lib/shipping-payment";
 import { calculateShippingFee, isServiceAvailable } from "@/lib/shipping-fee";
 import { zoneForProvinces } from "@/lib/shipping-zone";
 import { loadPricingConfig } from "@/lib/shipping-pricing";
@@ -26,6 +28,18 @@ interface Warehouse {
   latitude: number | null; longitude: number | null;
 }
 
+/** Phương thức QR đang có tài khoản nhận tiền; null khi không đọc được. */
+async function loadAvailability(): Promise<PaymentMethodAvailability | null> {
+  const { data, error } = await getSupabaseServiceClient().from("payment_accounts").select("kind").eq("is_active", true);
+  if (error) return null;
+  return { vietqr: data.some((row) => row.kind === "bank"), momo: data.some((row) => row.kind === "momo") };
+}
+
+/** GET /api/guest/orders — khách vãng lai xem phương thức nào dùng được (không lộ số tài khoản). */
+export async function GET() {
+  return ok(await loadAvailability() ?? { vietqr: false, momo: false });
+}
+
 /** Khách tạo đơn không cần tài khoản. */
 export async function POST(request: NextRequest) {
   const slot = await takePublicLookupSlot(request, { scope: "guest-create", limit: 10, windowSeconds: 600 });
@@ -38,8 +52,11 @@ export async function POST(request: NextRequest) {
   if ((input.shippingFeePayer === undefined) !== (input.shippingPaymentMethod === undefined)) {
     return fail("Cần chọn cả người trả và phương thức thanh toán phí vận chuyển.", 400);
   }
-  if (input.shippingPaymentMethod !== undefined && input.shippingPaymentMethod !== "cash") {
-    return fail("VietQR và MoMo chưa có tài khoản nhận tiền/callback xác thực; hiện chỉ có thể chọn tiền mặt.", 503);
+  if (isQrPaymentMethod(input.shippingPaymentMethod)) {
+    if (input.shippingFeePayer === "receiver") return fail(RECEIVER_CASH_ONLY_MESSAGE, 400);
+    const available = await loadAvailability();
+    if (!available) return fail("Chưa kiểm tra được tài khoản nhận tiền lúc này.", 503);
+    if (!available[input.shippingPaymentMethod]) return fail("Chưa cấu hình tài khoản nhận tiền cho phương thức này. Vui lòng chọn tiền mặt.", 409);
   }
   const { data: warehouses, error: warehousesError } = await fetchActiveCommuneWarehouses<Warehouse>(
     "id, code, name, province, district, ward, latitude, longitude",
@@ -114,5 +131,13 @@ export async function POST(request: NextRequest) {
   }
   const route = await createAutomaticShipmentRoute(order.order_id);
   if (route.error) console.error("Guest order route pending repair", { orderId: order.order_id, error: route.error });
-  return ok({ trackingCode, routeStatus: route.error ? "PENDING_REPAIR" : "AUTO_PLANNED" }, 201);
+  // Trả trước: gửi kèm thông tin để hiện mã QR ngay sau khi tạo đơn.
+  let payment: Record<string, unknown> | null = null;
+  if (requiresPrepayment(input.shippingFeePayer, input.shippingPaymentMethod)) {
+    const { data: created, error: paymentError } = await getSupabaseServiceClient().from("orders")
+      .select(`total_fee, shipping_payment_method, ${SHIPPING_PAYEE_FIELDS}`).eq("id", order.order_id).maybeSingle();
+    if (paymentError) console.error("Loading guest payment info failed", { orderId: order.order_id, message: paymentError.message });
+    payment = created;
+  }
+  return ok({ trackingCode, routeStatus: route.error ? "PENDING_REPAIR" : "AUTO_PLANNED", payment }, 201);
 }

@@ -13,6 +13,7 @@ import {
 } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";
 import { isOrderLocked, ORDER_LOCKED_MESSAGE } from "@/lib/order-lock";
+import { isOrderAwaitingPayment, ORDER_UNPAID_MESSAGE } from "@/lib/prepayment";
 import { getAuthFromRequest } from "@/lib/auth";
 import { warehouseChainTypeToAnchor } from "@/lib/blockchain/anchored-events";
 import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
@@ -156,6 +157,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   }
   const invalidStatus = statusError(leg, input.event_type);
   if (invalidStatus) return fail(invalidStatus, 409);
+  if (!leg.is_return && await isOrderAwaitingPayment(leg.order_id)) return fail(ORDER_UNPAID_MESSAGE, 409);
   // Đơn bị khóa do quá hạn: không xuất kho giao cho shipper (nhập kho, nhận lại và trung chuyển vẫn được).
   if (input.event_type === WarehouseEventType.OUTBOUND && leg.leg_type === ShipmentLegType.LAST_MILE && !leg.is_return && await isOrderLocked(leg.order_id)) {
     return fail(ORDER_LOCKED_MESSAGE, 409);

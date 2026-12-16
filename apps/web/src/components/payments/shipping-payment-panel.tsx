@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
 import { formatDateTime, formatVnd, type OrderDetail } from "@/lib/order-ui";
 import { shippingPaymentQrUrl } from "@/lib/payment-accounts";
-import { isQrPaymentMethod } from "@/lib/shipping-payment";
+import { isQrPaymentMethod, requiresPrepayment } from "@/lib/shipping-payment";
 
 /** Thuộc tính của component. */
 interface Props {
@@ -72,6 +72,7 @@ export function ShippingPaymentPanel({ order, viewerRole, isCustomerParticipant,
   }
 
   return <div className="space-y-3 rounded-md border border-dt-border bg-dt-panel2 p-3">
+    {requiresPrepayment(order.shipping_fee_payer, method) ? <p className="text-center font-semibold text-dt-yellow">Đơn đang chờ xác nhận thanh toán</p> : null}
     {isQr && order.shipping_payee_account_number ? <>
       <p className="text-center font-medium">{isMomo ? "Quét mã MoMo để thanh toán" : "Quét mã VietQR để thanh toán"}</p>
       {qrUrl ? (

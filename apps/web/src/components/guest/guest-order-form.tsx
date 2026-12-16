@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { AddressLocationFields } from "@/components/locations/address-location-fields";
 import { AddressMapPicker, type AddressMapValue } from "@/components/locations/address-map-picker";
@@ -11,8 +11,11 @@ import { DIMENSIONS_REQUIRED_MESSAGE, dimensionsRequired, WEIGHT_REQUIRED_MESSAG
 import { SelectField, TextField } from "@/components/ui/field";
 import { guestPost } from "./guest-api";
 import { ShippingPaymentFields } from "@/components/payments/shipping-payment-fields";
+import { PrepaymentDialog } from "@/components/payments/prepayment-modal";
+import type { PaymentMethodAvailability } from "@/lib/payment-accounts";
+import type { OrderDetail } from "@/lib/order-ui";
 import { describeQuote, useShippingQuote } from "@/lib/use-shipping-quote";
-import type { ShippingFeePayer, ShippingPaymentMethod } from "@/lib/shipping-payment";
+import { requiresPrepayment, type ShippingFeePayer, type ShippingPaymentMethod } from "@/lib/shipping-payment";
 
 /** Địa chỉ. */
 type Address = AddressMapValue & { name: string; phone: string; addressLine: string; province: string; district: string; ward: string; email?: string };
@@ -47,6 +50,15 @@ export function GuestOrderForm(): React.JSX.Element {
   const [serviceType, setServiceType] = useState("standard");
   const [shippingFeePayer, setShippingFeePayer] = useState<ShippingFeePayer>("sender");
   const [shippingPaymentMethod, setShippingPaymentMethod] = useState<ShippingPaymentMethod>("cash");
+  const [availability, setAvailability] = useState<PaymentMethodAvailability>({ vietqr: false, momo: false });
+  const [payment, setPayment] = useState<OrderDetail | null>(null);
+  const [paymentInfo, setPaymentInfo] = useState<OrderDetail | null>(null);
+  useEffect(() => {
+    fetch("/api/guest/orders")
+      .then((response) => response.json())
+      .then((body: { data?: PaymentMethodAvailability }) => { if (body.data) setAvailability(body.data); })
+      .catch(() => undefined);
+  }, []);
   const [codAmount, setCodAmount] = useState("0");
   const [name, setName] = useState("");
   const [type, setType] = useState("");
@@ -92,7 +104,7 @@ export function GuestOrderForm(): React.JSX.Element {
     if (needsDimensions && !(Number(length) > 0 && Number(width) > 0 && Number(height) > 0)) { setError(DIMENSIONS_REQUIRED_MESSAGE); return; }
     setBusy(true);
     try {
-      const result = await guestPost<{ trackingCode: string; routeStatus: string }>("/api/guest/orders", {
+      const result = await guestPost<{ trackingCode: string; routeStatus: string; payment: Partial<OrderDetail> | null }>("/api/guest/orders", {
         email, otp, sender, receiver, serviceType,
         shippingFeePayer, shippingPaymentMethod,
         codAmount: Number(codAmount), note,
@@ -101,13 +113,23 @@ export function GuestOrderForm(): React.JSX.Element {
           declaredValue: declaredValue ? Number(declaredValue) : null, note: "" },
       });
       setTrackingCode(result.trackingCode);
+      if (result.payment) {
+        const info = { ...result.payment, tracking_code: result.trackingCode, shipping_fee_payer: "sender", shipping_payment_status: "pending" } as OrderDetail;
+        setPaymentInfo(info);
+        setPayment(info);
+      }
       if (result.routeStatus === "PENDING_REPAIR") setMessage("Đơn đã tạo; tuyến đang chờ điều phối viên kiểm tra.");
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Chưa tạo được đơn."); }
     finally { setBusy(false); }
   }
 
   if (trackingCode) return <div className="rounded-dt border border-dt-green/40 bg-dt-panel p-6">
-    <h2 className="text-xl font-semibold text-dt-green">Tạo đơn thành công</h2>
+    <h2 className="text-xl font-semibold text-dt-green">{requiresPrepayment(shippingFeePayer, shippingPaymentMethod) ? "Đã ghi nhận đơn — chờ xác nhận thanh toán" : "Tạo đơn thành công"}</h2>
+    {payment ? <PrepaymentDialog order={payment} viewerRole={null} isCustomerParticipant={false} onChanged={() => undefined} closeLabel="Đóng" onClose={() => setPayment(null)} /> : null}
+    {requiresPrepayment(shippingFeePayer, shippingPaymentMethod) ? <div className="mt-3 text-sm">
+      <p className="text-dt-muted">Chuyển khoản với nội dung là mã vận đơn. Đơn được xử lý sau khi điều phối viên xác nhận đã nhận tiền.</p>
+      {paymentInfo ? <button type="button" className="mt-2 text-dt-yellow underline" onClick={() => setPayment(paymentInfo)}>Xem lại mã QR</button> : null}
+    </div> : null}
     <p className="mt-3 text-sm">Mã vận đơn: <strong className="text-dt-yellow">{trackingCode}</strong></p>
     {message && <p className="mt-2 text-xs text-dt-muted">{message}</p>}
       <p className="mt-2 text-xs text-dt-muted">Hãy lưu mã này. Bạn có thể xác thực email để xem lại các đơn, hoặc nhập thêm số điện thoại để lọc.</p>
@@ -133,7 +155,7 @@ export function GuestOrderForm(): React.JSX.Element {
       <SelectField label="Dịch vụ" required value={serviceType} onChange={(event) => setServiceType(event.target.value)}>
         <option value="standard">Tiêu chuẩn</option><option value="express">Hỏa tốc</option><option value="same_day">Trong ngày (chỉ nội tỉnh)</option>
       </SelectField>
-      <ShippingPaymentFields payer={shippingFeePayer} method={shippingPaymentMethod} onPayerChange={setShippingFeePayer} onMethodChange={setShippingPaymentMethod} fee={quote?.fee ?? null} feeHint={feeInputsReady ? undefined : "nhập khối lượng và kích thước hàng hóa để tính"} feeDetail={describeQuote(quote)} feeNote={quote && !quote.available ? quote.message : null} />
+      <ShippingPaymentFields payer={shippingFeePayer} method={shippingPaymentMethod} onPayerChange={setShippingFeePayer} onMethodChange={setShippingPaymentMethod} fee={quote?.fee ?? null} feeHint={feeInputsReady ? undefined : "nhập khối lượng và kích thước hàng hóa để tính"} feeDetail={describeQuote(quote)} feeNote={quote && !quote.available ? quote.message : null} availability={availability} />
       <TextField label="Ghi chú giao hàng" value={note} onChange={(event) => setNote(event.target.value)} />
     </section>
     <section className="space-y-4 rounded-dt border border-dt-border bg-dt-panel p-5">

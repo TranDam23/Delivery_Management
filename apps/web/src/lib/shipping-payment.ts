@@ -23,6 +23,14 @@ export const SHIPPING_PAYMENT_METHOD_LABEL: Record<ShippingPaymentMethod, string
   momo: "MoMo",
 };
 
+/** Người gửi trả bằng VietQR/MoMo thì phải trả trước; người nhận trả và tiền mặt do shipper thu. */
+export function requiresPrepayment(payer: string | null | undefined, method: string | null | undefined): boolean {
+  return payer === "sender" && (method === "vietqr" || method === "momo");
+}
+
+/** Người nhận trả phí thì chỉ trả tiền mặt cho shipper. */
+export const RECEIVER_CASH_ONLY_MESSAGE = "Người nhận trả phí thì chỉ thanh toán tiền mặt cho nhân viên giao hàng.";
+
 /** Phương thức cần tài khoản nhận tiền do admin cấu hình (tiền mặt thì không). */
 export function isQrPaymentMethod(method: ShippingPaymentMethod | null | undefined): method is "vietqr" | "momo" {
   return method === "vietqr" || method === "momo";

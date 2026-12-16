@@ -5,6 +5,7 @@ import { z } from "zod";
 import { RoleCode, ShipmentLegType } from "@delivery/shared";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { isOrderLocked, ORDER_LOCKED_MESSAGE } from "@/lib/order-lock";
+import { isOrderAwaitingPayment, ORDER_UNPAID_MESSAGE } from "@/lib/prepayment";
 import { writeAuditLog } from "@/lib/audit";
 import { getAuthFromRequest } from "@/lib/auth";
 import { ok, fail } from "@/lib/api-response";
@@ -53,6 +54,7 @@ export async function POST(request: NextRequest) {
   if (legError) return assignmentDatabaseFailure("shipment leg");
   if (!leg) return fail("Chặng vận chuyển không tồn tại hoặc không thuộc đơn hàng", 404);
   if (!leg.is_return && await isOrderLocked(leg.order_id)) return fail(ORDER_LOCKED_MESSAGE, 409);
+  if (!leg.is_return && await isOrderAwaitingPayment(leg.order_id)) return fail(ORDER_UNPAID_MESSAGE, 409);
   const assignable = await checkLegAssignable(supabase, leg);
   if (assignable.error) {
     if (assignable.status >= 500) return assignmentDatabaseFailure("shipment leg rules");
