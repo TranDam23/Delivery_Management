@@ -530,6 +530,8 @@ async function processPendingBlockchainEvent(
     const blockchainByWarehouseEventId = new Map<string, BlockchainEventRow>();
     const blockchainByReceiverDeliveryId = new Map<string, BlockchainEventRow>();
     let orderCreatedBlockchainEvent: BlockchainEventRow | null = null;
+    // Mốc cấp đơn (hủy đơn, điều chỉnh dữ liệu): không có delivery/warehouse event nguồn nên không nằm trong timeline.
+    const orderLevelEventIds = new Set<string>();
 
     for (const candidate of blockchainEvents) {
       if (!isRecord(candidate.event_payload)) {
@@ -613,6 +615,30 @@ async function processPendingBlockchainEvent(
           return fail("Có nhiều RECEIVER_CONFIRMED Blockchain outbox cho cùng một delivery.", 409);
         }
         blockchainByReceiverDeliveryId.set(deliveryId, candidate);
+        continue;
+      }
+
+      if (
+        candidate.event_type === BlockchainEventType.CANCELLED
+        || candidate.event_type === BlockchainEventType.DATA_CORRECTED
+      ) {
+        const trackingCode = getTrackingCode(event);
+        if (
+          candidate.delivery_event_id
+          || !candidate.event_data_hash
+          || !BYTES32_PATTERN.test(candidate.event_data_hash)
+          || !candidate.performed_by
+          || !UUID_SCHEMA.safeParse(candidate.performed_by).success
+          || typeof candidate.event_payload.orderId !== "string"
+          || candidate.event_payload.orderId.toLowerCase() !== event.order_id.toLowerCase()
+          || candidate.event_payload.trackingCode !== trackingCode
+          || candidate.event_payload.eventType !== candidate.event_type
+          || typeof candidate.event_payload.performedBy !== "string"
+          || candidate.event_payload.performedBy.toLowerCase() !== candidate.performed_by.toLowerCase()
+        ) {
+          return fail(`${candidate.event_type} Blockchain event không liên kết hợp lệ với order.`, 409);
+        }
+        orderLevelEventIds.add(candidate.id);
         continue;
       }
 
@@ -746,92 +772,105 @@ async function processPendingBlockchainEvent(
       });
     }
 
-    const targetBusinessEvent = businessEvents.find(
-      (candidate) => candidate.blockchainEvent?.id === event.id,
-    );
-    if (!targetBusinessEvent) {
-      return fail("Không xác định được vị trí Blockchain event trong timeline nghiệp vụ.", 409);
-    }
-
-    const targetTime = getEventTimeMicros(targetBusinessEvent.eventTime);
-    if (targetTime === null) {
-      return fail("event_time của Blockchain event không hợp lệ.", 409);
-    }
-
-    if (targetBusinessEvent.sourceType === "receiver") {
-      const receiverDeliveryId = targetBusinessEvent.sourceId.slice("receiver:".length);
-      const deliveredEvent = mandatoryDeliveryEvents.find((candidate) =>
-        candidate.delivery_id.toLowerCase() === receiverDeliveryId
-        && getMandatoryChainEventType(candidate) === BlockchainEventType.DELIVERED
+    if (orderLevelEventIds.has(event.id)) {
+      // Mốc cấp đơn không nằm trong timeline giao nhận; chỉ cần mốc ORDER_CREATED (nếu có) đã lên chain trước.
+      const created = orderCreatedBlockchainEvent as BlockchainEventRow | null;
+      if (
+        created
+        && (created.tx_status !== BlockchainTransactionStatus.CONFIRMED
+          || typeof created.transaction_hash !== "string"
+          || created.transaction_hash.trim() === "")
+      ) {
+        return fail("Blockchain event trước đó của order chưa confirmed.", 409);
+      }
+    } else {
+      const targetBusinessEvent = businessEvents.find(
+        (candidate) => candidate.blockchainEvent?.id === event.id,
       );
-      const deliveredBlockchainEvent = deliveredEvent
-        ? blockchainByDeliveryEventId.get(deliveredEvent.id)
-        : null;
-      const deliveredAt = deliveredEvent
-        ? getEventTimeMicros(deliveredEvent.event_time)
-        : null;
-      if (
-        !deliveredEvent
-        || !deliveredBlockchainEvent
-        || deliveredBlockchainEvent.tx_status !== BlockchainTransactionStatus.CONFIRMED
-        || typeof deliveredBlockchainEvent.transaction_hash !== "string"
-        || deliveredBlockchainEvent.transaction_hash.trim() === ""
-        || deliveredAt === null
-        || deliveredAt >= targetTime
-      ) {
-        return fail("RECEIVER_CONFIRMED yêu cầu event DELIVERED trước đó đã confirmed.", 409);
+      if (!targetBusinessEvent) {
+        return fail("Không xác định được vị trí Blockchain event trong timeline nghiệp vụ.", 409);
       }
-    }
 
-    for (const candidate of businessEvents) {
-      const candidateTime = getEventTimeMicros(candidate.eventTime);
-      if (candidateTime === null) {
-        return fail("Không thể xác định thứ tự vì event_time không hợp lệ.", 409);
+      const targetTime = getEventTimeMicros(targetBusinessEvent.eventTime);
+      if (targetTime === null) {
+        return fail("event_time của Blockchain event không hợp lệ.", 409);
       }
-      if (
-        candidate.sourceId !== targetBusinessEvent.sourceId
-        && candidate.sourceType !== "order"
-        && targetBusinessEvent.sourceType !== "order"
-        && candidateTime === targetTime
-      ) {
-        return fail("Không thể xác định thứ tự nghiệp vụ vì event_time bị trùng.", 409);
-      }
-    }
 
-    // Ghi muộn: admin đã chấp nhận ghi mốc cũ sau các mốc đã lên chain. Thời gian thật vẫn nằm trong payload đã băm.
-    // Các kiểm tra tính toàn vẹn khác (hash, nguồn dữ liệu, liên kết) vẫn áp dụng đầy đủ.
-    const enforceOrdering = event.late_anchor !== true;
-
-    const laterConfirmedEvent = enforceOrdering ? businessEvents.find((candidate) => {
-      const candidateTime = getEventTimeMicros(candidate.eventTime);
-      const isAfterTarget = targetBusinessEvent.sourceType === "order"
-        ? candidate.sourceType !== "order"
-        : candidate.sourceType !== "order" && candidateTime !== null && candidateTime > targetTime;
-      return isAfterTarget
-        && candidate.blockchainEvent?.tx_status === BlockchainTransactionStatus.CONFIRMED
-        && typeof candidate.blockchainEvent.transaction_hash === "string"
-        && candidate.blockchainEvent.transaction_hash.trim() !== "";
-    }) : undefined;
-    if (laterConfirmedEvent) {
-      return fail("Blockchain event mục tiêu cũ hơn event đã confirmed.", 409);
-    }
-
-    const previousEvent = enforceOrdering ? businessEvents.find((candidate) => {
-      const candidateTime = getEventTimeMicros(candidate.eventTime);
-      const isBeforeTarget = candidate.sourceType === "order"
-        ? targetBusinessEvent.sourceType !== "order"
-        : targetBusinessEvent.sourceType !== "order"
-          && candidateTime !== null
-          && candidateTime < targetTime;
-      return isBeforeTarget
-        && (
-          !candidate.blockchainEvent
-          || candidate.blockchainEvent.tx_status !== BlockchainTransactionStatus.CONFIRMED
-          || !candidate.blockchainEvent.transaction_hash
+      if (targetBusinessEvent.sourceType === "receiver") {
+        const receiverDeliveryId = targetBusinessEvent.sourceId.slice("receiver:".length);
+        const deliveredEvent = mandatoryDeliveryEvents.find((candidate) =>
+          candidate.delivery_id.toLowerCase() === receiverDeliveryId
+          && getMandatoryChainEventType(candidate) === BlockchainEventType.DELIVERED
         );
-    }) : undefined;
-    if (previousEvent) {
-      return fail("Blockchain event trước đó của order chưa confirmed.", 409);
+        const deliveredBlockchainEvent = deliveredEvent
+          ? blockchainByDeliveryEventId.get(deliveredEvent.id)
+          : null;
+        const deliveredAt = deliveredEvent
+          ? getEventTimeMicros(deliveredEvent.event_time)
+          : null;
+        if (
+          !deliveredEvent
+          || !deliveredBlockchainEvent
+          || deliveredBlockchainEvent.tx_status !== BlockchainTransactionStatus.CONFIRMED
+          || typeof deliveredBlockchainEvent.transaction_hash !== "string"
+          || deliveredBlockchainEvent.transaction_hash.trim() === ""
+          || deliveredAt === null
+          || deliveredAt >= targetTime
+        ) {
+          return fail("RECEIVER_CONFIRMED yêu cầu event DELIVERED trước đó đã confirmed.", 409);
+        }
+      }
+
+      for (const candidate of businessEvents) {
+        const candidateTime = getEventTimeMicros(candidate.eventTime);
+        if (candidateTime === null) {
+          return fail("Không thể xác định thứ tự vì event_time không hợp lệ.", 409);
+        }
+        if (
+          candidate.sourceId !== targetBusinessEvent.sourceId
+          && candidate.sourceType !== "order"
+          && targetBusinessEvent.sourceType !== "order"
+          && candidateTime === targetTime
+        ) {
+          return fail("Không thể xác định thứ tự nghiệp vụ vì event_time bị trùng.", 409);
+        }
+      }
+
+      // Ghi muộn: admin đã chấp nhận ghi mốc cũ sau các mốc đã lên chain. Thời gian thật vẫn nằm trong payload đã băm.
+      // Các kiểm tra tính toàn vẹn khác (hash, nguồn dữ liệu, liên kết) vẫn áp dụng đầy đủ.
+      const enforceOrdering = event.late_anchor !== true;
+
+      const laterConfirmedEvent = enforceOrdering ? businessEvents.find((candidate) => {
+        const candidateTime = getEventTimeMicros(candidate.eventTime);
+        const isAfterTarget = targetBusinessEvent.sourceType === "order"
+          ? candidate.sourceType !== "order"
+          : candidate.sourceType !== "order" && candidateTime !== null && candidateTime > targetTime;
+        return isAfterTarget
+          && candidate.blockchainEvent?.tx_status === BlockchainTransactionStatus.CONFIRMED
+          && typeof candidate.blockchainEvent.transaction_hash === "string"
+          && candidate.blockchainEvent.transaction_hash.trim() !== "";
+      }) : undefined;
+      if (laterConfirmedEvent) {
+        return fail("Blockchain event mục tiêu cũ hơn event đã confirmed.", 409);
+      }
+
+      const previousEvent = enforceOrdering ? businessEvents.find((candidate) => {
+        const candidateTime = getEventTimeMicros(candidate.eventTime);
+        const isBeforeTarget = candidate.sourceType === "order"
+          ? targetBusinessEvent.sourceType !== "order"
+          : targetBusinessEvent.sourceType !== "order"
+            && candidateTime !== null
+            && candidateTime < targetTime;
+        return isBeforeTarget
+          && (
+            !candidate.blockchainEvent
+            || candidate.blockchainEvent.tx_status !== BlockchainTransactionStatus.CONFIRMED
+            || !candidate.blockchainEvent.transaction_hash
+          );
+      }) : undefined;
+      if (previousEvent) {
+        return fail("Blockchain event trước đó của order chưa confirmed.", 409);
+      }
     }
 
     if (options?.validateOnly) {
