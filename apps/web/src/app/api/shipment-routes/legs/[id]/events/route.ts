@@ -20,6 +20,7 @@ import { getAuthFromRequest } from "@/lib/auth";
 import { warehouseChainTypeToAnchor } from "@/lib/blockchain/anchored-events";
 import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
 import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
+import { createDamageReport } from "@/lib/damage-reports";
 import { getUserWarehouseId } from "@/lib/dispatcher-scope";
 import { isPreviousLegReady } from "@/lib/shipment-leg-rules";
 import { createReturnShipmentRoute } from "@/lib/shipment-route-planner";
@@ -271,6 +272,18 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       },
     });
     if (alertError) console.error("Create damaged package alert failed", alertError);
+
+    // Người vận chuyển chặng vừa đến kho (shipper lấy hàng, tài xế trung chuyển hoặc shipper giao thất bại) chịu trách nhiệm.
+    const damageReport = await createDamageReport({
+      orderId: leg.order_id,
+      stage: "WAREHOUSE_INBOUND",
+      reportedBy: auth.userId,
+      description: input.note ?? "Kiện hàng hư hỏng khi nhập kho",
+      shipmentLegId: id,
+      responsibleUserId: leg.assigned_staff_id ?? null,
+      request,
+    });
+    if ("error" in damageReport) console.error("Create damage report failed", damageReport.error);
   }
 
   const blockchainEventType = blockchainEventFor(leg, input.event_type);

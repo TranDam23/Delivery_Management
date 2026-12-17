@@ -7,7 +7,7 @@ import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-t
 import { hashEventPayload } from "@/lib/blockchain/record-event";
 import { looseDb } from "@/lib/correction-service";
 import { relationValue } from "@/lib/order-ui";
-import { DEFAULT_RETURN_WINDOW_DAYS, returnOrderFeePayer, type ReturnReasonCode, type ReturnStatus } from "@/lib/return-rules";
+import { DEFAULT_RETURN_WINDOW_DAYS, returnFeeWaived, returnOrderFeePayer, type ReturnReasonCode, type ReturnStatus } from "@/lib/return-rules";
 import { calculateShippingFee } from "@/lib/shipping-fee";
 import { loadPricingConfig } from "@/lib/shipping-pricing";
 import { zoneForProvinces } from "@/lib/shipping-zone";
@@ -124,7 +124,8 @@ export async function createReturnOrder(request: ReturnRequestRow, actorId: stri
     note: item.note ?? undefined,
   }));
   const zone = await zoneForProvinces(from.province, to.province);
-  const fee = calculateShippingFee("standard", items, zone, await loadPricingConfig(), {
+  // Hàng hư hỏng do vận chuyển: công ty chịu phí chiều hoàn, đơn hoàn không thu phí.
+  const fee = returnFeeWaived(request.reason_code) ? 0 : calculateShippingFee("standard", items, zone, await loadPricingConfig(), {
     pickup: { province: from.province, ward: from.ward ?? "" },
     delivery: { province: to.province, ward: to.ward ?? "" },
   });

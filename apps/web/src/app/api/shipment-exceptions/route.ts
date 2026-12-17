@@ -7,6 +7,7 @@ import { BlockchainEventType, OrderStatusCode, RoleCode, ShipmentLegStatusCode, 
 import { fail, ok } from "@/lib/api-response";
 import { writeAuditLog } from "@/lib/audit";
 import { getAuthFromRequest } from "@/lib/auth";
+import { looseDb } from "@/lib/correction-service";
 import { queueBlockchainEvent } from "@/lib/blockchain/queue-event";
 import { getVisibleOrderIds } from "@/lib/order-access";
 import { hasReturnedToWarehouse } from "@/lib/shipment-leg-rules";
@@ -21,7 +22,7 @@ const bodySchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal(ExceptionType.WRONG_WAREHOUSE), leg_id: z.string().uuid(), actual_warehouse_id: z.string().uuid(), reason }),
   z.object({ type: z.literal(ExceptionType.WRONG_AREA), order_id: z.string().uuid(), delivery_warehouse_id: z.string().uuid(), reason }),
   z.object({ type: z.literal(ExceptionType.TRANSFER_FAILED), leg_id: z.string().uuid(), reason }),
-  z.object({ type: z.literal(ExceptionType.MANUAL_RETURN), order_id: z.string().uuid(), reason }),
+  z.object({ type: z.literal(ExceptionType.MANUAL_RETURN), order_id: z.string().uuid(), reason, damage_report_id: z.string().uuid().optional() }),
 ]);
 
 /** Các cột chặng cần đọc. */
@@ -151,8 +152,10 @@ async function startManualReturn(params: {
   userId: string;
   order: { id: string; tracking_code: string; pickup_warehouse_id: string | null };
   reason: string;
+  /** Hoàn vì hàng hư hỏng: báo cáo hư hỏng làm căn cứ, phí hoàn được miễn cho người gửi. */
+  damageReportId?: string;
 }) {
-  const { request, userId, order, reason: returnReason } = params;
+  const { request, userId, order, reason: returnReason, damageReportId } = params;
   const supabase = getSupabaseServiceClient();
   if (!order.pickup_warehouse_id) return fail("Đơn chưa có kho lấy hàng để hoàn về", 409);
 
@@ -186,6 +189,20 @@ async function startManualReturn(params: {
   const plan = await planLegsFromWarehouse(holdingWarehouseId, order.pickup_warehouse_id);
   if (plan.error) return fail(plan.error, 409);
 
+  // Ghi nhận quyết định hoàn trước khi đổi trạng thái: trigger tính phí dựa vào báo cáo này để miễn phí hoàn cho người gửi.
+  let approvalMarked = false;
+  if (damageReportId) {
+    const { data: report } = await looseDb().from("damage_reports").select("id, order_id, return_approved_at").eq("id", damageReportId).maybeSingle();
+    const row = report as { id: string; order_id: string; return_approved_at: string | null } | null;
+    if (!row || row.order_id !== order.id) return fail("Báo cáo hư hỏng không thuộc đơn này", 409);
+    if (!row.return_approved_at) {
+      const { error: markError } = await looseDb().from("damage_reports")
+        .update({ return_approved_by: userId, return_approved_at: new Date().toISOString() }).eq("id", damageReportId);
+      if (markError) return fail("Không ghi nhận được quyết định hoàn hàng", 500);
+      approvalMarked = true;
+    }
+  }
+
   const details = { holding_warehouse_id: holdingWarehouseId, return_to_warehouse_id: order.pickup_warehouse_id, kept_through: last.sequence_no, new_legs: plan.legs.length };
   const { data: exceptionId, error: rpcError } = await supabase.rpc("start_manual_return", {
     p_order_id: order.id,
@@ -196,6 +213,10 @@ async function startManualReturn(params: {
     p_details: details as Json,
   });
   if (rpcError) {
+    // Hoàn không thành công thì gỡ dấu quyết định hoàn để phí không bị miễn nhầm cho lần hoàn sau.
+    if (approvalMarked && damageReportId) {
+      await looseDb().from("damage_reports").update({ return_approved_by: null, return_approved_at: null }).eq("id", damageReportId);
+    }
     const mapped = rpcMessage(rpcError.message);
     return fail(mapped.text, mapped.status);
   }
@@ -254,7 +275,7 @@ export async function POST(request: NextRequest) {
   if (orderError) return fail(orderError.message, 500);
   if (!order) return fail("Không tìm thấy đơn hàng", 404);
 
-  if (input.type === ExceptionType.MANUAL_RETURN) return startManualReturn({ request, userId: auth.userId, order, reason: input.reason });
+  if (input.type === ExceptionType.MANUAL_RETURN) return startManualReturn({ request, userId: auth.userId, order, reason: input.reason, damageReportId: input.damage_report_id });
 
   let rpcArgs: RpcArgs;
   let details: Record<string, unknown> = {};

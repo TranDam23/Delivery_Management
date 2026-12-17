@@ -7,6 +7,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { getAuthFromRequest } from "@/lib/auth";
 import { fail, ok } from "@/lib/api-response";
 import { looseDb } from "@/lib/correction-service";
+import { createDamageReport, lastMileShipperOf } from "@/lib/damage-reports";
 import { checkOrderViewAccess } from "@/lib/order-access";
 import { relationValue } from "@/lib/order-ui";
 import {
@@ -106,11 +107,26 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   });
   if (blocked) return fail(blocked, 409);
 
-  const { error } = await db.from("return_requests").insert({ order_id: orderId, requested_by: auth.userId, ...parsed.data });
-  if (error) {
-    if (error.code === "23505") return fail("Đơn đã có yêu cầu trả hàng.", 409);
-    console.error("Creating return request failed", { orderId, message: error.message });
+  const { data: createdRequest, error } = await db.from("return_requests")
+    .insert({ order_id: orderId, requested_by: auth.userId, ...parsed.data }).select("id").single();
+  if (error || !createdRequest) {
+    if (error?.code === "23505") return fail("Đơn đã có yêu cầu trả hàng.", 409);
+    console.error("Creating return request failed", { orderId, message: error?.message });
     return fail("Không gửi được yêu cầu trả hàng.", 500);
+  }
+  // Người nhận báo hàng hư hỏng: shipper đã giao hàng chịu trách nhiệm, việc kết luận để điều phối viên giải quyết sau.
+  if (parsed.data.reason_code === "DAMAGED") {
+    const damageReport = await createDamageReport({
+      orderId,
+      stage: "RECEIVER_REPORT",
+      reportedBy: auth.userId,
+      description: parsed.data.description,
+      imageUrls: parsed.data.image_urls,
+      returnRequestId: (createdRequest as { id: string }).id,
+      responsibleUserId: await lastMileShipperOf(orderId),
+      request,
+    });
+    if ("error" in damageReport) console.error("Create damage report failed", { orderId, error: damageReport.error });
   }
   await notifyReturn({
     orderId,
@@ -178,6 +194,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         return fail("Chưa tạo được đơn hoàn. Vui lòng thử duyệt lại.", 500);
       }
       await db.from("return_requests").update({ return_order_id: returnOrder.id }).eq("id", current.id);
+      // Hàng hư hỏng do vận chuyển: ghi nhận đã duyệt hoàn để báo cáo hiển thị đúng và phí hoàn được miễn.
+      if (current.reason_code === "DAMAGED") {
+        await db.from("damage_reports").update({ return_approved_by: auth.userId, return_approved_at: now }).eq("return_request_id", current.id);
+      }
       await notifyReturn({
         orderId, userIds: [order.receiver_user_id, order.sender_user_id],
         title: "Đã duyệt trả hàng",

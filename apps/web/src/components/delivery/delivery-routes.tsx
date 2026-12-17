@@ -11,6 +11,7 @@ import {
   Phone,
   RefreshCw,
   ScanLine,
+  TriangleAlert,
   Truck,
   Warehouse as WarehouseIcon,
   XCircle,
@@ -22,6 +23,7 @@ import { apiFetch } from "@/lib/api-client";
 import { formatDateTime, formatVnd, relationValue, type TrackingResult } from "@/lib/order-ui";
 import { legStatusLabel } from "@/lib/shipment-routing";
 import { BottomSheet } from "./bottom-sheet";
+import { DamageReportSheet } from "./damage-report-sheet";
 import {
   addressLine,
   customerStop,
@@ -107,6 +109,7 @@ export function DeliveryRoutesPage(): React.JSX.Element {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [sheet, setSheet] = useState<{ kind: SheetKind; leg: AssignedLeg } | null>(null);
+  const [damageLeg, setDamageLeg] = useState<AssignedLeg | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
@@ -339,17 +342,25 @@ export function DeliveryRoutesPage(): React.JSX.Element {
       );
     }
     if (leg.leg_type === ShipmentLegType.LAST_MILE && leg.status === ShipmentLegStatusCode.IN_PROGRESS) {
+      // Báo hư hỏng cho đơn giao đi (đơn hoàn do điều phối viên xử lý).
+      const damageButton = leg.is_return ? null : (
+        <button type="button" disabled={busy} onClick={() => setDamageLeg(leg)} className={`${baseButton} col-span-full border border-dt-border text-[13px] text-red-300`}><TriangleAlert size={16} /> Hàng hư hỏng</button>
+      );
       if (!lastMileStarted(leg)) {
         return (
-          <button type="button" disabled={busy} onClick={() => void submitEvent(leg, BlockchainEventType.DELIVERING)} className={`${baseButton} w-full bg-dt-yellow text-dt-bg`}>
-            <Truck size={18} /> {busy ? "Đang cập nhật..." : leg.is_return ? "Nhận hàng & bắt đầu giao hoàn" : "Nhận hàng & bắt đầu giao"}
-          </button>
+          <div className="grid gap-2">
+            <button type="button" disabled={busy} onClick={() => void submitEvent(leg, BlockchainEventType.DELIVERING)} className={`${baseButton} w-full bg-dt-yellow text-dt-bg`}>
+              <Truck size={18} /> {busy ? "Đang cập nhật..." : leg.is_return ? "Nhận hàng & bắt đầu giao hoàn" : "Nhận hàng & bắt đầu giao"}
+            </button>
+            {damageButton}
+          </div>
         );
       }
       return (
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <button type="button" disabled={busy} onClick={() => openSheet("deliver", leg)} className={`${baseButton} bg-dt-green text-dt-bg`}><CheckCircle2 size={18} /> {leg.is_return ? "Đã hoàn hàng" : "Giao thành công"}</button>
           <button type="button" disabled={busy} onClick={() => openSheet("deliverFail", leg)} className={`${baseButton} border border-dt-border text-red-300`}><XCircle size={18} /> Thất bại</button>
+          {damageButton}
         </div>
       );
     }
@@ -566,6 +577,15 @@ export function DeliveryRoutesPage(): React.JSX.Element {
       </div>
 
       {renderSheet()}
+      {damageLeg ? (
+        <DamageReportSheet
+          orderId={damageLeg.order_id}
+          trackingCode={relationValue(damageLeg.orders)?.tracking_code ?? ""}
+          started={lastMileStarted(damageLeg)}
+          onClose={() => setDamageLeg(null)}
+          onDone={(message) => { setDamageLeg(null); setNotice(message); void loadLegs(); }}
+        />
+      ) : null}
       {cameraOpen ? <QrCameraScanner onClose={() => setCameraOpen(false)} onResult={(code) => void handleQrResult(code)} /> : null}
     </DeliveryMobileShell>
   );

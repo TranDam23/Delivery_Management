@@ -10,7 +10,7 @@ import { TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/order-ui";
 import {
-  MAX_RETURN_IMAGES, MIN_DESCRIPTION_LENGTH, RETURN_REASONS, RETURN_STATUS_LABEL, returnOrderFeePayer,
+  MAX_RETURN_IMAGES, MIN_DESCRIPTION_LENGTH, RETURN_REASONS, RETURN_STATUS_LABEL, returnFeeWaived, returnOrderFeePayer,
   type ReturnReasonCode, type ReturnStatus,
 } from "@/lib/return-rules";
 
@@ -26,6 +26,7 @@ interface Data {
 
 /** Ai trả phí chiều hoàn theo lý do. */
 function feeText(reason: ReturnReasonCode): string {
+  if (returnFeeWaived(reason)) return "Hàng hư hỏng do vận chuyển: công ty chịu phí chiều hoàn, người gửi không mất phí.";
   return returnOrderFeePayer(reason) === "receiver"
     ? "Lỗi phía người gửi: người gửi trả phí chiều hoàn."
     : "Người nhận đổi ý: người nhận trả phí chiều hoàn khi shipper đến lấy hàng.";

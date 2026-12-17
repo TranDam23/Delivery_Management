@@ -49,5 +49,11 @@ export function returnBlockedReason(input: {
  * người nhận đổi ý → người nhận cũ trả khi giao lại hàng ("sender" của đơn hoàn).
  */
 export function returnOrderFeePayer(reason: ReturnReasonCode): "sender" | "receiver" {
+  // Hàng hư hỏng do khâu vận chuyển được miễn phí hoàn (xem returnFeeWaived), nên người trả không còn ý nghĩa.
   return RETURN_REASONS[reason].senderFault ? "receiver" : "sender";
+}
+
+/** Hàng hư hỏng do khâu vận chuyển: công ty chịu phí chiều hoàn, người gửi không mất phí. */
+export function returnFeeWaived(reason: ReturnReasonCode): boolean {
+  return reason === "DAMAGED";
 }
