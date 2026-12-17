@@ -22,6 +22,8 @@ const CHAIN_CONCURRENCY = 6;
 /** Kết quả một lượt quét. */
 interface ScanResult {
   scanned: number;
+  /** Các đơn của trang vừa quét, để giao diện thay đúng kết quả của những đơn này khi quét lại. */
+  scannedOrderIds: string[];
   nextCursor: string | null;
   done: boolean;
   chainChecked: boolean;
@@ -121,7 +123,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const result: ScanResult = { scanned: page.length, nextCursor, done, chainChecked: withChain, chainErrors, findings, incidents };
+  const result: ScanResult = { scanned: page.length, scannedOrderIds: page.map((order) => order.id), nextCursor, done, chainChecked: withChain, chainErrors, findings, incidents };
   const response = ok(result);
   response.headers.set("Cache-Control", "no-store");
   return response;

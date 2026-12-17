@@ -13,12 +13,19 @@ import { Card, CardLabel } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
 import { INCIDENT_STATUS_LABEL, type IncidentItem } from "@/lib/data-corrections";
+import { useOpsRealtime } from "@/lib/use-ops-realtime";
 import { formatDateTime, formatVnd } from "@/lib/order-ui";
 import { FIELD_LABEL, type FieldDiff } from "@/lib/blockchain/integrity-compare";
 import type { IntegrityFinding, ReplayResult, ReplayRow, ReplayStatus } from "@/lib/blockchain/integrity-analysis";
 
+/** Quét nhanh trang đơn mới nhất theo chu kỳ này khi đang bật tự động. */
+const LIVE_QUICK_MS = 15_000;
+/** Quét lại toàn bộ lặng lẽ theo chu kỳ này để bắt cả đơn cũ bị sửa. */
+const LIVE_FULL_MS = 5 * 60_000;
+
 interface ScanPage {
   scanned: number;
+  scannedOrderIds: string[];
   nextCursor: string | null;
   done: boolean;
   chainChecked: boolean;
@@ -118,37 +125,96 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
   }, []);
   useEffect(() => { void loadUnresolved(); }, [loadUnresolved]);
 
-  /** Bắt đầu quá trình. */
-  async function start(): Promise<void> {
+  const [live, setLive] = useState(true);
+  const [lastScanAt, setLastScanAt] = useState<Date | null>(null);
+  const busyRef = useRef(false);
+  const withChainRef = useRef(withChain);
+  withChainRef.current = withChain;
+
+  /**
+   * Quét toàn bộ. Quét lặng lẽ (silent) gom kết quả rồi thay một lần, không làm bảng nhấp nháy.
+   */
+  const start = useCallback(async (silent = false): Promise<void> => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     stopRef.current = false;
-    setRunning(true);
-    setFinished(false);
+    if (!silent) {
+      setRunning(true);
+      setFinished(false);
+      setFindings([]);
+      setScanned(0);
+      setChainErrors(0);
+    }
     setError(null);
-    setFindings([]);
-    setScanned(0);
-    setChainErrors(0);
     let cursor: string | null = null;
+    let totalScanned = 0;
+    let totalChainErrors = 0;
+    const collected: IntegrityFinding[] = [];
     try {
       for (;;) {
-        const query: URLSearchParams = new URLSearchParams({ limit: "30", chain: withChain ? "1" : "0" });
+        const query: URLSearchParams = new URLSearchParams({ limit: "30", chain: withChainRef.current ? "1" : "0" });
         if (cursor) query.set("cursor", cursor);
         const page: ScanPage = await apiFetch<ScanPage>(`/api/admin/blockchain/integrity-scan?${query.toString()}`);
-        setScanned((value) => value + page.scanned);
-        setChainErrors((value) => value + page.chainErrors);
-        setFindings((value) => [...value, ...page.findings]);
-        if (page.done || !page.nextCursor || stopRef.current) {
-          setFinished(page.done);
+        totalScanned += page.scanned;
+        totalChainErrors += page.chainErrors;
+        collected.push(...page.findings);
+        if (!silent) {
+          setScanned((value) => value + page.scanned);
+          setChainErrors((value) => value + page.chainErrors);
+          setFindings((value) => [...value, ...page.findings]);
+        }
+        if (page.done || !page.nextCursor || (!silent && stopRef.current)) {
+          if (!silent) setFinished(page.done);
           break;
         }
         cursor = page.nextCursor;
       }
+      if (silent) {
+        setScanned(totalScanned);
+        setChainErrors(totalChainErrors);
+        setFindings(collected);
+        setFinished(true);
+      }
+      setLastScanAt(new Date());
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không quét được dữ liệu.");
     } finally {
-      setRunning(false);
+      busyRef.current = false;
+      if (!silent) setRunning(false);
       await loadUnresolved();
     }
-  }
+  }, [loadUnresolved]);
+
+  /** Quét nhanh trang đơn mới nhất và thay kết quả của đúng những đơn đó. */
+  const quickScan = useCallback(async (): Promise<void> => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
+      const page = await apiFetch<ScanPage>(`/api/admin/blockchain/integrity-scan?limit=30&chain=${withChainRef.current ? "1" : "0"}`);
+      const replaced = new Set(page.scannedOrderIds);
+      setFindings((value) => [...value.filter((finding) => !replaced.has(finding.orderId)), ...page.findings]);
+      setScanned((value) => Math.max(value, page.scanned));
+      setFinished(true);
+      setLastScanAt(new Date());
+      await loadUnresolved();
+    } catch {
+      // Lượt quét nền thất bại thì bỏ qua, lượt sau sẽ thử lại.
+    } finally {
+      busyRef.current = false;
+    }
+  }, [loadUnresolved]);
+
+  // Tự quét ngay khi mở trang, không cần bấm nút.
+  useEffect(() => { if (live) void start(); }, [live, start]);
+  // Có thay đổi vận hành (nhập/xuất kho, phân công) thì quét lại đơn mới nhất.
+  useOpsRealtime(() => { if (live) void quickScan(); });
+  // Quét nền theo chu kỳ để bắt cả thay đổi trực tiếp trong database mà tín hiệu realtime không báo.
+  useEffect(() => {
+    if (!live) return;
+    const quick = window.setInterval(() => { if (!document.hidden) void quickScan(); }, LIVE_QUICK_MS);
+    const full = window.setInterval(() => { if (!document.hidden) void start(true); }, LIVE_FULL_MS);
+    return () => { window.clearInterval(quick); window.clearInterval(full); };
+  }, [live, quickScan, start]);
 
   const critical = findings.filter((finding) => finding.severity === "critical").length;
   const warnings = findings.length - critical;
@@ -165,6 +231,7 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-[11px] text-dt-muted"><input type="checkbox" checked={withChain} disabled={running} onChange={(event) => setWithChain(event.target.checked)} /> Đối chiếu hash trên blockchain</label>
+        <label className="flex items-center gap-2 text-[11px] text-dt-muted"><input type="checkbox" checked={live} onChange={(event) => setLive(event.target.checked)} /> Tự động quét (realtime)</label>
         {running ? <Button variant="secondary" onClick={() => { stopRef.current = true; }}><Square size={13} /> Dừng</Button> : <Button onClick={() => void start()}><ShieldCheck size={14} /> {touched ? "Quét lại" : "Quét toàn bộ"}</Button>}
       </div>
     </div>
@@ -179,6 +246,7 @@ function IntegrityReport({ onReplay }: { onReplay: (trackingCode: string) => voi
     </div> : null}
 
     {error ? <p role="alert" className="rounded-md border border-dt-red/40 bg-dt-red/10 px-3 py-2 text-[12px] text-red-200">{error}</p> : null}
+    {live ? <p className="flex items-center gap-2 text-[11px] text-dt-muted"><span className="h-2 w-2 animate-pulse rounded-full bg-dt-green" /> Đang theo dõi realtime{lastScanAt ? ` · quét lúc ${lastScanAt.toLocaleTimeString("vi-VN")}` : ""}</p> : null}
 
     {touched ? <>
       <div className="grid gap-3 sm:grid-cols-3">
