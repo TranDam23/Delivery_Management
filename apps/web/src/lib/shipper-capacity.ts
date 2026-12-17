@@ -1,6 +1,8 @@
 // Giới hạn số đơn mỗi shipper được nhận trong ngày.
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ShipmentLegStatusCode, ShipmentLegType } from "@delivery/shared";
+import { vietnamDateString } from "@/lib/capacity-request-rules";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { SHIPPER_TYPE_LABEL, shipperTypeAllows, type ShipperType } from "@/lib/shipper-ui";
 
@@ -14,8 +16,12 @@ export const SHIPPER_LIMIT_SETTING = "SHIPPER_DAILY_ASSIGNMENT_LIMIT";
 /** Sức chứa hiện tại của shipper. */
 export interface ShipperCapacity {
   shipperType: ShipperType;
-  /** Giới hạn đơn mỗi ngày đang áp dụng (riêng hoặc mặc định). */
+  /** Giới hạn đơn mỗi ngày đang áp dụng hôm nay: giới hạn gốc (riêng hoặc mặc định) cộng số đơn đã được duyệt thêm. */
   dailyLimit: number;
+  /** Giới hạn gốc, chưa cộng đơn được duyệt thêm. */
+  baseLimit: number;
+  /** Số đơn được duyệt thêm riêng cho hôm nay. */
+  extraToday: number;
   /** Số chặng đã phân công cho shipper trong ngày hôm nay (giờ Việt Nam). */
   assignedToday: number;
 }
@@ -47,6 +53,7 @@ export async function loadShipperCapacities(staffIds: string[]): Promise<Map<str
     { data: setting },
     { data: profileRows, error: profileError },
     { data: legRows },
+    { data: extraRows },
   ] = await Promise.all([
     supabase.from("system_settings").select("value").eq("key", SHIPPER_LIMIT_SETTING).maybeSingle(),
     supabase.from("users").select("id, shipper_type, daily_assignment_limit").in("id", staffIds),
@@ -55,6 +62,12 @@ export async function loadShipperCapacities(staffIds: string[]): Promise<Map<str
       .in("assigned_staff_id", staffIds)
       .neq("status", ShipmentLegStatusCode.CANCELLED)
       .gte("assigned_at", vietnamDayStartIso()),
+    // Bảng chưa có (chưa chạy migration) thì lỗi bị bỏ qua và coi như không có đơn được duyệt thêm.
+    (supabase as unknown as SupabaseClient).from("shipper_capacity_requests")
+      .select("shipper_id, extra_orders")
+      .in("shipper_id", staffIds)
+      .eq("status", "APPROVED")
+      .eq("work_date", vietnamDateString()),
   ]);
   const parsedDefault = Number(setting?.value);
   if (Number.isInteger(parsedDefault) && parsedDefault > 0) defaultLimit = parsedDefault;
@@ -71,11 +84,20 @@ export async function loadShipperCapacities(staffIds: string[]): Promise<Map<str
     if (row.assigned_staff_id) counts.set(row.assigned_staff_id, (counts.get(row.assigned_staff_id) ?? 0) + 1);
   }
 
+  const extras = new Map<string, number>();
+  for (const row of (extraRows ?? []) as Array<{ shipper_id: string; extra_orders: number }>) {
+    extras.set(row.shipper_id, (extras.get(row.shipper_id) ?? 0) + row.extra_orders);
+  }
+
   for (const id of staffIds) {
     const profile = profiles.get(id);
+    const baseLimit = profile?.limit ?? defaultLimit;
+    const extraToday = extras.get(id) ?? 0;
     result.set(id, {
       shipperType: profile?.type ?? "BOTH",
-      dailyLimit: profile?.limit ?? defaultLimit,
+      dailyLimit: baseLimit + extraToday,
+      baseLimit,
+      extraToday,
       assignedToday: counts.get(id) ?? 0,
     });
   }
@@ -97,7 +119,7 @@ export async function checkShipperCanTake(
   leg: { leg_type: string; assigned_staff_id?: string | null },
 ): Promise<ShipperCheck> {
   const capacity = (await loadShipperCapacities([staffId])).get(staffId)
-    ?? { shipperType: "BOTH" as ShipperType, dailyLimit: DEFAULT_DAILY_LIMIT, assignedToday: 0 };
+    ?? { shipperType: "BOTH" as ShipperType, dailyLimit: DEFAULT_DAILY_LIMIT, baseLimit: DEFAULT_DAILY_LIMIT, extraToday: 0, assignedToday: 0 };
   const name = staffName ? `Shipper ${staffName}` : "Shipper này";
 
   if (!shipperTypeAllows(capacity.shipperType, leg.leg_type)) {

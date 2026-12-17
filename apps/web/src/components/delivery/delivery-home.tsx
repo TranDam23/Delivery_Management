@@ -19,6 +19,7 @@ import {
   sortLegs,
   type AssignedLeg,
 } from "./delivery-legs";
+import { CapacityRequestCard } from "./capacity-request-card";
 import { DeliveryMobileShell } from "./mobile-shell";
 
 /** Nhãn ca làm việc. */
@@ -122,6 +123,8 @@ export function DeliveryHomePage(): React.JSX.Element {
           </>
         ) : null}
       </section>
+
+      <CapacityRequestCard />
 
       <div className="mt-4 flex items-start gap-3 rounded-dt border border-dt-border bg-dt-panel2 p-4">
         <Truck className="mt-0.5 shrink-0 text-dt-yellow" size={17} />
