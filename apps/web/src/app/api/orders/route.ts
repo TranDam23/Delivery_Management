@@ -365,7 +365,7 @@ export async function POST(request: NextRequest) {
     sender_id: parsed.data.sender_id,
     receiver_id: parsed.data.receiver_id,
     sender_user_id: auth.roleCode === RoleCode.CUSTOMER ? auth.userId : null,
-    receiver_user_id: parsed.data.receiver_is_sender ? auth.userId : await findReceiverUserId(receiver.phone),
+    receiver_user_id: parsed.data.receiver_is_sender ? auth.userId : await findReceiverUserId(receiver.phone, auth.userId),
     pickup_address_id: parsed.data.pickup_address_id,
     delivery_address_id: parsed.data.delivery_address_id,
     pickup_warehouse_id: pickupWarehouse.id,
