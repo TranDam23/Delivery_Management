@@ -2,7 +2,7 @@
 
 "use client";
 
-import { Camera, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
+import { Camera, Image as ImageIcon, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiUpload } from "@/lib/api-client";
 import { compressImage } from "@/lib/image-compress";
@@ -32,6 +32,7 @@ export function ProofPhotoInput({
   purpose?: "delivery_proof" | "return_evidence";
 }): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +62,7 @@ export function ProofPhotoInput({
       setUploading(false);
       onUploadingChange?.(false);
       if (inputRef.current) inputRef.current.value = "";
+      if (galleryRef.current) galleryRef.current.value = "";
     }
   }
 
@@ -75,6 +77,14 @@ export function ProofPhotoInput({
         className="hidden"
         onChange={(event) => void handleFile(event.target.files?.[0])}
       />
+      {/* Chọn ảnh có sẵn từ thiết bị (không ép mở camera) để làm việc trên laptop. */}
+      <input
+        ref={galleryRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => void handleFile(event.target.files?.[0])}
+      />
       {previewUrl ? (
         <div className="relative overflow-hidden rounded-dt border border-dt-border bg-dt-panel2">
           {/* eslint-disable-next-line @next/next/no-img-element -- ảnh blob cục bộ, không qua next/image */}
@@ -83,21 +93,37 @@ export function ProofPhotoInput({
             <span className={uploading ? "flex items-center gap-1.5 text-dt-muted" : value ? "text-dt-green" : "text-red-300"}>
               {uploading ? <><Loader2 size={14} className="animate-spin" /> Đang tải ảnh lên...</> : value ? "Đã lưu ảnh" : "Chưa lưu được ảnh"}
             </span>
-            <button type="button" disabled={uploading} onClick={() => inputRef.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-md px-3 text-dt-yellow disabled:opacity-50">
-              <RefreshCw size={14} /> Chụp lại
-            </button>
+            <div className="flex items-center">
+              <button type="button" disabled={uploading} onClick={() => inputRef.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-md px-3 text-dt-yellow disabled:opacity-50">
+                <RefreshCw size={14} /> Chụp lại
+              </button>
+              <button type="button" disabled={uploading} onClick={() => galleryRef.current?.click()} className="flex min-h-10 items-center gap-1.5 rounded-md px-3 text-dt-yellow disabled:opacity-50">
+                <ImageIcon size={14} /> Chọn ảnh khác
+              </button>
+            </div>
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => inputRef.current?.click()}
-          className="flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-dt border border-dashed border-dt-yellow/50 bg-dt-yellow/5 text-[13px] text-dt-yellow disabled:opacity-50"
-        >
-          <Camera size={26} />
-          Chụp ảnh
-        </button>
+        <div className="grid min-h-28 grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+            className="flex flex-col items-center justify-center gap-2 rounded-dt border border-dashed border-dt-yellow/50 bg-dt-yellow/5 text-[13px] text-dt-yellow disabled:opacity-50"
+          >
+            <Camera size={26} />
+            Chụp ảnh
+          </button>
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => galleryRef.current?.click()}
+            className="flex flex-col items-center justify-center gap-2 rounded-dt border border-dashed border-dt-yellow/50 bg-dt-yellow/5 text-[13px] text-dt-yellow disabled:opacity-50"
+          >
+            <ImageIcon size={26} />
+            Chọn ảnh từ máy
+          </button>
+        </div>
       )}
       {error ? <p role="alert" className="mt-2 flex items-start gap-1.5 text-[12px] text-red-300"><TriangleAlert size={14} className="mt-0.5 shrink-0" />{error}</p> : null}
     </div>

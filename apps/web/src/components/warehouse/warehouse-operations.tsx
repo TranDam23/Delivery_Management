@@ -104,6 +104,31 @@ function readTabFromUrl(): Tab {
   return TABS.includes(value as Tab) ? (value as Tab) : "inbound";
 }
 
+/** Ô gõ mã đơn để đối chiếu thay cho quét QR (dùng trên laptop không có camera). */
+function ManualCodeVerify({ expected, onSubmit }: { expected: string; onSubmit: (code: string) => void }): React.JSX.Element {
+  const [value, setValue] = useState("");
+  /** Gửi mã đã gõ để đối chiếu. */
+  function submit(): void {
+    const code = value.trim();
+    if (!code) return;
+    onSubmit(code);
+    setValue("");
+  }
+  return (
+    <div className="flex w-full items-center gap-2 sm:w-auto">
+      <input
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); submit(); } }}
+        placeholder={`Nhập mã đơn ${expected}`}
+        aria-label="Nhập mã đơn để đối chiếu"
+        className="h-8 min-w-0 flex-1 rounded-md border border-dt-border bg-dt-panel2 px-2 font-mono text-[12px] text-dt-text placeholder:text-dt-muted focus:border-dt-yellow focus:outline-none sm:w-48"
+      />
+      <Button variant="secondary" className="px-3 py-1.5 text-[11px]" disabled={!value.trim()} onClick={submit}><CheckCircle2 size={13} /> Xác nhận mã</Button>
+    </div>
+  );
+}
+
 /** Màn hình nhập xuất kho. */
 export function WarehouseOperationsPage(): React.JSX.Element {
   const [warehouse, setWarehouse] = useState<Warehouse | null>(null);
@@ -229,8 +254,8 @@ export function WarehouseOperationsPage(): React.JSX.Element {
    * Quét QR (camera, súng quét hoặc gõ mã): mở đúng chặng cần nhập kho/xuất kho của đơn đó.
    * Việc ghi nhận (thời gian, kho, người thực hiện) vẫn do nhân viên bấm xác nhận sau khi kiểm hàng.
    */
-  async function handleScan(raw: string): Promise<void> {
-    const verifying = verifyLegId ? legs.find((leg) => leg.id === verifyLegId) ?? null : null;
+  async function handleScan(raw: string, forLeg?: WarehouseOperationLeg): Promise<void> {
+    const verifying = forLeg ?? (verifyLegId ? legs.find((leg) => leg.id === verifyLegId) ?? null : null);
     setCameraOpen(false);
     setVerifyLegId(null);
     setError(null);
@@ -515,7 +540,7 @@ export function WarehouseOperationsPage(): React.JSX.Element {
         {needsInspection || state === "OUTBOUND" ? (
           verifiedLegIds.has(leg.id)
             ? <p role="status" className="flex items-center gap-2 rounded-md border border-dt-green/40 bg-dt-green/10 px-3 py-2 text-[12px] text-dt-green"><CheckCircle2 size={14} /> Đã đúng đơn hàng {order?.tracking_code}. {needsInspection ? "Kiểm tra tình trạng kiện rồi xác nhận nhập kho." : "Có thể xác nhận xuất kho."}</p>
-            : <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dt-yellow/40 bg-dt-yellow/5 px-3 py-2 text-[12px] text-dt-yellow"><span>Chưa đối chiếu mã QR. Quét QR trên kiện để xác nhận đúng đơn {order?.tracking_code} trước khi {needsInspection ? "nhập kho" : "xuất kho"}.</span><Button variant="secondary" className="px-3 py-1.5 text-[11px]" onClick={() => startVerify(leg)}><Camera size={13} /> Quét QR đối chiếu</Button></div>
+            : <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dt-yellow/40 bg-dt-yellow/5 px-3 py-2 text-[12px] text-dt-yellow"><span>Chưa đối chiếu mã QR. Quét QR trên kiện để xác nhận đúng đơn {order?.tracking_code} trước khi {needsInspection ? "nhập kho" : "xuất kho"}.</span><Button variant="secondary" className="px-3 py-1.5 text-[11px]" onClick={() => startVerify(leg)}><Camera size={13} /> Quét QR đối chiếu</Button><ManualCodeVerify expected={order?.tracking_code ?? ""} onSubmit={(code) => void handleScan(code, leg)} /></div>
         ) : null}
 
         {needsInspection ? renderInspection(leg) : null}
