@@ -77,6 +77,8 @@ export interface OrderDetail extends OrderListItem {
   shipping_payee_qr_url?: string | null;
   shipping_transferred_at?: string | null;
   shipping_paid_at?: string | null;
+  return_fee?: number | string | null;
+  outbound_fee_paid_at?: string | null;
   cancel_reason: string | null;
   cancelled_at?: string | null;
   refund_note?: string | null;

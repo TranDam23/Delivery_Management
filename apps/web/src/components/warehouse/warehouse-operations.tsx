@@ -15,7 +15,7 @@ import {
   ScanLine,
   Search,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOpsRealtime } from "@/lib/use-ops-realtime";
 import {
   PackageCondition,
@@ -139,7 +139,6 @@ export function WarehouseOperationsPage(): React.JSX.Element {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   // Chặng đang chờ quét QR để đối chiếu đơn (bấm "Kiểm hàng"), và các chặng đã quét đúng đơn.
-  const rescanTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [outboundGroup, setOutboundGroup] = useState<string | null>(null);
   const [verifyLegId, setVerifyLegId] = useState<string | null>(null);
   const [verifiedLegIds, setVerifiedLegIds] = useState<Set<string>>(new Set());
@@ -282,20 +281,14 @@ export function WarehouseOperationsPage(): React.JSX.Element {
       return;
     }
 
-    // Đang xếp hàng lên xe (tab Chờ xuất kho): mỗi lần quét đánh dấu một kiện đã xếp và camera tự mở lại để quét kiện kế tiếp.
+    // Đang xếp hàng lên xe (tab Chờ xuất kho): mỗi lần quét đánh dấu một kiện đã xếp rồi camera đóng; muốn quét kiện kế tiếp thì bấm lại nút quét.
     if (tab === "outbound") {
-      /** Quét lại. */
-      const rescan = (): void => {
-        if (rescanTimer.current) clearTimeout(rescanTimer.current);
-        rescanTimer.current = setTimeout(() => setCameraOpen(true), 900);
-      };
       /** Kết quả quét. */
       const scanned = legs.find((leg) => relationValue(leg.orders)?.tracking_code.toUpperCase() === code && stateOf(leg) === "OUTBOUND");
       if (scanned) {
         const info = outboundGroupOf(scanned);
         if (outboundGroup && info.key !== outboundGroup) {
           setError(`Đơn ${code} thuộc xe đi ${info.label}, KHÔNG xếp lên xe đi ${outboundGroups.find((group) => group.key === outboundGroup)?.label ?? ""}. Hãy để riêng kiện này.`);
-          rescan();
           return;
         }
         const groupLegs = outboundGroups.find((group) => group.key === info.key)?.legs ?? [];
@@ -303,12 +296,10 @@ export function WarehouseOperationsPage(): React.JSX.Element {
         setOutboundGroup(info.key);
         setVerifiedLegIds(nextVerified);
         setNotice(`Đã đúng đơn hàng ${code} · xe đi ${info.label}. Đã quét ${groupLegs.filter((leg) => nextVerified.has(leg.id)).length}/${groupLegs.length} kiện.`);
-        rescan();
         return;
       }
       if (outboundGroup) {
         setError(`Đơn ${code} không nằm trong danh sách chờ xuất kho của kho này.`);
-        rescan();
         return;
       }
     }
@@ -719,7 +710,7 @@ export function WarehouseOperationsPage(): React.JSX.Element {
           </div>
         ) : null}
       </section>
-      {cameraOpen ? <QrCameraScanner onClose={() => { if (rescanTimer.current) clearTimeout(rescanTimer.current); setCameraOpen(false); setVerifyLegId(null); }} onResult={(code) => void handleScan(code)} /> : null}
+      {cameraOpen ? <QrCameraScanner onClose={() => { setCameraOpen(false); setVerifyLegId(null); }} onResult={(code) => void handleScan(code)} /> : null}
     </div>
   );
 }

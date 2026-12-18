@@ -1062,6 +1062,8 @@ export type Database = {
           shipping_payment_method: string | null
           shipping_payment_status: string
           shipping_paid_at: string | null
+          return_fee: number
+          outbound_fee_paid_at: string | null
           shipping_paid_by: string | null
           shipping_payee_account_name: string | null
           shipping_payee_account_number: string | null
@@ -1105,6 +1107,8 @@ export type Database = {
           shipping_payment_method?: string | null
           shipping_payment_status?: string
           shipping_paid_at?: string | null
+          return_fee?: number
+          outbound_fee_paid_at?: string | null
           shipping_paid_by?: string | null
           shipping_payee_account_name?: string | null
           shipping_payee_account_number?: string | null
@@ -1148,6 +1152,8 @@ export type Database = {
           shipping_payment_method?: string | null
           shipping_payment_status?: string
           shipping_paid_at?: string | null
+          return_fee?: number
+          outbound_fee_paid_at?: string | null
           shipping_paid_by?: string | null
           shipping_payee_account_name?: string | null
           shipping_payee_account_number?: string | null
