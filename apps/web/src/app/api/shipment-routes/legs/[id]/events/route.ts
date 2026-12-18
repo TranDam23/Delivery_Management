@@ -1,6 +1,7 @@
 // API /api/shipment-routes/legs/[id]/events: Cập nhật tiến trình một chặng và sự kiện kho.
 
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { autoAssignQuietly } from "@/lib/auto-assign";
 import { z } from "zod";
 import {
   BlockchainEventType,
@@ -126,6 +127,7 @@ function blockchainEventFor(leg: ShipmentLegRow, eventType: string): BlockchainE
 
 /** POST /api/shipment-routes/legs/:id/events — ghi nhận nhập kho/xuất kho cho một chặng. */
 export async function POST(request: NextRequest, { params }: RouteParams) {
+  after(() => autoAssignQuietly(getAuthFromRequest(request)?.userId));
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);
   if (!canScanWarehouse(auth.roleCode)) return fail("Forbidden", 403);

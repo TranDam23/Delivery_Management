@@ -1,7 +1,8 @@
 // API /api/guest/orders: Khách tạo đơn không cần tài khoản.
 
 import { randomUUID } from "node:crypto";
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { autoAssignQuietly } from "@/lib/auto-assign";
 import { BlockchainEventType } from "@delivery/shared";
 import type { Json } from "@delivery/database";
 import { fail, ok } from "@/lib/api-response";
@@ -42,6 +43,7 @@ export async function GET() {
 
 /** Khách tạo đơn không cần tài khoản. */
 export async function POST(request: NextRequest) {
+  after(() => autoAssignQuietly(null));
   const slot = await takePublicLookupSlot(request, { scope: "guest-create", limit: 10, windowSeconds: 600 });
   if (slot === "unavailable") return fail("Dịch vụ tạo đơn tạm thời chưa sẵn sàng.", 503);
   if (slot === "limited") return fail("Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.", 429);

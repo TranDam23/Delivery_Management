@@ -1,6 +1,7 @@
 // API /api/shipment-routes: Danh sách tuyến vận chuyển.
 
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { autoAssignQuietly } from "@/lib/auto-assign";
 import { z } from "zod";
 import {
   RoleCode,
@@ -320,6 +321,7 @@ export async function GET(request: NextRequest) {
  * được giữ để điều phối viên xử lý các đơn cũ hoặc đơn bị lỗi dữ liệu.
  */
 export async function POST(request: NextRequest) {
+  after(() => autoAssignQuietly(getAuthFromRequest(request)?.userId));
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);
   if (!canManageRoutes(auth.roleCode)) return fail("Forbidden", 403);

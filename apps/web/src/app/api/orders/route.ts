@@ -1,6 +1,7 @@
 // API /api/orders: Danh sách đơn theo quyền của người dùng.
 
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { autoAssignQuietly } from "@/lib/auto-assign";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Json } from "@delivery/database";
@@ -216,6 +217,7 @@ export async function GET(request: NextRequest) {
 
 /** POST /api/orders — tao don hang moi, sinh tracking_code + QR, ghi su kien ORDER_CREATED. */
 export async function POST(request: NextRequest) {
+  after(() => autoAssignQuietly(getAuthFromRequest(request)?.userId));
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);
   if (!canCreateOrder(auth.roleCode)) return fail("Forbidden", 403);

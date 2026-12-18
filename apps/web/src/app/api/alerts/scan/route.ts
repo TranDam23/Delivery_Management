@@ -4,6 +4,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { RoleCode } from "@delivery/shared";
 import { scanOperationalAlerts } from "@/lib/alert-scanner";
+import { autoAssignQuietly } from "@/lib/auto-assign";
 import { fail, ok } from "@/lib/api-response";
 import { getAuthFromRequest } from "@/lib/auth";
 
@@ -29,6 +30,8 @@ function isCron(request: NextRequest): boolean {
 /** GET /api/alerts/scan — dành cho cron của nền tảng hosting (chỉ chấp nhận khi có CRON_SECRET hợp lệ). */
 export async function GET(request: NextRequest) {
   if (!isCron(request)) return fail("Unauthorized", 401);
+  // Định kỳ phân công các chặng đang chờ (shipper vừa được duyệt thêm đơn, sang ngày mới).
+  await autoAssignQuietly(null);
   try {
     return ok(await scanOperationalAlerts());
   } catch (error) {
@@ -47,6 +50,7 @@ export async function POST(request: NextRequest) {
     if (!auth) return fail("Unauthorized", 401);
     if (auth.roleCode !== RoleCode.ADMIN && auth.roleCode !== RoleCode.DISPATCHER) return fail("Forbidden", 403);
   }
+  if (fromCron) await autoAssignQuietly(null);
   try {
     return ok(await scanOperationalAlerts(new Date(), { deferOverdue: !fromCron }));
   } catch (error) {

@@ -38,6 +38,7 @@ import { AuthGuard } from "@/components/auth/auth-guard";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { CustomerHome } from "@/components/dashboard/customer-home";
 import { ROLE_LABEL } from "@/lib/role-routing";
+import { AutoAssignPanel } from "@/components/dispatch/auto-assign-panel";
 import { MobileNavDrawer } from "@/components/layout/mobile-nav-drawer";
 import { NotificationUnreadBadge } from "@/components/notifications/unread-badge";
 import { apiFetch } from "@/lib/api-client";
@@ -346,6 +347,8 @@ function DesktopHome({
             <Activity className="mt-0.5 shrink-0 text-dt-yellow" size={15} strokeWidth={1.8} />
             <p className="text-[11px] leading-5 text-dt-muted">{description}</p>
           </div>
+
+          <AutoAssignPanel roleCode={roleCode} />
 
           <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số tổng quan">
             {metrics.map((metric) => <MetricCard key={metric.label} metric={metric} />)}

@@ -1,6 +1,7 @@
 // API /api/capacity-requests/[id]: Duyệt, từ chối (bắt buộc lý do) hoặc hủy yêu cầu thêm đơn.
 
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { autoAssignQuietly } from "@/lib/auto-assign";
 import { z } from "zod";
 import { RoleCode } from "@delivery/shared";
 import { fail, ok } from "@/lib/api-response";
@@ -20,6 +21,7 @@ const actionSchema = z.object({
 
 /** PATCH — người duyệt chấp nhận hoặc từ chối; shipper tự hủy yêu cầu còn đang chờ. */
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
+  after(() => autoAssignQuietly(getAuthFromRequest(request)?.userId));
   const auth = getAuthFromRequest(request);
   if (!auth) return fail("Unauthorized", 401);
   const parsedId = z.string().uuid().safeParse((await params).id);

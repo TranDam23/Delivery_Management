@@ -2,7 +2,7 @@
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { OrderStatusCode, RoleCode, ShipmentLegStatusCode, ShipmentLegType } from "@delivery/shared";
+import { RoleCode, ShipmentLegType } from "@delivery/shared";
 import { getAuthFromRequest } from "@/lib/auth";
 import { isOrderLocked, ORDER_LOCKED_MESSAGE } from "@/lib/order-lock";
 import { isOrderAwaitingPayment, ORDER_UNPAID_MESSAGE } from "@/lib/prepayment";
@@ -10,8 +10,8 @@ import { fail, ok } from "@/lib/api-response";
 import { getUserOperationalScope, warehouseBelongsToScope } from "@/lib/dispatcher-scope";
 import { checkLegAssignable } from "@/lib/shipment-leg-rules";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
-import { ExceptionType } from "@/lib/shipment-exceptions";
-import { checkShipperCanTake, friendlyCapacityError } from "@/lib/shipper-capacity";
+import { writeLegAssignment } from "@/lib/leg-assignment";
+import { checkShipperCanTake } from "@/lib/shipper-capacity";
 
 /** Tham số trên đường dẫn API. */
 interface RouteParams {
@@ -75,7 +75,6 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   if (legError) return fail(legError.message, 500);
   if (!leg) return fail("Không tìm thấy chặng vận chuyển", 404);
   const assignmentLeg = leg as AssignmentLeg & { assigned_staff_id: string | null };
-  const previousStaffId = assignmentLeg.assigned_staff_id;
   if (!assignmentLeg.is_return && await isOrderLocked(assignmentLeg.order_id)) return fail(ORDER_LOCKED_MESSAGE, 409);
   if (!assignmentLeg.is_return && await isOrderAwaitingPayment(assignmentLeg.order_id)) return fail(ORDER_UNPAID_MESSAGE, 409);
   const assignable = await checkLegAssignable(supabase, assignmentLeg);
@@ -123,104 +122,14 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const shipperCheck = await checkShipperCanTake(staff.id, staff.full_name, { leg_type: assignmentLeg.leg_type, assigned_staff_id: assignmentLeg.assigned_staff_id });
   if (!shipperCheck.ok) return fail(shipperCheck.error, shipperCheck.status);
 
-  const nextAttemptNo = assignmentLeg.status === ShipmentLegStatusCode.FAILED
-    ? Math.max(1, Number(assignmentLeg.attempt_no ?? 1) + 1)
-    : Math.max(1, Number(assignmentLeg.attempt_no ?? 1));
-  const legUpdate = {
-    assigned_staff_id: staff.id,
-    assigned_by: auth.userId,
-    assigned_at: new Date().toISOString(),
-    status: ShipmentLegStatusCode.ASSIGNED,
-    attempt_no: nextAttemptNo,
-    ...(assignmentLeg.status === ShipmentLegStatusCode.FAILED ? { started_at: null, completed_at: null } : {}),
-  };
-  const { data: updatedLeg, error: updateError } = await supabase
-    .from("shipment_legs")
-    .update(legUpdate)
-    .eq("id", id)
-    .select("*")
-    .single();
-  if (updateError) {
-    const friendly = friendlyCapacityError(updateError.message);
-    if (friendly) return fail(friendly, 409);
-    return fail(updateError.message, 500);
-  }
-
-  // Đổi shipper của chặng đã có người phụ trách là một ngoại lệ vận chuyển: ghi lại để truy vết.
-  if (previousStaffId && previousStaffId !== staff.id) {
-    const reason = parsed.data.reason && parsed.data.reason.length >= 3 ? parsed.data.reason : "Phân công lại (không ghi lý do)";
-    const { error: exceptionError } = await supabase.from("shipment_exceptions").insert({
-      order_id: assignmentLeg.order_id,
-      shipment_leg_id: id,
-      exception_type: ExceptionType.REASSIGNED,
-      reason,
-      details: { from_staff_id: previousStaffId, to_staff_id: staff.id, leg_type: assignmentLeg.leg_type },
-      created_by: auth.userId,
-    });
-    if (exceptionError) console.error("Không ghi được nhật ký phân công lại", exceptionError.message);
-  }
-
-  const { data: existingDelivery, error: existingDeliveryError } = await supabase
-    .from("deliveries")
-    .select("id")
-    .eq("shipment_leg_id", id)
-    .maybeSingle();
-  if (existingDeliveryError) return fail(existingDeliveryError.message, 500);
-
-  if (existingDelivery) {
-    const { error } = await supabase
-      .from("deliveries")
-      .update({
-        delivery_staff_id: staff.id,
-        assigned_by: auth.userId,
-        assigned_at: new Date().toISOString(),
-      })
-      .eq("id", existingDelivery.id);
-    if (error) return fail(error.message, 500);
-  } else {
-    const { error } = await supabase.from("deliveries").insert({
-      order_id: assignmentLeg.order_id,
-      shipment_leg_id: id,
-      delivery_staff_id: staff.id,
-      assigned_by: auth.userId,
-      is_return: assignmentLeg.is_return,
-    });
-    if (error) return fail(error.message, 500);
-  }
-
-  // Đơn chuyển sang ASSIGNED ngay khi chặng lấy hàng đã có shipper.
-  // Các chặng TRANSFER không có shipper; nhân viên kho sẽ xử lý bằng
-  // nghiệp vụ nhập/xuất kho nên không được dùng chúng làm điều kiện chặn.
-  const { data: orderLegs, error: orderLegsError } = await supabase
-    .from("shipment_legs")
-    .select("leg_type, status, assigned_staff_id")
-    .eq("order_id", assignmentLeg.order_id);
-  if (orderLegsError) return fail(orderLegsError.message, 500);
-
-  /** Cho biết chặng lấy hàng đã được phân công. */
-  const pickupLegAssigned = (orderLegs ?? []).some((item) =>
-    item.leg_type === ShipmentLegType.PICKUP
-      && item.status !== ShipmentLegStatusCode.CANCELLED
-      && Boolean(item.assigned_staff_id),
-  );
-  if (pickupLegAssigned) {
-    const { data: assignedStatus } = await supabase
-      .from("order_statuses")
-      .select("id")
-      .eq("code", OrderStatusCode.ASSIGNED)
-      .maybeSingle();
-    const { data: assignableStatuses } = await supabase
-      .from("order_statuses")
-      .select("id")
-      .in("code", [OrderStatusCode.CREATED, OrderStatusCode.PENDING_ASSIGNMENT]);
-    if (assignedStatus && assignableStatuses && assignableStatuses.length > 0) {
-      await supabase
-        .from("orders")
-        .update({ status_id: assignedStatus.id })
-        .eq("id", assignmentLeg.order_id)
-        .in("status_id", assignableStatuses.map((status) => status.id));
-    }
-  }
+  const written = await writeLegAssignment({
+    leg: assignmentLeg,
+    staffId: staff.id,
+    assignedBy: auth.userId,
+    reason: parsed.data.reason,
+  });
+  if (!written.ok) return fail(written.error, written.status);
+  const updatedLeg = written.leg;
 
   // Cho giao diện biết shipper còn nhận được thêm bao nhiêu đơn hôm nay.
   const assignedNow = shipperCheck.capacity.assignedToday + (assignmentLeg.assigned_staff_id === staff.id ? 0 : 1);
