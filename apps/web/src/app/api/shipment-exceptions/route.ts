@@ -1,6 +1,7 @@
 // API /api/shipment-exceptions: Danh sách sự cố vận chuyển.
 
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { autoAssignQuietly } from "@/lib/auto-assign";
 import { z } from "zod";
 import type { Json } from "@delivery/database";
 import { BlockchainEventType, OrderStatusCode, RoleCode, ShipmentLegStatusCode, ShipmentLegType, WarehouseLevelCode, WarehouseStatusCode } from "@delivery/shared";
@@ -236,6 +237,8 @@ async function startManualReturn(params: {
     newData: { exceptionId, reason: returnReason, status: OrderStatusCode.RETURNING, ...details },
     request,
   });
+  // Chặng hoàn mới tạo xong: tự phân công shipper còn slot như đơn thường.
+  after(() => autoAssignQuietly(userId));
   return ok({ id: exceptionId, type: ExceptionType.MANUAL_RETURN }, 201);
 }
 

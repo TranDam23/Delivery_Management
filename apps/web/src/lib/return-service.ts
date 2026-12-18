@@ -1,6 +1,8 @@
 // Đọc dữ liệu yêu cầu trả hàng, gửi thông báo và tạo đơn hoàn (chỉ chạy phía máy chủ).
 
 import { createHash, randomUUID } from "node:crypto";
+import { after } from "next/server";
+import { autoAssignQuietly } from "@/lib/auto-assign";
 import { BlockchainEventType, OrderStatusCode } from "@delivery/shared";
 import type { Json } from "@delivery/database";
 import { triggerImmediateBlockchainDispatch } from "@/lib/blockchain/immediate-trigger";
@@ -172,6 +174,8 @@ export async function createReturnOrder(request: ReturnRequestRow, actorId: stri
     // Lập tuyến lỗi thì đơn vẫn ở CREATED để điều phối viên lập bổ sung.
     const route = await createAutomaticShipmentRoute(created.id).catch((caught: unknown) => ({ error: String(caught), alreadyExists: false }));
     if (route.error && !route.alreadyExists) console.error("Return order route pending repair", { orderId: created.id, error: route.error });
+    // Đơn hoàn cũng được tự phân công shipper còn slot như đơn thường.
+    after(() => autoAssignQuietly(actorId));
   }
   return { id: created.id, tracking_code: created.tracking_code };
 }
