@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>DeliverTrust – Graduation Thesis Poster (A0)</title>
+<style>
+@page{size:841mm 1189mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:3178px;height:4494px;background:#0c2455;font-family:"Segoe UI",Arial,sans-serif;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.poster{width:3178px;height:4494px;position:relative;overflow:hidden;background:linear-gradient(180deg,#0b2152 0%,#0d2a63 100%)}
+/* header */
+.top{height:250px;background:#173a82;position:relative;display:flex;align-items:center}
+.logobox{width:860px;height:250px;background:#fff;clip-path:polygon(0 0,100% 0,88% 100%,0 100%);display:flex;align-items:center;padding-left:90px}
+.logobox img{height:180px}
+.uni{flex:1;text-align:center;font-weight:800;font-size:84px;line-height:1.18;letter-spacing:1px;padding-right:40px}
+/* title block */
+.head{height:500px;position:relative;padding:34px 100px 0}
+.head h1{font-size:128px;color:#3fd9c8;letter-spacing:2px;text-align:left;font-weight:800;margin-left:0;white-space:nowrap}
+.head h2{font-size:78px;color:#5fe0d2;text-align:left;font-weight:700;margin-left:0;margin-top:0}
+.people{font-size:54px;font-weight:600;line-height:1.45;margin-top:30px}
+.qrs{position:absolute;right:90px;top:26px;display:flex;gap:36px}
+.qr{background:#fff;border-radius:24px;padding:16px;width:360px;text-align:center;color:#0c2455;font-size:36px;font-weight:700}
+.qr svg{width:328px;height:328px;display:block}
+.qr span{display:block;margin-top:4px}
+.titlebox{margin:0 150px;background:#2a58b8;border-radius:60px;text-align:center;padding:34px 60px;height:270px}
+.titlebox h3{font-size:70px;font-weight:800;line-height:1.15}
+.titlebox p{font-size:44px;margin-top:12px;color:#e6efff}
+/* grid */
+.grid{position:absolute;top:1050px;left:50px;right:50px;bottom:250px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto;gap:40px}
+.card{background:#1d479b;border-radius:56px;padding:34px 56px;position:relative}
+.chip{display:inline-block;background:#0e2a63;color:#f6c74b;font-weight:800;font-size:54px;padding:8px 44px;border-radius:24px;letter-spacing:1px;margin-bottom:28px}
+.card p,.card li{font-size:37px;line-height:1.34}
+.card ul{padding-left:50px}
+.card li{margin-bottom:11px}
+.card b{color:#ffe08a}
+.wh{background:#fff;border-radius:40px;color:#0c2455}
+/* architecture */
+.arch{display:grid;grid-template-columns:.85fr .9fr 1.15fr 1.15fr;gap:18px;margin:0 0 26px;background:#fff;border-radius:32px;padding:22px;color:#0c2455;font-size:30px;line-height:1.2}
+.col{border-radius:22px;padding:14px 12px 16px;display:flex;flex-direction:column;gap:12px}
+.col h4{font-size:31px;font-weight:800;margin-bottom:2px}
+.col.c1{background:#f1efe6}.col.c2{background:#e3f4ec}.col.c3{background:#e2edfb}.col.c4{background:#f1e9f9}
+.node{background:#fff;border:3px solid #234b9c;border-radius:16px;padding:8px 8px;font-weight:700;text-align:center;font-size:28px}
+.node small{display:block;font-weight:500;font-size:24px;color:#3c4d6e;margin-top:3px}
+.c1 .node{border-color:#7a6f45}.c2 .node{border-color:#1f8f5f}.c4 .node{border-color:#7a3fb0}
+.arrowrow{grid-column:1/-1;text-align:center;font-size:28px;font-weight:700;color:#234b9c;border-top:3px dashed #9db4e0;padding-top:10px}
+/* lifecycle */
+.life{display:flex;flex-wrap:wrap;gap:10px 8px;margin:6px 0 4px;align-items:center}
+.st{background:#eaf2ff;color:#0c2455;border:3px solid #234b9c;border-radius:16px;padding:4px 14px;font-size:30px;font-weight:700}
+.st.ok{background:#d9f3e3;border-color:#1f8f5f}.st.bad{background:#ffdede;border-color:#c0392b}.st.warn{background:#fff0d4;border-color:#d99100}
+.ar{font-size:32px;color:#ffe08a;font-weight:800}
+/* shots */
+.shots{display:flex;gap:22px;margin-top:16px}
+.shot{flex:1;background:#fff;border-radius:24px;padding:12px;color:#0c2455;font-size:28px;font-weight:700;text-align:center}
+.shot img{width:100%;height:290px;object-fit:cover;object-position:top left;display:block;border-radius:18px;border:2px solid #cfd8ea}
+.shot span{display:block;margin-top:8px}
+/* stats + table */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:22px}
+.stat{background:#102f6e;border-radius:26px;text-align:center;padding:14px 6px 12px}
+.stat b{display:block;font-size:84px;color:#4fe3d0;line-height:1.05}
+.stat span{font-size:32px;line-height:1.15;display:block}
+table{width:100%;border-collapse:collapse;background:#fff;color:#0c2455;font-size:33px;margin:6px 0 18px}
+th{background:#7a4fb8;color:#fff;padding:8px 14px;font-size:33px}
+td{padding:6px 14px;text-align:center;border:2px solid #b9c4de}
+td:first-child{text-align:left}
+tr.t td{font-weight:800;background:#e5ecfb}
+.sub{font-size:38px;font-weight:700;margin:6px 0 8px}
+.fw{color:#f6c74b;font-weight:800;font-size:42px;margin:16px 0 8px}
+/* refs */
+.refs{position:absolute;left:0;right:0;bottom:0;height:230px;background:#102f6e;display:flex;align-items:center;padding:0 80px;gap:56px}
+.refs .chip{margin:0;background:#0e2a63;font-size:56px;padding:20px 40px}
+.refs ol{list-style:none;font-size:28px;line-height:1.26;flex:1}
+</style></head>
+<body><div class="poster">
+
+<div class="top"><div class="logobox"><img src="logo.png" alt="IUH"></div>
+<div class="uni">INDUSTRIAL UNIVERSITY OF HO CHI MINH CITY<br>FACULTY OF INFORMATION TECHNOLOGY</div></div>
+
+<div class="head">
+  <h1>GRADUATION THESIS REPORT</h1>
+  <h2>MAJOR: SOFTWARE ENGINEERING</h2>
+  <div class="people">Supervisor: TS. Nguyen Vu Lam<br>Students: 22642101 – Tran Quoc Dam · 21125591 – Nguyen Cong Hien · Class DHKTPM18BTT</div>
+  <div class="qrs">
+    <div class="qr">__QR1__<span>Documents</span></div>
+    <div class="qr">__QR2__<span>Live demo</span></div>
+  </div>
+</div>
+
+<div class="titlebox"><h3>DEVELOPMENT OF A DELIVERY MANAGEMENT AND VERIFICATION SOFTWARE SYSTEM USING BLOCKCHAIN</h3>
+<p>DeliverTrust – Deliver. Track. Verify.</p></div>
+
+<div class="grid">
+
+<div class="card"><div class="chip">PROBLEM STATEMENT</div>
+<p>E-commerce keeps raising parcel volumes, and one order now passes through many people and many status updates:</p>
+<ul style="margin-top:22px">
+<li>Small shops and delivery units still coordinate by phone, messages, notebooks and spreadsheets (survey at a delivery centre in Hiep Binh ward, Ho Chi Minh City).</li>
+<li>A parcel changes hands at pickup, warehouses, transfers, last-mile delivery and return, so it is hard to see where it is and who is responsible.</li>
+<li>A centralised database is fast but cannot prove that an order’s history was not edited once a dispute arises.</li>
+<li>Cash on delivery (COD) collected by couriers is reconciled by hand and is error-prone.</li>
+</ul></div>
+
+<div class="card"><div class="chip">OBJECTIVES</div>
+<ul>
+<li>Build a responsive web system (usable on phones) that manages delivery from sender and carrier to receiver, with <b>role-based access</b> for 5 roles plus guests.</li>
+<li>Move each order through a <b>three-level warehouse network</b> in legs (pickup, transfer, last mile) with <b>QR codes</b> for warehouse in/out and delivery.</li>
+<li>Handle failed delivery, redelivery, returns, COD reconciliation, statistics and operational alerts.</li>
+<li>Record <b>Keccak-256 hashes of key milestones on a blockchain</b> through a smart contract, so any later edit can be detected.</li>
+<li>Give a delay-risk hint with AI, and let anyone track a parcel without an account.</li>
+</ul></div>
+
+<div class="card"><div class="chip">SYSTEM ARCHITECTURE</div>
+<svg viewBox="0 0 1400 1070" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;background:#fff;border-radius:32px" font-family="Segoe UI,Arial,sans-serif" fill="#0c2455">
+<defs><marker id="ah" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M0,2 L14,8 L0,14 z" fill="#0c2455"/></marker></defs>
+<style>.b{fill:#f5f5f5;stroke:#555;stroke-width:2}.t{font-size:25px;text-anchor:middle}.tb{font-weight:700}.s{font-size:22px;text-anchor:middle;fill:#334}.h{font-size:30px;font-weight:800}.l{font-size:22px;text-anchor:middle;font-weight:600}.lb{fill:#fff;stroke:#555;stroke-width:1.5}.a{stroke:#0c2455;stroke-width:3;fill:none;marker-end:url(#ah)}</style>
+<!-- client -->
+<rect x="6" y="6" width="1388" height="196" rx="40" fill="#d5e8d4" stroke="#82b366" stroke-width="3"/>
+<text x="34" y="46" class="h">CLIENT / FRONTEND</text>
+<rect class="b" x="34" y="66" width="430" height="54"/><text x="249" y="101" class="t">Sender · Receiver · Guest</text>
+<rect class="b" x="34" y="132" width="430" height="54"/><text x="249" y="166" class="t" style="font-size:22px">Coordinator · Warehouse · Courier · Admin</text>
+<rect class="b" x="610" y="70" width="440" height="116"/><text x="830" y="108" class="t tb">Web application</text><text x="830" y="138" class="s">Next.js · React · Tailwind</text><text x="830" y="166" class="s">runs in the browser (PC and phone)</text>
+<rect class="b" x="1110" y="70" width="250" height="116"/><text x="1235" y="118" class="t">Cron scheduler</text><text x="1235" y="150" class="s">(GitHub Actions)</text>
+<path class="a" d="M464 93 L610 112"/><path class="a" d="M464 159 L610 146"/>
+<!-- links client->backend -->
+<path class="a" d="M830 186 L830 274"/><rect class="lb" x="635" y="212" width="390" height="34"/><text x="830" y="237" class="l">HTTPS · REST/JSON · Bearer JWT</text>
+<path class="a" d="M1235 186 L1235 274"/><rect class="lb" x="1155" y="212" width="160" height="34"/><text x="1235" y="237" class="l">cron secret</text>
+<!-- backend -->
+<rect x="6" y="276" width="1388" height="560" rx="40" fill="#f8cecc" stroke="#b85450" stroke-width="3"/>
+<text x="34" y="320" class="h">BACKEND MONOLITH — Next.js, one process</text>
+<rect class="b" x="34" y="336" width="1332" height="76" style="transform:translateY(0)"/><text x="700" y="368" class="t tb">Middleware &amp; access control</text><text x="700" y="397" class="s">CORS · JWT (Bearer) · RBAC · data scope (warehouse, province, leg) · zod · rate limit</text>
+<path class="a" d="M700 412 L700 440"/>
+<rect class="b" x="34" y="440" width="1332" height="76"/><text x="700" y="472" class="t tb">Route handlers /api/* — 97 routes</text><text x="700" y="501" class="s">auth · users · orders · warehouses · legs · deliveries · COD · alerts · stats · guest · blockchain/verify</text>
+<path class="a" d="M700 516 L700 544"/><rect class="lb" x="590" y="520" width="220" height="0"/>
+<rect x="34" y="544" width="1332" height="150" rx="30" fill="#fff2cc" stroke="#d6b656" stroke-width="3"/>
+<text x="60" y="580" class="t tb" style="text-anchor:start">Business layer — modules call each other directly, in-process</text>
+<g class="t"><rect x="56" y="596" width="236" height="80" fill="#fff" stroke="#d6b656" stroke-width="2"/><text x="174" y="628">Auth &amp; User</text><text x="174" y="658" class="s">roles · profiles</text>
+<rect x="320" y="596" width="236" height="80" fill="#fff" stroke="#d6b656" stroke-width="2"/><text x="438" y="628">Order &amp; Fee</text><text x="438" y="658" class="s">create · quote</text>
+<rect x="584" y="596" width="236" height="80" fill="#fff" stroke="#d6b656" stroke-width="2"/><text x="702" y="628">Routing</text><text x="702" y="658" class="s">legs · assignment</text>
+<rect x="848" y="596" width="236" height="80" fill="#fff" stroke="#d6b656" stroke-width="2"/><text x="966" y="628">Delivery · COD</text><text x="966" y="658" class="s">cash handover</text>
+<rect x="1112" y="596" width="236" height="80" fill="#fff" stroke="#d6b656" stroke-width="2"/><text x="1230" y="628">Alert · Notify</text><text x="1230" y="658" class="s">audit log</text></g>
+<path class="a" d="M350 694 L350 728"/><text x="372" y="716" class="l" style="text-anchor:start">read / write data</text>
+<path class="a" d="M1050 694 L1050 728"/><text x="1072" y="716" class="l" style="text-anchor:start">queue events</text>
+<rect class="b" x="34" y="728" width="640" height="86"/><text x="354" y="762" class="t tb">Repository + supabase-js</text><text x="354" y="792" class="s">service role · atomic RPC functions</text>
+<rect class="b" x="726" y="728" width="640" height="86"/><text x="1046" y="762" class="t tb">Blockchain write queue (Outbox)</text><text x="1046" y="792" class="s">ethers.js · asynchronous · retry / recovery</text>
+<!-- backend -> bottom -->
+<path class="a" d="M354 814 L264 896"/><rect class="lb" x="90" y="842" width="320" height="34"/><text x="250" y="867" class="l">supabase-js · HTTPS</text>
+<path class="a" d="M900 814 L770 896"/><rect class="lb" x="520" y="842" width="430" height="34"/><text x="735" y="867" class="l">JSON-RPC · async write, read to verify</text>
+<path class="a" d="M1250 814 L1250 896"/><rect class="lb" x="1190" y="842" width="120" height="34"/><text x="1250" y="867" class="l">HTTPS</text>
+<!-- bottom boxes -->
+<rect x="6" y="898" width="450" height="164" rx="34" fill="#dae8fc" stroke="#6c8ebf" stroke-width="3"/><text x="34" y="944" class="h" style="font-size:28px">DATABASE</text>
+<rect class="b" x="34" y="958" width="394" height="48"/><text x="231" y="992" class="t">PostgreSQL (Supabase) · 45 tables</text>
+<rect class="b" x="34" y="1012" width="394" height="40"/><text x="231" y="1040" class="s">Supabase Auth · email OTP</text>
+<rect x="475" y="898" width="450" height="164" rx="34" fill="#ffe6cc" stroke="#d79b00" stroke-width="3"/><text x="503" y="944" class="h" style="font-size:28px">BLOCKCHAIN</text>
+<rect class="b" x="503" y="958" width="394" height="48"/><text x="700" y="992" class="t">DeliveryTracking · Polygon Amoy</text>
+<rect class="b" x="503" y="1012" width="394" height="40"/><text x="700" y="1040" class="s">Operator wallet · ethers.js</text>
+<rect x="944" y="898" width="450" height="164" rx="34" fill="#e1d5e7" stroke="#9673a6" stroke-width="3"/><text x="972" y="944" class="h" style="font-size:28px">EXTERNAL SERVICES</text>
+<rect class="b" x="972" y="954" width="394" height="32"/><text x="1169" y="978" class="s">Cloudinary · MoMo / VietQR</text>
+<rect class="b" x="972" y="990" width="394" height="32"/><text x="1169" y="1014" class="s">OpenStreetMap · Gemini AI</text>
+<rect class="b" x="972" y="1026" width="394" height="32"/><text x="1169" y="1050" class="s">Email SMTP (OTP, invoices)</text>
+</svg>
+
+</div>
+
+<div class="card"><div class="chip">METHODOLOGY</div>
+<ul>
+<li>Surveyed a delivery centre by interviews, observation and a questionnaire; analysed and designed with UML (OOAD): <b>111 use cases</b>, 5 roles and guests.</li>
+<li>Developed in short Agile/Scrum sprints, in seven phases over about 11 weeks by a two-person team.</li>
+<li>Modelled the order as a <b>13-state machine</b>; transitions are checked in the backend and again in the database.</li>
+<li>Each key event is hashed with Keccak-256 and queued by a <b>Transactional Outbox</b>; a background worker writes it to the smart contract.</li>
+<li>Verification recomputes the hash from the database and compares it with the chain: missing, altered or out-of-order milestones are reported.</li>
+</ul>
+<div class="sub">Order lifecycle (13 states)</div>
+<svg viewBox="0 0 1400 450" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;background:#fff;border-radius:32px;margin-top:10px" font-family="Segoe UI,Arial,sans-serif" fill="#0c2455">
+<defs><marker id="ah2" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M0,2 L14,8 L0,14 z" fill="#0c2455"/></marker></defs>
+<style>.lt{font-size:23px;font-weight:700;text-anchor:middle}.ll{font-size:21px;text-anchor:middle;font-weight:600}.llb{fill:#fff;stroke:#555;stroke-width:1.5}.la{stroke:#0c2455;stroke-width:3;fill:none;marker-end:url(#ah2)}</style>
+<rect x="30" y="60" width="170" height="64" rx="18" fill="#dae8fc" stroke="#6c8ebf" stroke-width="3"/>
+<text x="115" y="100" class="lt">Created</text>
+<rect x="225" y="60" width="170" height="64" rx="18" fill="#dae8fc" stroke="#6c8ebf" stroke-width="3"/>
+<text x="310" y="86.5" class="lt">Awaiting</text>
+<text x="310" y="113.5" class="lt">assignment</text>
+<rect x="420" y="60" width="170" height="64" rx="18" fill="#dae8fc" stroke="#6c8ebf" stroke-width="3"/>
+<text x="505" y="100" class="lt">Assigned</text>
+<rect x="615" y="60" width="170" height="64" rx="18" fill="#dae8fc" stroke="#6c8ebf" stroke-width="3"/>
+<text x="700" y="100" class="lt">Picked up</text>
+<rect x="810" y="60" width="170" height="64" rx="18" fill="#dae8fc" stroke="#6c8ebf" stroke-width="3"/>
+<text x="895" y="100" class="lt">In warehouse</text>
+<rect x="1005" y="60" width="170" height="64" rx="18" fill="#dae8fc" stroke="#6c8ebf" stroke-width="3"/>
+<text x="1090" y="100" class="lt">In transit</text>
+<rect x="1200" y="60" width="170" height="64" rx="18" fill="#dae8fc" stroke="#6c8ebf" stroke-width="3"/>
+<text x="1285" y="86.5" class="lt">Out for</text>
+<text x="1285" y="113.5" class="lt">delivery</text>
+<path class="la" d="M200 92 L225 92"/>
+<path class="la" d="M395 92 L420 92"/>
+<path class="la" d="M590 92 L615 92"/>
+<path class="la" d="M785 92 L810 92"/>
+<path class="la" d="M980 92 L1005 92"/>
+<path class="la" d="M1175 92 L1200 92"/>
+<path class="la" d="M1090 60 L1090 30 L895 30 L895 58"/>
+<text x="992.5" y="20" class="ll">via several warehouses</text>
+<rect x="40" y="215" width="540" height="64" rx="18" fill="#f8cecc" stroke="#b85450" stroke-width="3"/>
+<text x="310" y="255" class="lt">Cancelled (allowed before pickup)</text>
+<path class="la" d="M115 124 L115 213"/>
+<path class="la" d="M310 124 L310 213"/>
+<path class="la" d="M505 124 L505 213"/>
+<rect x="1200" y="215" width="170" height="64" rx="18" fill="#d5e8d4" stroke="#82b366" stroke-width="3"/>
+<text x="1285" y="255" class="lt">Delivered</text>
+<path class="la" d="M1345 124 L1345 213"/>
+<rect class="llb" x="1306" y="152" width="78" height="32"/><text x="1345" y="176" class="ll" style="font-size:19px">success</text>
+<rect x="940" y="215" width="170" height="64" rx="18" fill="#ffe6cc" stroke="#d79b00" stroke-width="3"/>
+<text x="1025" y="241.5" class="lt">Delivery</text>
+<text x="1025" y="268.5" class="lt">failed</text>
+<path class="la" d="M1290 124 L1290 175 L1025 175 L1025 213"/>
+<rect class="llb" x="1080" y="157" width="160" height="32"/><text x="1160" y="181" class="ll">attempt fails</text>
+<rect x="640" y="215" width="170" height="64" rx="18" fill="#ffe6cc" stroke="#d79b00" stroke-width="3"/>
+<text x="725" y="241.5" class="lt">Awaiting</text>
+<text x="725" y="268.5" class="lt">redelivery</text>
+<path class="la" d="M940 247 L812 247"/>
+<rect class="llb" x="840" y="229" width="70" height="32"/><text x="875" y="253" class="ll">wait</text>
+<path class="la" d="M725 215 L725 150 L1230 150 L1230 126"/>
+<rect class="llb" x="925" y="132" width="110" height="32"/><text x="980" y="156" class="ll">redeliver</text>
+<rect x="940" y="365" width="170" height="64" rx="18" fill="#ffe6cc" stroke="#d79b00" stroke-width="3"/>
+<text x="1025" y="405" class="lt">Returning</text>
+<path class="la" d="M1025 279 L1025 363"/>
+<rect class="llb" x="930" y="287" width="190" height="32"/><text x="1025" y="311" class="ll">retries used up</text>
+<rect x="1200" y="365" width="170" height="64" rx="18" fill="#f8cecc" stroke="#b85450" stroke-width="3"/>
+<text x="1285" y="405" class="lt">Returned</text>
+<path class="la" d="M1110 397 L1198 397"/></svg>
+</div>
+
+<div class="card"><div class="chip">RESULTS</div>
+<div class="stats">
+ <div class="stat"><b>111</b><span>use cases</span></div>
+ <div class="stat"><b>87</b><span>UI pages</span></div>
+ <div class="stat"><b>97</b><span>API routes</span></div>
+ <div class="stat"><b>45</b><span>database tables</span></div>
+</div>
+<div class="sub">Functional test cases (155 in 16 groups)</div>
+<table>
+<tr><th>Test group</th><th>Total</th><th>Passed</th><th>Pass rate</th></tr>
+<tr><td>Authentication &amp; accounts</td><td>26</td><td>26</td><td>100%</td></tr>
+<tr><td>Order creation &amp; management</td><td>19</td><td>19</td><td>100%</td></tr>
+<tr><td>Courier (status updates)</td><td>13</td><td>13</td><td>100%</td></tr>
+<tr><td>Warehouse staff</td><td>10</td><td>10</td><td>100%</td></tr>
+<tr><td>Receiver &amp; tracking</td><td>10</td><td>10</td><td>100%</td></tr>
+<tr><td>COD &amp; reconciliation</td><td>6</td><td>6</td><td>100%</td></tr>
+<tr class="t"><td>All 16 groups</td><td>155</td><td>155</td><td>100%</td></tr>
+</table>
+<p>Also passed: <b>168</b> backend unit tests and <b>5</b> smart-contract tests; 8 defects found during testing were fixed. End-to-end scenarios covered successful delivery, redelivery after failure, and automatic return.</p></div>
+
+<div class="card"><div class="chip">CONCLUSION</div>
+<p>DeliverTrust supports the whole flow from order creation to successful delivery, failure, return and cancellation, with QR-based warehouse handling, COD reconciliation, alerts, AI delay-risk hints and a tamper-evident history verified against the blockchain.</p>
+<div class="shots">
+ <div class="shot"><img src="ui_dashboard.png"><span>Coordinator dashboard</span></div>
+ <div class="shot"><img src="ui_verify.png"><span>Blockchain verification of a route</span></div>
+</div>
+<div class="fw">Limitations &amp; future work</div>
+<ul>
+<li>The smart contract runs on the Polygon Amoy test network; next step is a mainnet or low-cost layer 2 with managed wallet keys.</li>
+<li>Courier mobile app with push notifications; automatic payment reconciliation.</li>
+<li>Load testing, automated end-to-end tests, AI delivery-time prediction.</li>
+</ul></div>
+
+</div>
+
+<div class="refs"><div class="chip">REFERENCES</div>
+<ol>
+<li>[7] Vercel, “Next.js Documentation – What is Next.js?”, Next.js Documentation.</li>
+<li>[12] Supabase, “Supabase Docs”, Supabase Documentation.</li>
+<li>[13] D. Yaga, P. Mell, N. Roby, K. Scarfone, “Blockchain Technology Overview”, NIST IR 8202, 2018.</li>
+<li>[15] Ethereum Foundation, “Introduction to smart contracts”, Ethereum Developer Documentation.</li>
+<li>[23] M. Jones, J. Bradley, N. Sakimura, “JSON Web Token (JWT)”, RFC 7519, IETF, 2015.</li>
+<li>[27] Polygon Labs, “Polygon Amoy Testnet”, Polygon Developer Documentation.</li>
+</ol></div>
+
+</div></body></html>
